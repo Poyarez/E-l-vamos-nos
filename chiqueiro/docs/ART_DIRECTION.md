@@ -4,6 +4,7 @@
 
 ## Porquinhos Mana Seed (preferidos, dez/2026)
 Quando a pasta `client/public/ms/` existe, o jogo usa os porquinhos feitos sobre o **Mana Seed Character Base** (Seliel the Shaper): corpo recolorido, **cabeça de porco desenhada à mão** nas 4 direções (também no quadro "caído"), **pancinha** de 1px nas vistas de lado, 6 pelagens (Rosado, Dourado, Caramelo, Malhado com mancha no olho, Javali, Carvão) e roupa/chapéu/arma/escudo empilhados na ordem dos guias do pacote — dá para trocar o visual conforme o equipamento.
+- Rosto: olhos 2x3 com brilho, focinho com contorno e narinas, bochechas e orelhas rosadas. **Expressões**: normal (andar), piscando (parado, a cada ~3 s), determinado (combate), dor (ao apanhar), feliz (fim de onda) e nocaute (olhos em X).
 - Licença: uso comercial permitido, **redistribuição proibida** → as folhas não vão para o git (repositório público). Gere localmente com `python3 tools/build_manaseed.py "/caminho/do/mana seed"`.
 - Hoje usa a **demo grátis** (espada, machado, maça, 3 escudos, 2 roupas, chapéu de mago). O pacote completo (US$ 19,98) traz arco, lança, mais roupas e animações. O capuz "pfht" da demo tapa a cara do porquinho e não é usado; chapéus sobem 4px.
 - Sem a pasta, o jogo cai automaticamente nos porquinhos LPC abaixo.

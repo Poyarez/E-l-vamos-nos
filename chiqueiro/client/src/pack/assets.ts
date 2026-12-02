@@ -6,12 +6,12 @@ export const S = 4;            // escala dos tiles na tela
 // Personagens: folhas Mana Seed (tools/build_manaseed.py → public/ms, fora do git por licença) quando
 // instaladas; senão as LPC (tools/build_lpc.py → public/lpc). Cada "rig" descreve a grade da folha.
 export type Dir = 'up' | 'down' | 'left' | 'right';
-type AnimDef = { row: number; cols: number[]; fps?: number; ms?: number[]; loop?: boolean };
+type AnimDef = { row: number; cols: number[]; rows?: number[]; fps?: number; ms?: number[]; loop?: boolean };
 export interface Rig {
   dir: Record<Dir, number>; cols: number; frame: number; scale: number;
   foot: number; tall: number; hand: [number, number]; shadow: [number, number];
   anims: Record<string, AnimDef>; trigger: Record<string, number>;
-  idle: (d: number) => number; ko: (d: number) => number;
+  idle: (d: number) => number; ko: (d: number) => number; hurt?: (d: number) => number;
 }
 const range = (a: number, n: number) => Array.from({ length: n }, (_, i) => a + i);
 const LPC: Rig = {
@@ -27,11 +27,14 @@ const MSR: Rig = {
   dir: { down: 0, up: 1, right: 2, left: 3 }, cols: 8, frame: 64, scale: 4, foot: 44, tall: 31, hand: [9, 18], shadow: [15, 5],
   anims: {
     walk: { row: 4, cols: range(0, 6), fps: 9, loop: true }, guard: { row: 12, cols: range(0, 4), fps: 5, loop: true },
+    // linhas 24-27: expressões (parado piscando, parado feliz, guarda feliz)
+    idle: { row: 0, rows: [0, 24], cols: [0, 0], ms: [3200, 140], loop: true },
+    victory: { row: 24, cols: [1, 2, 1, 2], ms: [180, 180, 180, 360] },
     slash: { row: 16, cols: range(0, 4), ms: [160, 65, 65, 200] }, slash2: { row: 16, cols: range(4, 4), ms: [180, 65, 65, 240] },
     cast: { row: 20, cols: range(0, 4), ms: [220, 80, 80, 260] }, shoot: { row: 20, cols: range(0, 4), ms: [160, 65, 65, 220] },
   },
   trigger: { slash: 1, slash2: 1, cast: 1, shoot: 1 },
-  idle: (d) => d * 8, ko: (d) => (8 + d) * 8 + 7,
+  idle: (d) => d * 8, ko: (d) => (8 + d) * 8 + 7, hurt: (d) => (8 + d) * 8 + 5,
 };
 export let MS = false;
 export let rig: Rig = LPC;
@@ -95,7 +98,7 @@ export function createPackAnims(scene: Phaser.Scene) {
   for (const k of keys) {
     for (const [dir, d] of Object.entries(rig.dir)) {
       for (const [name, a] of Object.entries(rig.anims)) {
-        const frames = a.cols.map((c, i) => ({ key: k, frame: (a.row + d) * rig.cols + c, duration: a.ms?.[i] ?? 0 }));
+        const frames = a.cols.map((c, i) => ({ key: k, frame: ((a.rows?.[i] ?? a.row) + d) * rig.cols + c, duration: a.ms?.[i] ?? 0 }));
         A.create({ key: `${k}:${name}-${dir}`, frames, frameRate: a.fps ?? 10, repeat: a.loop ? -1 : 0 });
       }
     }

@@ -64,7 +64,11 @@ export class Pig extends Phaser.GameObjects.Container {
     if (this.busy || this.ko) return;
     if (this._walking) this.sprite.play(`${this.key}:walk-${this.dir}`, true);
     else if (this.combat && rig.anims.guard) this.sprite.play(`${this.key}:guard-${this.dir}`, true);
-    else { this.sprite.stop(); this.sprite.setTexture(this.key, rig.idle(rig.dir[this.dir])); }
+    else if (rig.anims.idle) {
+      // pisca de vez em quando; cada porquinho começa num ponto diferente para não piscarem juntos
+      this.sprite.play({ key: `${this.key}:idle-${this.dir}`, startFrame: 0 }, true);
+      if (this.sprite.anims.getProgress() === 0) this.sprite.anims.setProgress(Math.random() * 0.9);
+    } else { this.sprite.stop(); this.sprite.setTexture(this.key, rig.idle(rig.dir[this.dir])); }
   }
 
   /** Toca uma animação uma vez; `trigger` dispara no quadro do impacto. */
@@ -112,13 +116,18 @@ export class Pig extends Phaser.GameObjects.Container {
     if (this.ko) return;
     this.sprite.setTintFill(0xffffff);
     this.scene.time.delayedCall(80, () => this.sprite.clearTint());
+    if (rig.hurt && !this.busy && !this._walking) {
+      this.sprite.stop();
+      this.sprite.setTexture(this.key, rig.hurt(rig.dir[this.dir]));  // cara de dor
+      this.scene.time.delayedCall(280, () => { if (!this.busy && !this.ko) this.refresh(); });
+    }
     this.lunge(-4, 80);
   }
 
   async victory() {
     if (this.ko) return;
     this.scene.tweens.add({ targets: this.sprite, y: -8 * this.unit, duration: 200, yoyo: true, ease: 'Quad.easeOut' });
-    await this.act('cast');
+    await this.act(rig.anims.victory ? 'victory' : 'cast');
   }
 
   knockOut() {
