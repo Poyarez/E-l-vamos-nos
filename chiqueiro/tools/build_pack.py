@@ -36,12 +36,24 @@ def main():
     pack = Path(sys.argv[1] if len(sys.argv) > 1 else '/tmp/claude-0/na/x/Ninja Adventure - Asset Pack')
     if OUT.exists():
         shutil.rmtree(OUT)
-    for sub in ('tiles', 'monsters', 'fx', 'items', 'audio'):
+    for sub in ('tiles', 'monsters', 'fx', 'items', 'audio', 'animals'):
         (OUT / sub).mkdir(parents=True)
     copies = {
         'tiles/floor.png': 'Backgrounds/Tilesets/TilesetFloor.png',
         'tiles/nature.png': 'Backgrounds/Tilesets/TilesetNature.png',
         'tiles/house.png': 'Backgrounds/Tilesets/TilesetHouse.png',
+        'tiles/water.png': 'Backgrounds/Tilesets/TilesetWater.png',
+        'tiles/element.png': 'Backgrounds/Tilesets/TilesetElement.png',
+        'tiles/field.png': 'Backgrounds/Tilesets/TilesetField.png',
+        'tiles/ripples.png': 'Backgrounds/Animated/Water Ripples/SpriteSheet16x16.png',
+        'tiles/flag.png': 'Backgrounds/Animated/Flag/FlagRed16x16.png',
+        'tiles/flag_blue.png': 'Backgrounds/Animated/Flag/FlagBlue16x16.png',
+        'animals/pig.png': 'Actor/Animal/Pig/SpriteSheetPink.png',
+        'animals/pig_black.png': 'Actor/Animal/Pig/SpriteSheetBlack.png',
+        'animals/chicken.png': 'Actor/Animal/Chicken/SpriteSheetWhite.png',
+        'animals/chicken_brown.png': 'Actor/Animal/Chicken/SpriteSheetBrown.png',
+        'animals/cow.png': 'Actor/Animal/Cow/SpriteSheetWhiteSide.png',
+        'animals/cat.png': 'Actor/Animal/Cat/SpriteSheet.png',
         'monsters/slime.png': 'Actor/Monster/Slime/Slime.png',
         'monsters/mushroom.png': 'Actor/Monster/Mushroom/mushroom.png',
         'monsters/giantslime_idle.png': 'Actor/Boss/GiantSlime/Idle.png',
@@ -69,8 +81,20 @@ def main():
     # Lodinho é verde: gira o matiz do slime azul do pacote
     for name in ('slime.png', 'giantslime_idle.png', 'giantslime_hit.png'):
         hue_shift(OUT / 'monsters' / name, -95 if name == 'slime.png' else -60)
+    # a borda do lago usa a grama clara; troca pelas cores da grama escura da vila
+    floor = np.asarray(Image.open(OUT / 'tiles' / 'floor.png').convert('RGBA'))
+    tile = lambda c, r: floor[r * 16:(r + 1) * 16, c * 16:(c + 1) * 16].reshape(-1, 4)
+    def ranked(t):
+        cols, n = np.unique(t[t[:, 3] > 0][:, :3], axis=0, return_counts=True)
+        return [tuple(c) for c in cols[np.argsort(-n)]]
+    light, dark = ranked(np.vstack([tile(0, 12), tile(2, 12)])), ranked(np.vstack([tile(11, 12), tile(12, 12)]))
+    water = np.asarray(Image.open(OUT / 'tiles' / 'water.png').convert('RGBA')).copy()
+    for a, b in zip(light[:3], dark[:3]):
+        m = (water[..., 0] == a[0]) & (water[..., 1] == a[1]) & (water[..., 2] == a[2])
+        water[m, :3] = b
+    Image.fromarray(water, 'RGBA').save(OUT / 'tiles' / 'water.png')
     # cores mais vivas e contrastadas em cenário e monstros
-    for f in [*OUT.glob('tiles/*.png'), *OUT.glob('monsters/*.png')]:
+    for f in [*OUT.glob('tiles/*.png'), *OUT.glob('monsters/*.png'), *OUT.glob('animals/*.png')]:
         vivid(f, 1.08 if 'tiles' in str(f) else 1.25, 1.06)
     shutil.copy(pack / 'LICENSE.txt', OUT / 'LICENSE-CC0.txt')
     (OUT / 'CREDITS.md').write_text('Ninja Adventure Asset Pack — pixel-boy e AAA (CC0). https://pixel-boy.itch.io/ninja-adventure-asset-pack\n')

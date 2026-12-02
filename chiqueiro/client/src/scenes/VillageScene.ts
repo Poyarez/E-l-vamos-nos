@@ -12,8 +12,12 @@ import { closePanel, esc, isPanelOpen, mount, mountHud, panel, toast } from '../
 export const MAP_W = 48, MAP_H = 30;
 const T = 16 * S;                 // um tile na tela
 const SPEED = 300;
-const GRASS = [264, 264, 264, 264, 264, 265, 266, 267];
-const DIRT = { tl: 154, t: 155, tr: 156, l: 176, c: 177, r: 178, bl: 198, b: 199, br: 200 };
+const GRASS = [275, 275, 275, 275, 275, 276, 277];
+const DIRT = { tl: 165, t: 166, tr: 167, l: 187, c: 188, r: 189, bl: 209, b: 210, br: 211 };
+// regiões especiais (em tiles): lago, jardim e curral
+const POND = { x: 15, y: 22, w: 6, h: 5 };
+const GARDEN = { x: 26, y: 23, w: 4, h: 3 };
+const PEN = { x: 40, y: 3, w: 6, h: 5 };
 
 interface Spot { id: string; label: string; npc: string; kit: string; lines: string[]; open: () => void; stamp: string; tx: number; ty: number; npcAt?: [number, number] }
 type Rect = [number, number, number, number];
@@ -41,6 +45,7 @@ export class VillageScene extends Phaser.Scene {
     cam.setBounds(0, 0, MAP_W * T, MAP_H * T).setBackgroundColor('#5d8a52');
     this.buildGround();
     this.buildSpots();
+    this.buildLife();
     this.buildScenery();
 
     const c = net.character!;
@@ -127,7 +132,8 @@ export class VillageScene extends Phaser.Scene {
     const pine = this.natureFrame('pinheiro', 2, 0, 2, 2);
     const bush = this.natureFrame('arbusto', 0, 10, 1, 1);
     const flowers = [this.natureFrame('girassol', 0, 11, 1, 1), this.natureFrame('flor', 6, 11, 1, 1), this.natureFrame('tulipa', 3, 11, 1, 1)];
-    const free = (tx: number, ty: number, w = 2, h = 2) => !this.blocks.some(([bx, by, bw, bh]) => tx * T < bx + bw + T && (tx + w) * T > bx - T && ty * T < by + bh + T && (ty + h) * T > by - T * 2)
+    const inZone = (tx: number, ty: number, w: number, h: number) => [POND, GARDEN, PEN].some((z) => tx < z.x + z.w + 1 && tx + w > z.x - 1 && ty < z.y + z.h + 1 && ty + h > z.y - 2);
+    const free = (tx: number, ty: number, w = 2, h = 2) => !inZone(tx, ty, w, h) && !this.blocks.some(([bx, by, bw, bh]) => tx * T < bx + bw + T && (tx + w) * T > bx - T && ty * T < by + bh + T && (ty + h) * T > by - T * 2)
       && !((ty + h >= 13 && ty <= 17) || (tx + w >= 21 && tx <= 25) || (tx + w >= 17 && tx <= 29 && ty + h >= 10 && ty <= 20));
     // moldura de árvores em volta do mapa
     for (let x = 0; x < MAP_W; x += 2) {
@@ -154,6 +160,72 @@ export class VillageScene extends Phaser.Scene {
       x: { min: 0, max: MAP_W * T }, y: { min: 0, max: MAP_H * T }, lifespan: 5000, frequency: 160, speedX: { min: -14, max: 14 }, speedY: { min: -14, max: 14 },
       scale: { start: 0.12, end: 0.03 }, alpha: { start: 0, end: 0.9 }, tint: 0xfff3a0, blendMode: 'ADD',
     }).setDepth(99990);
+  }
+
+  /** Vida na vila: lago com vitórias-régias, jardim florido, curral com bichos, bandeiras, adereços e sombras de nuvens. */
+  private buildLife() {
+    const nine = (z: { x: number; y: number; w: number; h: number }, tex: string, cols: number, c0: number, r0: number) => {
+      const data: number[][] = [];
+      for (let y = 0; y < MAP_H; y++) data.push(Array.from({ length: MAP_W }, (_, x) => {
+        if (x < z.x || x >= z.x + z.w || y < z.y || y >= z.y + z.h) return -1;
+        const col = x === z.x ? 0 : x === z.x + z.w - 1 ? 2 : 1, row = y === z.y ? 0 : y === z.y + z.h - 1 ? 2 : 1;
+        return (r0 + row) * cols + c0 + col;
+      }));
+      const map = this.make.tilemap({ data, tileWidth: 16, tileHeight: 16 });
+      map.createLayer(0, map.addTilesetImage(tex, tex, 16, 16, 0, 0)!, 0, 0)!.setScale(S).setDepth(-9);
+    };
+    // lago
+    nine(POND, 'water', 28, 0, 6);
+    this.blocks.push([POND.x * T + 10, POND.y * T + 10, POND.w * T - 20, POND.h * T - 20]);
+    for (const [x, y] of [[16.3, 23.4], [18.6, 24.6], [17.2, 25.2]]) this.add.image(x * T, y * T, 'water', 3 * 28 + 11).setScale(S).setDepth(-8);
+    // brilho suave na água
+    for (const [x, y] of [[17.5, 23.6], [19.2, 24.8]]) {
+      const g = this.add.image(x * T, y * T, 'fx-glow').setScale(0.5).setTint(0xdff6ff).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0.35).setDepth(-8);
+      this.tweens.add({ targets: g, alpha: 0.1, duration: 1600 + x * 40, yoyo: true, repeat: -1 });
+    }
+    // jardim florido cercado
+    nine(GARDEN, 'field', 5, 0, 6);
+    const flowers = [this.natureFrame('girassol', 0, 11, 1, 1), this.natureFrame('flor', 6, 11, 1, 1), this.natureFrame('tulipa', 3, 11, 1, 1)];
+    for (let x = GARDEN.x; x < GARDEN.x + GARDEN.w; x++) for (let y = GARDEN.y; y < GARDEN.y + GARDEN.h; y++) {
+      this.add.image(x * T + T / 2, (y + 1) * T - 6, 'nature', flowers[(x + y) % 3]).setOrigin(0.5, 1).setScale(S * 0.9).setDepth((y + 1) * T - 6);
+    }
+    // curral com bichos
+    const el = this.textures.get('element');
+    const elFrame = (name: string, c: number, r: number, w: number, h: number) => { if (!el.has(name)) el.add(name, 0, c * 16, r * 16, w * 16, h * 16); return name; };
+    const fence = elFrame('cerca', 11, 2, 3, 2);
+    for (let x = PEN.x; x < PEN.x + PEN.w; x += 3) {
+      this.stamp('element', fence, x, PEN.y - 1, 3, 2, 1);
+      this.stamp('element', fence, x, PEN.y + PEN.h - 1, 3, 2, 1);
+    }
+    this.add.image(PEN.x * T, (PEN.y + 1) * T, 'element', elFrame('palha', 12, 4, 4, 3)).setOrigin(0, 0).setScale(S).setDepth(-7);
+    const critter = (key: string, zone: { x: number; y: number; w: number; h: number }) => {
+      const pos = () => new Phaser.Math.Vector2((zone.x + 0.5 + Math.random() * (zone.w - 1)) * T, (zone.y + 1 + Math.random() * (zone.h - 1.6)) * T);
+      const p0 = pos();
+      const sp = this.add.sprite(p0.x, p0.y, `an-${key}`).setOrigin(0.5, 1).setScale(S).play({ key: `an-${key}`, startFrame: Math.floor(Math.random() * 2) });
+      const go = () => {
+        const p = pos();
+        sp.setFlipX(p.x < sp.x).play(`an-${key}`, true);
+        this.tweens.add({ targets: sp, x: p.x, y: p.y, duration: (p.distance(sp) / 40) * 1000, onUpdate: () => sp.setDepth(sp.y), onComplete: () => { sp.stop(); this.time.delayedCall(1200 + Math.random() * 3000, go); } });
+      };
+      this.time.delayedCall(Math.random() * 2000, go);
+    };
+    for (const k of ['pig', 'pig', 'pig_black', 'cow', 'chicken', 'chicken_brown']) critter(k, PEN);
+    for (const k of ['chicken', 'chicken_brown', 'cat']) critter(k, { x: 5, y: 15.5, w: 12, h: 3 });
+    // adereços espalhados
+    const props: [string, number, number, number, number, number, number][] = [
+      ['barril', 0, 0, 1, 1, 14.2, 13.6], ['barril2', 0, 0, 1, 1, 19, 13.4], ['jarro', 3, 0, 1, 1, 19.6, 13.6], ['caixote', 8, 0, 1, 1, 13.4, 13.7],
+      ['carroca', 0, 3, 2, 2, 41, 9.5], ['varal', 14, 2, 2, 2, 8.5, 22.3], ['placa', 6, 3, 1, 2, 25.2, 17.2],
+      ['feno', 12, 5, 1, 1, 46, 8.5], ['vaso', 0, 7, 1, 2, 28.2, 13.5], ['vaso2', 0, 7, 1, 2, 21.2, 10.2],
+    ];
+    for (const [n, c, r, w, h, x, y] of props) {
+      const img = this.add.image(x * T, y * T, 'element', elFrame(n, c, r, w, h)).setOrigin(0, 1).setScale(S).setDepth(y * T);
+      this.blocks.push([img.x + 6, img.y - T * 0.6, w * T - 12, T * 0.5]);
+    }
+    // sombras de nuvens passando
+    for (let i = 0; i < 4; i++) {
+      const c = this.add.ellipse(Math.random() * MAP_W * T, Math.random() * MAP_H * T, 520 + i * 90, 260, 0x0c1a10, 0.07).setDepth(99980);
+      this.tweens.add({ targets: c, x: c.x + MAP_W * T * 0.6, duration: 90000 + i * 15000, repeat: -1, onRepeat: () => (c.x = -400) });
+    }
   }
 
   // ---------------- pontos de interesse e moradores ----------------
@@ -203,6 +275,9 @@ export class VillageScene extends Phaser.Scene {
         this.blocks.pop(); // dá para atravessar o portal
       }
       if (s.id === 'palco') this.blocks.pop();
+      if (['forja', 'loja', 'guilda', 'quadro'].includes(s.id)) {
+        this.add.sprite(img.x + img.displayWidth - 30, img.y - img.displayHeight + 10, s.id === 'guilda' ? 'flag_blue' : 'flag').setOrigin(0.5, 1).setScale(S).setDepth(img.depth + 1).play({ key: s.id === 'guilda' ? 'flag_blue' : 'flag', startFrame: s.tx % 4 });
+      }
       this.doors.set(s.id, new Phaser.Math.Vector2(img.x + img.displayWidth / 2, img.y + T * 0.4));
       this.add.text(img.x + img.displayWidth / 2, img.y - img.displayHeight - 10, s.label, {
         fontFamily: 'Pixelify Sans', fontStyle: '700', fontSize: '20px', color: '#F4E5BD', stroke: '#141b1b', strokeThickness: 6,

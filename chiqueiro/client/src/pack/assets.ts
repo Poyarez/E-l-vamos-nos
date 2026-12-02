@@ -36,6 +36,14 @@ export function preloadPack(scene: Phaser.Scene) {
   L.spritesheet('floor', 'tiles/floor.png', { frameWidth: 16, frameHeight: 16 });
   L.spritesheet('nature', 'tiles/nature.png', { frameWidth: 16, frameHeight: 16 });
   L.image('house', 'tiles/house.png');
+  L.spritesheet('water', 'tiles/water.png', { frameWidth: 16, frameHeight: 16 });
+  L.spritesheet('element', 'tiles/element.png', { frameWidth: 16, frameHeight: 16 });
+  L.spritesheet('field', 'tiles/field.png', { frameWidth: 16, frameHeight: 16 });
+  L.spritesheet('ripples', 'tiles/ripples.png', { frameWidth: 16, frameHeight: 16 });
+  L.spritesheet('flag', 'tiles/flag.png', { frameWidth: 16, frameHeight: 16 });
+  L.spritesheet('flag_blue', 'tiles/flag_blue.png', { frameWidth: 16, frameHeight: 16 });
+  for (const a of ['pig', 'pig_black', 'chicken', 'chicken_brown', 'cat']) L.spritesheet(`an-${a}`, `animals/${a}.png`, { frameWidth: 16, frameHeight: 16 });
+  L.spritesheet('an-cow', 'animals/cow.png', { frameWidth: 24, frameHeight: 16 });
   L.spritesheet('mon-lodinho', 'monsters/slime.png', { frameWidth: 16, frameHeight: 16 });
   L.spritesheet('mon-cogumelo_bravo', 'monsters/mushroom.png', { frameWidth: 16, frameHeight: 16 });
   L.spritesheet('mon-lodo_anciao', 'monsters/giantslime_idle.png', { frameWidth: 62, frameHeight: 52 });
@@ -68,12 +76,14 @@ export function createPackAnims(scene: Phaser.Scene) {
   }
   A.create({ key: 'mon-lodo_anciao:idle', frames: A.generateFrameNumbers('mon-lodo_anciao', {}), frameRate: 6, repeat: -1 });
   A.create({ key: 'mon-lodo_anciao:hit', frames: A.generateFrameNumbers('mon-lodo_anciao-hit', {}), frameRate: 12, repeat: 0 });
+  for (const a of ['pig', 'pig_black', 'chicken', 'chicken_brown', 'cat', 'cow']) A.create({ key: `an-${a}`, frames: A.generateFrameNumbers(`an-${a}`, {}), frameRate: 4, repeat: -1 });
+  for (const k of ['ripples', 'flag', 'flag_blue']) A.create({ key: k, frames: A.generateFrameNumbers(k, {}), frameRate: 6, repeat: -1 });
   for (const k of Object.keys(FX)) A.create({ key: `fx-${k}`, frames: A.generateFrameNumbers(`fx-${k}`, {}), frameRate: 16, repeat: 0 });
 
   // recortes do tileset de casas (em tiles de 16px): [coluna, linha, largura, altura]
   const house = scene.textures.get('house');
   for (const [name, [x, y, w, h]] of Object.entries(HOUSE_STAMPS)) house.add(name, 0, x * 16, y * 16, w * 16, h * 16);
-  for (const t of ['floor', 'nature', 'house', ...keys, 'mon-lodinho', 'mon-cogumelo_bravo', 'mon-lodo_anciao', 'mon-lodo_anciao-hit', ...Object.keys(FX).map((k) => `fx-${k}`), 'fx-arrow']) {
+  for (const t of ['floor', 'nature', 'house', 'water', 'element', 'field', 'ripples', 'flag', 'flag_blue', 'an-pig', 'an-pig_black', 'an-chicken', 'an-chicken_brown', 'an-cat', 'an-cow', ...keys, 'mon-lodinho', 'mon-cogumelo_bravo', 'mon-lodo_anciao', 'mon-lodo_anciao-hit', ...Object.keys(FX).map((k) => `fx-${k}`), 'fx-arrow']) {
     scene.textures.get(t).setFilter(Phaser.Textures.FilterMode.NEAREST);
   }
   for (const w of ['potion', 'coin']) scene.textures.get(`it-${w}`).setFilter(Phaser.Textures.FilterMode.NEAREST);
