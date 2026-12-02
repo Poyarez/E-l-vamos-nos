@@ -1,0 +1,128 @@
+// Persistência em SQLite (node:sqlite). SQL simples e portátil para facilitar a migração para PostgreSQL.
+import { DatabaseSync } from 'node:sqlite';
+import { mkdirSync } from 'node:fs';
+import { dirname } from 'node:path';
+import { ITEMS, slotOf } from '../shared/items.ts';
+import type { ClassId } from '../shared/classes.ts';
+import type { Appearance, InventoryItem } from '../shared/protocol.ts';
+
+export interface CharacterRow {
+  id: number; platform: string; platform_user_id: string; name: string; class_id: ClassId;
+  appearance: string; level: number; xp: number; gold: number; kills: number;
+}
+
+const MIGRATIONS = [
+  `CREATE TABLE characters (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     platform TEXT NOT NULL,
+     platform_user_id TEXT NOT NULL,
+     name TEXT NOT NULL,
+     name_key TEXT NOT NULL UNIQUE,
+     class_id TEXT NOT NULL,
+     appearance TEXT NOT NULL,
+     level INTEGER NOT NULL DEFAULT 1,
+     xp INTEGER NOT NULL DEFAULT 0,
+     gold INTEGER NOT NULL DEFAULT 0,
+     kills INTEGER NOT NULL DEFAULT 0,
+     created_at TEXT NOT NULL DEFAULT (datetime('now')),
+     updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+     UNIQUE (platform, platform_user_id)
+   );
+   CREATE TABLE inventory (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     character_id INTEGER NOT NULL REFERENCES characters(id) ON DELETE CASCADE,
+     item_id TEXT NOT NULL,
+     qty INTEGER NOT NULL,
+     equipped INTEGER NOT NULL DEFAULT 0
+   );
+   CREATE INDEX inventory_char ON inventory(character_id);
+   CREATE TABLE livegate_log (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     at TEXT NOT NULL DEFAULT (datetime('now')),
+     platform TEXT NOT NULL,
+     status TEXT NOT NULL,
+     error TEXT
+   );`,
+];
+
+export type Db = ReturnType<typeof openDb>;
+
+export function openDb(path: string) {
+  if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true });
+  const db = new DatabaseSync(path);
+  db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
+  const version = (db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version;
+  for (let v = version; v < MIGRATIONS.length; v++) {
+    db.exec('BEGIN');
+    db.exec(MIGRATIONS[v]);
+    db.exec(`PRAGMA user_version = ${v + 1}`);
+    db.exec('COMMIT');
+  }
+
+  const q = {
+    byIdentity: db.prepare('SELECT * FROM characters WHERE platform = ? AND platform_user_id = ?'),
+    nameTaken: db.prepare('SELECT 1 FROM characters WHERE name_key = ?'),
+    insert: db.prepare(`INSERT INTO characters (platform, platform_user_id, name, name_key, class_id, appearance)
+                        VALUES (?, ?, ?, ?, ?, ?)`),
+    save: db.prepare(`UPDATE characters SET level = ?, xp = ?, gold = ?, kills = ?, updated_at = datetime('now') WHERE id = ?`),
+    inv: db.prepare('SELECT id, item_id, qty, equipped FROM inventory WHERE character_id = ? ORDER BY id'),
+    invStack: db.prepare('SELECT id FROM inventory WHERE character_id = ? AND item_id = ? AND equipped = 0'),
+    invAddQty: db.prepare('UPDATE inventory SET qty = qty + ? WHERE id = ?'),
+    invInsert: db.prepare('INSERT INTO inventory (character_id, item_id, qty) VALUES (?, ?, ?)'),
+    invDelete: db.prepare('DELETE FROM inventory WHERE id = ?'),
+    invSetEquipped: db.prepare('UPDATE inventory SET equipped = ? WHERE id = ?'),
+    gateLog: db.prepare('INSERT INTO livegate_log (platform, status, error) VALUES (?, ?, ?)'),
+  };
+
+  function tx<T>(fn: () => T): T {
+    db.exec('BEGIN');
+    try { const r = fn(); db.exec('COMMIT'); return r; } catch (e) { db.exec('ROLLBACK'); throw e; }
+  }
+
+  function listInventory(charId: number): InventoryItem[] {
+    return (q.inv.all(charId) as { id: number; item_id: string; qty: number; equipped: number }[])
+      .map((r) => ({ id: r.id, itemId: r.item_id, qty: r.qty, equipped: r.equipped === 1 }));
+  }
+
+  function addItem(charId: number, itemId: string, qty = 1) {
+    const def = ITEMS[itemId];
+    if (!def) throw new Error(`item desconhecido: ${itemId}`);
+    if (slotOf(def)) {
+      for (let i = 0; i < qty; i++) q.invInsert.run(charId, itemId, 1);
+      return;
+    }
+    const row = q.invStack.get(charId, itemId) as { id: number } | undefined;
+    if (row) q.invAddQty.run(qty, row.id);
+    else q.invInsert.run(charId, itemId, qty);
+  }
+
+  return {
+    raw: db,
+    tx,
+    findByIdentity: (platform: string, pid: string) => q.byIdentity.get(platform, pid) as CharacterRow | undefined,
+    nameTaken: (name: string) => !!q.nameTaken.get(name.toLowerCase()),
+    createCharacter(platform: string, pid: string, name: string, classId: ClassId, appearance: Appearance) {
+      return tx(() => {
+        const r = q.insert.run(platform, pid, name, name.toLowerCase(), classId, JSON.stringify(appearance));
+        const id = Number(r.lastInsertRowid);
+        addItem(id, 'pocao_lavagem', 3);
+        return id;
+      });
+    },
+    saveCharacter: (c: { id: number; level: number; xp: number; gold: number; kills: number }) =>
+      q.save.run(c.level, c.xp, c.gold, c.kills, c.id),
+    listInventory,
+    addItem,
+    /** Remove `qty` do item; devolve false se não houver o suficiente. */
+    consume(charId: number, invId: number, qty = 1) {
+      const row = listInventory(charId).find((r) => r.id === invId);
+      if (!row || row.qty < qty || row.equipped) return false;
+      if (row.qty === qty) q.invDelete.run(invId);
+      else q.invAddQty.run(-qty, invId);
+      return true;
+    },
+    setEquipped: (invId: number, on: boolean) => q.invSetEquipped.run(on ? 1 : 0, invId),
+    logGate: (platform: string, status: string, error: string | null) => q.gateLog.run(platform, status, error),
+    close: () => db.close(),
+  };
+}

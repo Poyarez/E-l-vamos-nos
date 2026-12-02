@@ -1,0 +1,61 @@
+// Mensagens trocadas via WebSocket. O servidor valida tudo que chega; estes tipos só documentam o formato.
+import type { ClassId } from './classes.ts';
+import type { HuntEvent } from './hunt.ts';
+import type { Slot } from './items.ts';
+
+export interface Appearance { skin: number; eyes: number }
+
+export interface InventoryItem { id: number; itemId: string; qty: number; equipped: boolean }
+
+export interface CharacterView {
+  id: number;
+  name: string;
+  classId: ClassId;
+  appearance: Appearance;
+  platform: string;
+  level: number;
+  xp: number;
+  xpToNext: number;
+  gold: number;
+  kills: number;
+  stats: { maxHp: number; atk: number; def: number };
+  equipped: Partial<Record<Slot, string>>;
+  inventory: InventoryItem[];
+}
+
+export interface PlatformStatus { platform: 'twitch' | 'kick' | 'dev'; status: 'online' | 'offline' | 'unknown'; checkedAt: number | null; error?: string }
+export interface GateView { active: boolean; platforms: PlatformStatus[] }
+
+export interface PresenceView { id: number; name: string; classId: ClassId; appearance: Appearance; level: number; x: number; scene: 'vila' | 'caca' }
+
+export interface HuntView {
+  regionId: string;
+  hp: number;
+  maxHp: number;
+  wave: number;
+  monsters: { uid: number; defId: string; hp: number; maxHp: number }[];
+  skillReadyAt: number;
+  serverNow: number;
+  paused: boolean;
+}
+
+export type ClientMsg =
+  | { type: 'hello'; token: string }
+  | { type: 'create'; name: string; classId: ClassId; appearance: Appearance }
+  | { type: 'move'; x: number }
+  | { type: 'hunt.start'; regionId: string }
+  | { type: 'hunt.stop' }
+  | { type: 'hunt.skill' }
+  | { type: 'hunt.potion' }
+  | { type: 'equip'; invId: number }
+  | { type: 'unequip'; slot: Slot };
+
+export type ServerMsg =
+  | { type: 'welcome'; character: CharacterView | null; gate: GateView; players: PresenceView[]; devGate: boolean }
+  | { type: 'character'; character: CharacterView }
+  | { type: 'gate'; gate: GateView }
+  | { type: 'presence'; players: PresenceView[] }
+  | { type: 'hunt.state'; hunt: HuntView | null; reason?: string }
+  | { type: 'hunt.events'; events: HuntEvent[]; hp: number; serverNow: number; skillReadyAt: number }
+  | { type: 'levelup'; level: number }
+  | { type: 'error'; message: string };

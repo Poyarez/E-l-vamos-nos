@@ -1,0 +1,273 @@
+// Núcleo do servidor: sessões WebSocket, personagens em memória, caçadas e LiveGate.
+import { createHash } from 'node:crypto';
+import type { WebSocket } from 'ws';
+import { isClassId } from '../shared/classes.ts';
+import { castSkill, heal, newHunt, shiftHunt, stepHunt, type HuntEvent, type HuntState } from '../shared/hunt.ts';
+import { ITEMS, slotOf, type Slot } from '../shared/items.ts';
+import { addXp, statsFor, validateName, xpToNext, type Rng } from '../shared/rules.ts';
+import { REGION_BY_ID } from '../shared/world.ts';
+import type { Appearance, CharacterView, ClientMsg, HuntView, PresenceView, ServerMsg } from '../shared/protocol.ts';
+import type { Db, CharacterRow } from './db.ts';
+import type { LiveGate } from './livegate.ts';
+
+export const VILLAGE_WIDTH = 3200;
+const RATE_WINDOW_MS = 1000;
+const RATE_MAX = 20;
+
+interface LiveChar {
+  row: CharacterRow;
+  appearance: Appearance;
+  sockets: Set<WebSocket>;
+  x: number;
+  hunt: HuntState | null;
+  pausedAt: number | null;
+}
+
+interface Session { ws: WebSocket; platform: string | null; pid: string | null; char: LiveChar | null; recent: number[] }
+
+export interface GameOptions { db: Db; gate: LiveGate; rng?: Rng; now?: () => number; devGate?: boolean; log?: (...a: unknown[]) => void }
+
+export function createGame({ db, gate, rng = Math.random, now = Date.now, devGate = false, log = console.log }: GameOptions) {
+  const sessions = new Map<WebSocket, Session>();
+  const chars = new Map<number, LiveChar>();
+  let presenceDirty = false;
+
+  const send = (ws: WebSocket, msg: ServerMsg) => { if (ws.readyState === 1) ws.send(JSON.stringify(msg)); };
+  const toChar = (c: LiveChar, msg: ServerMsg) => { for (const ws of c.sockets) send(ws, msg); };
+  const broadcast = (msg: ServerMsg) => { for (const s of sessions.values()) send(s.ws, msg); };
+
+  function equippedOf(charId: number) {
+    const eq: Partial<Record<Slot, string>> = {};
+    for (const it of db.listInventory(charId)) if (it.equipped) eq[slotOf(ITEMS[it.itemId])!] = it.itemId;
+    return eq;
+  }
+
+  function view(c: LiveChar): CharacterView {
+    const r = c.row;
+    const equipped = equippedOf(r.id);
+    const s = statsFor(r.class_id, r.level, equipped);
+    return {
+      id: r.id, name: r.name, classId: r.class_id, appearance: c.appearance, platform: r.platform,
+      level: r.level, xp: r.xp, xpToNext: xpToNext(r.level), gold: r.gold, kills: r.kills,
+      stats: { maxHp: s.maxHp, atk: s.atk, def: s.def }, equipped, inventory: db.listInventory(r.id),
+    };
+  }
+
+  function huntView(c: LiveChar): HuntView | null {
+    const h = c.hunt;
+    if (!h) return null;
+    return {
+      regionId: h.regionId, hp: h.hp, maxHp: h.stats.maxHp, wave: h.wave,
+      monsters: h.monsters.map(({ uid, defId, hp, maxHp }) => ({ uid, defId, hp, maxHp })),
+      skillReadyAt: h.skillReadyAt, serverNow: now(), paused: c.pausedAt !== null,
+    };
+  }
+
+  function presence(): PresenceView[] {
+    return [...chars.values()].filter((c) => c.sockets.size).map((c) => ({
+      id: c.row.id, name: c.row.name, classId: c.row.class_id, appearance: c.appearance,
+      level: c.row.level, x: c.x, scene: c.hunt ? 'caca' : 'vila',
+    }));
+  }
+
+  function load(row: CharacterRow): LiveChar {
+    let c = chars.get(row.id);
+    if (!c) {
+      c = { row, appearance: JSON.parse(row.appearance), sockets: new Set(), x: 1450, hunt: null, pausedAt: null };
+      chars.set(row.id, c);
+    }
+    return c;
+  }
+
+  function attach(s: Session, c: LiveChar) {
+    s.char = c;
+    c.sockets.add(s.ws);
+    presenceDirty = true;
+  }
+
+  function persist(c: LiveChar) { db.saveCharacter({ id: c.row.id, level: c.row.level, xp: c.row.xp, gold: c.row.gold, kills: c.row.kills }); }
+
+  function endHunt(c: LiveChar, reason?: string) {
+    c.hunt = null;
+    c.pausedAt = null;
+    persist(c);
+    toChar(c, { type: 'hunt.state', hunt: null, reason });
+    presenceDirty = true;
+  }
+
+  /** Aplica recompensas dos eventos ao personagem e envia tudo ao dono. */
+  function deliver(c: LiveChar, events: HuntEvent[]) {
+    if (!events.length || !c.hunt) return;
+    let changed = false;
+    for (const e of events) {
+      if (e.t !== 'kill') continue;
+      changed = true;
+      const r = c.row;
+      r.kills++;
+      r.gold += e.gold;
+      db.tx(() => { for (const it of e.loot) db.addItem(r.id, it); });
+      const res = addXp(r.level, r.xp, e.xp);
+      r.xp = res.xp;
+      if (res.levelsGained) {
+        r.level = res.level;
+        const s = statsFor(r.class_id, r.level, equippedOf(r.id));
+        c.hunt.hp += s.maxHp - c.hunt.stats.maxHp;
+        c.hunt.stats = s;
+        toChar(c, { type: 'levelup', level: r.level });
+        presenceDirty = true;
+      }
+    }
+    const h = c.hunt;
+    toChar(c, { type: 'hunt.events', events, hp: h.hp, serverNow: now(), skillReadyAt: h.skillReadyAt });
+    if (changed) {
+      persist(c);
+      toChar(c, { type: 'character', character: view(c) });
+    }
+    if (h.ended === 'derrota') endHunt(c, 'Você foi nocauteado e carregado de volta à vila. Seu progresso está salvo.');
+  }
+
+  function tick() {
+    const t = now();
+    const active = gate.isActive();
+    for (const c of chars.values()) {
+      if (!c.hunt) continue;
+      if (!active) {
+        if (c.pausedAt === null) { c.pausedAt = t; toChar(c, { type: 'hunt.state', hunt: huntView(c) }); }
+        continue;
+      }
+      if (c.pausedAt !== null) {
+        shiftHunt(c.hunt, t - c.pausedAt);
+        c.pausedAt = null;
+        toChar(c, { type: 'hunt.state', hunt: huntView(c) });
+      }
+      deliver(c, stepHunt(c.hunt, t, rng));
+    }
+    if (presenceDirty) { presenceDirty = false; broadcast({ type: 'presence', players: presence() }); }
+  }
+
+  const fail = (ws: WebSocket, message: string) => send(ws, { type: 'error', message });
+
+  function handle(s: Session, msg: ClientMsg) {
+    const { ws } = s;
+    if (msg.type === 'hello') {
+      if (typeof msg.token !== 'string' || msg.token.length < 16 || msg.token.length > 128) return fail(ws, 'Identidade inválida.');
+      if (s.pid) return;
+      // shortcut: identidade local de desenvolvimento até o login Twitch/Kick (Fase 6) existir.
+      s.platform = 'local';
+      s.pid = createHash('sha256').update(msg.token).digest('hex');
+      const row = db.findByIdentity(s.platform, s.pid);
+      if (row) attach(s, load(row));
+      send(ws, { type: 'welcome', character: s.char ? view(s.char) : null, gate: gate.view(), players: presence(), devGate });
+      if (s.char?.hunt) send(ws, { type: 'hunt.state', hunt: huntView(s.char) });
+      return;
+    }
+    if (!s.pid) return fail(ws, 'Envie hello primeiro.');
+
+    if (msg.type === 'create') {
+      if (s.char) return fail(ws, 'Você já tem um personagem.');
+      const err = validateName(msg.name);
+      if (err) return fail(ws, err);
+      if (!isClassId(msg.classId)) return fail(ws, 'Classe inválida.');
+      const a = msg.appearance;
+      const ok = (v: unknown, max: number) => Number.isInteger(v) && (v as number) >= 0 && (v as number) <= max;
+      if (!a || !ok(a.skin, 5) || !ok(a.eyes, 2)) return fail(ws, 'Aparência inválida.');
+      const name = msg.name.trim();
+      if (db.nameTaken(name)) return fail(ws, 'Esse nome já pertence a outro aventureiro.');
+      db.createCharacter(s.platform!, s.pid, name, msg.classId, { skin: a.skin, eyes: a.eyes });
+      const c = load(db.findByIdentity(s.platform!, s.pid)!);
+      attach(s, c);
+      log(`[jogo] novo personagem: ${name} (${msg.classId})`);
+      return send(ws, { type: 'character', character: view(c) });
+    }
+
+    const c = s.char;
+    if (!c) return fail(ws, 'Crie seu personagem primeiro.');
+
+    switch (msg.type) {
+      case 'move': {
+        if (typeof msg.x !== 'number' || !Number.isFinite(msg.x)) return;
+        c.x = Math.max(0, Math.min(VILLAGE_WIDTH, Math.round(msg.x)));
+        presenceDirty = true;
+        return;
+      }
+      case 'hunt.start': {
+        if (c.hunt) return fail(ws, 'Você já está em uma caçada.');
+        const region = REGION_BY_ID[msg.regionId];
+        if (!region) return fail(ws, 'Região desconhecida.');
+        if (!region.playable) return fail(ws, `${region.name} ainda está sendo construída.`);
+        if (c.row.level < region.minLevel) return fail(ws, `Requer nível ${region.minLevel}.`);
+        if (!gate.isActive()) return send(ws, { type: 'hunt.state', hunt: null, reason: 'O Poyarex está offline: as caçadas só acontecem durante a live.' });
+        const stats = statsFor(c.row.class_id, c.row.level, equippedOf(c.row.id));
+        c.hunt = newHunt(region.id, c.row.class_id, stats, stats.maxHp, now());
+        presenceDirty = true;
+        return toChar(c, { type: 'hunt.state', hunt: huntView(c) });
+      }
+      case 'hunt.stop':
+        if (c.hunt) endHunt(c);
+        return;
+      case 'hunt.skill': {
+        if (!c.hunt || c.pausedAt !== null) return;
+        return deliver(c, castSkill(c.hunt, now(), rng));
+      }
+      case 'hunt.potion': {
+        const h = c.hunt;
+        if (!h || c.pausedAt !== null) return;
+        if (h.hp >= h.stats.maxHp) return fail(ws, 'Sua vida já está cheia.');
+        const pot = db.listInventory(c.row.id).find((i) => i.itemId === 'pocao_lavagem');
+        if (!pot || !db.consume(c.row.id, pot.id)) return fail(ws, 'Sem Poções de Lavagem.');
+        const ev: HuntEvent[] = [];
+        heal(h, ITEMS.pocao_lavagem.heal!, 'potion', ev);
+        deliver(c, ev);
+        return toChar(c, { type: 'character', character: view(c) });
+      }
+      case 'equip':
+      case 'unequip': {
+        if (c.hunt) return fail(ws, 'Troque de equipamento na vila.');
+        const inv = db.listInventory(c.row.id);
+        if (msg.type === 'equip') {
+          const it = inv.find((i) => i.id === msg.invId);
+          const slot = it && slotOf(ITEMS[it.itemId]);
+          if (!it || !slot) return fail(ws, 'Item não pode ser equipado.');
+          db.tx(() => {
+            for (const o of inv) if (o.equipped && slotOf(ITEMS[o.itemId]) === slot) db.setEquipped(o.id, false);
+            db.setEquipped(it.id, true);
+          });
+        } else {
+          const it = inv.find((i) => i.equipped && slotOf(ITEMS[i.itemId]) === msg.slot);
+          if (it) db.setEquipped(it.id, false);
+        }
+        return toChar(c, { type: 'character', character: view(c) });
+      }
+      default:
+        return fail(ws, 'Comando desconhecido.');
+    }
+  }
+
+  return {
+    tick,
+    connect(ws: WebSocket) {
+      const s: Session = { ws, platform: null, pid: null, char: null, recent: [] };
+      sessions.set(ws, s);
+      ws.on('message', (data) => {
+        const t = now();
+        s.recent = s.recent.filter((x) => t - x < RATE_WINDOW_MS);
+        if (s.recent.push(t) > RATE_MAX) return; // flood: descarta em silêncio
+        let msg: ClientMsg;
+        try { msg = JSON.parse(String(data)); } catch { return fail(ws, 'Mensagem malformada.'); }
+        if (!msg || typeof msg !== 'object' || typeof msg.type !== 'string') return fail(ws, 'Mensagem malformada.');
+        try { handle(s, msg); } catch (e) { log('[jogo] erro ao tratar mensagem', e); fail(ws, 'Erro interno.'); }
+      });
+      ws.on('close', () => {
+        sessions.delete(ws);
+        const c = s.char;
+        if (!c) return;
+        c.sockets.delete(ws);
+        presenceDirty = true;
+        // A caçada continua com a aba fechada (idle); o personagem só sai da memória quando não caça.
+        if (!c.sockets.size && !c.hunt) { persist(c); chars.delete(c.row.id); }
+      });
+    },
+    onGateChange() { broadcast({ type: 'gate', gate: gate.view() }); },
+    saveAll() { for (const c of chars.values()) persist(c); },
+  };
+}

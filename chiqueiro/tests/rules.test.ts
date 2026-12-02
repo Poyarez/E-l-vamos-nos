@@ -1,0 +1,55 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { CLASSES } from '../shared/classes.ts';
+import { addXp, rollDamage, seededRng, statsFor, validateName, xpToNext } from '../shared/rules.ts';
+import { castSkill, newHunt, stepHunt, shiftHunt } from '../shared/hunt.ts';
+
+test('exatamente as 10 classes definidas', () => {
+  assert.deepEqual(CLASSES.map((c) => c.id),
+    ['guerreiro', 'paladino', 'cacador', 'ladino', 'sacerdote', 'xama', 'mago', 'bruxo', 'druida', 'monge']);
+});
+
+test('curva de XP cresce e addXp sobe vários níveis de uma vez', () => {
+  assert.equal(xpToNext(1), 60);
+  for (let l = 1; l < 59; l++) assert.ok(xpToNext(l + 1) > xpToNext(l));
+  const r = addXp(1, 0, xpToNext(1) + xpToNext(2) + 5);
+  assert.deepEqual(r, { level: 3, xp: 5, levelsGained: 2 });
+});
+
+test('dano nunca é menor que 1 e crítico multiplica', () => {
+  const rng = seededRng(1);
+  for (let i = 0; i < 200; i++) assert.ok(rollDamage(1, 100, rng).dmg >= 1);
+  assert.equal(rollDamage(10, 0, () => 0.5, 0, true).crit, true);
+});
+
+test('equipamento soma atributos', () => {
+  const a = statsFor('guerreiro', 1), b = statsFor('guerreiro', 1, { arma: 'adaga_gosmenta' });
+  assert.equal(b.atk - a.atk, 5);
+});
+
+test('validação de nome', () => {
+  assert.equal(validateName('Porquinho_7'), null);
+  assert.ok(validateName('ab'));
+  assert.ok(validateName('<script>'));
+});
+
+test('caçada: toda classe derrota monstros e ganha XP (simulação determinística)', () => {
+  for (const c of CLASSES) {
+    const rng = seededRng(42);
+    const s = newHunt('bosque_lodos', c.id, statsFor(c.id, 1), 999, 0);
+    let kills = 0;
+    for (let t = 0; t <= 60_000 && !s.ended; t += 200) kills += stepHunt(s, t, rng).filter((e) => e.t === 'kill').length;
+    assert.ok(kills >= 3, `${c.id} matou só ${kills} em 60s`);
+  }
+});
+
+test('habilidade respeita recarga e pausa empurra relógios', () => {
+  const rng = seededRng(3);
+  const s = newHunt('bosque_lodos', 'mago', statsFor('mago', 1), 999, 0);
+  stepHunt(s, 2500, rng);
+  assert.ok(castSkill(s, 2500, rng).some((e) => e.t === 'skill'));
+  assert.equal(castSkill(s, 2600, rng).length, 0);
+  const ready = s.skillReadyAt;
+  shiftHunt(s, 10_000);
+  assert.equal(s.skillReadyAt, ready + 10_000);
+});
