@@ -10,7 +10,8 @@ import type { Appearance, CharacterView, ClientMsg, HuntView, PresenceView, Serv
 import type { Db, CharacterRow } from './db.ts';
 import type { LiveGate } from './livegate.ts';
 
-export const VILLAGE_WIDTH = 3200;
+export const VILLAGE_WIDTH = 48 * 64; // tiles x tamanho do tile na tela
+export const VILLAGE_HEIGHT = 30 * 64;
 const RATE_WINDOW_MS = 1000;
 const RATE_MAX = 20;
 
@@ -19,6 +20,7 @@ interface LiveChar {
   appearance: Appearance;
   sockets: Set<WebSocket>;
   x: number;
+  y: number;
   hunt: HuntState | null;
   pausedAt: number | null;
 }
@@ -66,14 +68,14 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
   function presence(): PresenceView[] {
     return [...chars.values()].filter((c) => c.sockets.size).map((c) => ({
       id: c.row.id, name: c.row.name, classId: c.row.class_id, appearance: c.appearance,
-      level: c.row.level, x: c.x, scene: c.hunt ? 'caca' : 'vila',
+      level: c.row.level, x: c.x, y: c.y, scene: c.hunt ? 'caca' : 'vila',
     }));
   }
 
   function load(row: CharacterRow): LiveChar {
     let c = chars.get(row.id);
     if (!c) {
-      c = { row, appearance: JSON.parse(row.appearance), sockets: new Set(), x: 1600, hunt: null, pausedAt: null };
+      c = { row, appearance: JSON.parse(row.appearance), sockets: new Set(), x: 1504, y: 1152, hunt: null, pausedAt: null };
       chars.set(row.id, c);
     }
     return c;
@@ -185,8 +187,9 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
 
     switch (msg.type) {
       case 'move': {
-        if (typeof msg.x !== 'number' || !Number.isFinite(msg.x)) return;
+        if (typeof msg.x !== 'number' || !Number.isFinite(msg.x) || typeof msg.y !== 'number' || !Number.isFinite(msg.y)) return;
         c.x = Math.max(0, Math.min(VILLAGE_WIDTH, Math.round(msg.x)));
+        c.y = Math.max(0, Math.min(VILLAGE_HEIGHT, Math.round(msg.y)));
         presenceDirty = true;
         return;
       }

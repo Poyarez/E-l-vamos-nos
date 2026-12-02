@@ -26,7 +26,7 @@ export interface CharacterView {
 export interface PlatformStatus { platform: 'twitch' | 'kick' | 'dev'; status: 'online' | 'offline' | 'unknown'; checkedAt: number | null; error?: string }
 export interface GateView { active: boolean; platforms: PlatformStatus[] }
 
-export interface PresenceView { id: number; name: string; classId: ClassId; appearance: Appearance; level: number; x: number; scene: 'vila' | 'caca' }
+export interface PresenceView { id: number; name: string; classId: ClassId; appearance: Appearance; level: number; x: number; y: number; scene: 'vila' | 'caca' }
 
 export interface HuntView {
   regionId: string;
@@ -42,7 +42,7 @@ export interface HuntView {
 export type ClientMsg =
   | { type: 'hello'; token: string }
   | { type: 'create'; name: string; classId: ClassId; appearance: Appearance }
-  | { type: 'move'; x: number }
+  | { type: 'move'; x: number; y: number }
   | { type: 'hunt.start'; regionId: string }
   | { type: 'hunt.stop' }
   | { type: 'hunt.skill' }
