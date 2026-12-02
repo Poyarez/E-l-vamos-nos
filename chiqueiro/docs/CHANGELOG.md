@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.0 — 2026-12-02
+- Porquinhos sobre o Mana Seed Character Base (demo): cabeça de porco própria, pancinha, 6 pelagens, roupa/chapéu/arma/escudo por classe, guarda de combate, 2 golpes, estocada e quadro caído.
+- `tools/build_manaseed.py` gera as folhas em `client/public/ms/` (fora do git por licença); o jogo detecta e usa, senão volta ao LPC.
+- Personagens agora na mesma escala de pixel dos cenários (4x).
+
 ## 0.3.0 — 2026-12-02
 - Nova arte: porquinhos do gerador LPC (cabeça Pig) com contorno preto e cores vivas; vila vista de cima e bosque com o pacote Ninja Adventure (CC0), monstros, efeitos e músicas.
 - Movimento em 8 direções na vila, colisão com construções; presença dos jogadores agora tem x e y.

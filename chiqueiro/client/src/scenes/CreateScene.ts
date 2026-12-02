@@ -28,6 +28,7 @@ export class CreateScene extends Phaser.Scene {
 
     const state = { classId: 'guerreiro' as ClassId, skin: 0, eyes: 0 };
     const pig = new Pig(this, 280, 560, { classId: state.classId, appearance: { skin: 0, eyes: 0 } }, 2).setDepth(560);
+    pig.combat = true;
     pig.setDir('right');
     const dummy = this.add.sprite(560, 560, 'mon-lodinho').setOrigin(0.5, 1).setScale(S * 1.6).setDepth(560);
     dummy.play('mon-lodinho:idle');

@@ -3,17 +3,51 @@ import Phaser from 'phaser';
 import { CLASSES } from '../../../shared/classes.ts';
 
 export const S = 4;            // escala dos tiles na tela
-export const CS = 2;           // escala dos personagens LPC (quadros de 64px)
-export const CF = 64;          // quadro dos personagens
-// folhas geradas por tools/build_lpc.py: linhas por direção (cima, esquerda, baixo, direita)
-export const DIR_ROW = { up: 0, left: 1, down: 2, right: 3 } as const;
-export type Dir = keyof typeof DIR_ROW;
-export const ANIM = { walk: [0, 9], slash: [4, 6], cast: [8, 7], shoot: [12, 13] } as const; // [linha inicial, quadros]
-export const HURT_ROW = 16;
-const COLS = 13;
+// Personagens: folhas Mana Seed (tools/build_manaseed.py → public/ms, fora do git por licença) quando
+// instaladas; senão as LPC (tools/build_lpc.py → public/lpc). Cada "rig" descreve a grade da folha.
+export type Dir = 'up' | 'down' | 'left' | 'right';
+type AnimDef = { row: number; cols: number[]; fps?: number; ms?: number[]; loop?: boolean };
+export interface Rig {
+  dir: Record<Dir, number>; cols: number; frame: number; scale: number;
+  foot: number; tall: number; hand: [number, number]; shadow: [number, number];
+  anims: Record<string, AnimDef>; trigger: Record<string, number>;
+  idle: (d: number) => number; ko: (d: number) => number;
+}
+const range = (a: number, n: number) => Array.from({ length: n }, (_, i) => a + i);
+const LPC: Rig = {
+  dir: { up: 0, left: 1, down: 2, right: 3 }, cols: 13, frame: 64, scale: 2, foot: 62, tall: 50, hand: [12, 28], shadow: [22, 7],
+  anims: {
+    walk: { row: 0, cols: range(1, 8), fps: 12, loop: true }, slash: { row: 4, cols: range(0, 6), fps: 16 },
+    slash2: { row: 4, cols: range(0, 6), fps: 16 }, cast: { row: 8, cols: range(0, 7), fps: 14 }, shoot: { row: 12, cols: range(0, 13), fps: 26 },
+  },
+  trigger: { slash: 3, slash2: 3, cast: 4, shoot: 8 },
+  idle: (d) => d * 13, ko: () => 16 * 13 + 5,
+};
+const MSR: Rig = {
+  dir: { down: 0, up: 1, right: 2, left: 3 }, cols: 8, frame: 64, scale: 4, foot: 44, tall: 31, hand: [9, 18], shadow: [15, 5],
+  anims: {
+    walk: { row: 4, cols: range(0, 6), fps: 9, loop: true }, guard: { row: 12, cols: range(0, 4), fps: 5, loop: true },
+    slash: { row: 16, cols: range(0, 4), ms: [160, 65, 65, 200] }, slash2: { row: 16, cols: range(4, 4), ms: [180, 65, 65, 240] },
+    cast: { row: 20, cols: range(0, 4), ms: [220, 80, 80, 260] }, shoot: { row: 20, cols: range(0, 4), ms: [160, 65, 65, 220] },
+  },
+  trigger: { slash: 1, slash2: 1, cast: 1, shoot: 1 },
+  idle: (d) => d * 8, ko: (d) => (8 + d) * 8 + 7,
+};
+export let MS = false;
+export let rig: Rig = LPC;
+const MS_SKIN_COLORS = ['#F6A6B2', '#F6CE7E', '#D48D5F', '#FFF3E6', '#996F5D', '#706E76'];
+
+/** Usa as folhas Mana Seed se foram geradas nesta instalação (o servidor de dev devolve HTML para arquivo ausente). */
+export async function detectManaSeed() {
+  try {
+    const r = await fetch('ms/guerreiro_0.png', { method: 'HEAD' });
+    MS = r.ok && (r.headers.get('content-type') ?? '').startsWith('image/');
+  } catch { MS = false; }
+  if (MS) { rig = MSR; SKIN_COLORS = MS_SKIN_COLORS; }
+}
 
 export const SKIN_NAMES = ['Rosado', 'Dourado', 'Caramelo', 'Malhado', 'Javali', 'Carvão'];
-export const SKIN_COLORS = ['#F9D5BA', '#FDD082', '#D38B59', '#BA8454', '#AE6B3F', '#9C663E'];
+export let SKIN_COLORS = ['#F9D5BA', '#FDD082', '#D38B59', '#BA8454', '#AE6B3F', '#9C663E'];
 export const NPC_IDS = ['npc_guarda', 'npc_ferreira', 'npc_mercador', 'npc_anciao', 'npc_mineiro', 'npc_bardo'];
 
 // efeitos: [arquivo, largura do quadro, altura, quadros]
@@ -24,15 +58,13 @@ const FX: Record<string, [number, number, number]> = {
 };
 
 export const charKey = (id: string, skin?: number) => (skin === undefined ? `ch-${id}` : `ch-${id}_${skin}`);
-/** quadro parado de uma direção (1º quadro da caminhada) */
-export const idleFrame = (d: Dir) => (ANIM.walk[0] + DIR_ROW[d]) * COLS;
-export const KO_FRAME = HURT_ROW * COLS + 5;
 
 export function preloadPack(scene: Phaser.Scene) {
   const L = scene.load;
   L.setPath('pack/');
-  for (const c of CLASSES) for (let s = 0; s < SKIN_NAMES.length; s++) L.spritesheet(charKey(c.id, s), `../lpc/${c.id}_${s}.png`, { frameWidth: CF, frameHeight: CF });
-  for (const n of NPC_IDS) L.spritesheet(charKey(n), `../lpc/${n}.png`, { frameWidth: CF, frameHeight: CF });
+  const dir = MS ? '../ms' : '../lpc', fr = { frameWidth: rig.frame, frameHeight: rig.frame };
+  for (const c of CLASSES) for (let s = 0; s < SKIN_NAMES.length; s++) L.spritesheet(charKey(c.id, s), `${dir}/${c.id}_${s}.png`, fr);
+  for (const n of NPC_IDS) L.spritesheet(charKey(n), `${dir}/${n}.png`, fr);
   L.spritesheet('floor', 'tiles/floor.png', { frameWidth: 16, frameHeight: 16 });
   L.spritesheet('nature', 'tiles/nature.png', { frameWidth: 16, frameHeight: 16 });
   L.image('house', 'tiles/house.png');
@@ -61,14 +93,12 @@ export function createPackAnims(scene: Phaser.Scene) {
   const A = scene.anims;
   const keys = [...CLASSES.flatMap((c) => SKIN_NAMES.map((_, s) => charKey(c.id, s))), ...NPC_IDS.map((n) => charKey(n))];
   for (const k of keys) {
-    for (const [dir, d] of Object.entries(DIR_ROW)) {
-      const frames = (row: number, from: number, n: number) => Array.from({ length: n }, (_, i) => row * COLS + from + i);
-      A.create({ key: `${k}:walk-${dir}`, frames: A.generateFrameNumbers(k, { frames: frames(ANIM.walk[0] + d, 1, 8) }), frameRate: 12, repeat: -1 });
-      A.create({ key: `${k}:slash-${dir}`, frames: A.generateFrameNumbers(k, { frames: frames(ANIM.slash[0] + d, 0, 6) }), frameRate: 16 });
-      A.create({ key: `${k}:cast-${dir}`, frames: A.generateFrameNumbers(k, { frames: frames(ANIM.cast[0] + d, 0, 7) }), frameRate: 14 });
-      A.create({ key: `${k}:shoot-${dir}`, frames: A.generateFrameNumbers(k, { frames: frames(ANIM.shoot[0] + d, 0, 13) }), frameRate: 26 });
+    for (const [dir, d] of Object.entries(rig.dir)) {
+      for (const [name, a] of Object.entries(rig.anims)) {
+        const frames = a.cols.map((c, i) => ({ key: k, frame: (a.row + d) * rig.cols + c, duration: a.ms?.[i] ?? 0 }));
+        A.create({ key: `${k}:${name}-${dir}`, frames, frameRate: a.fps ?? 10, repeat: a.loop ? -1 : 0 });
+      }
     }
-    A.create({ key: `${k}:hurt`, frames: A.generateFrameNumbers(k, { frames: Array.from({ length: 6 }, (_, i) => HURT_ROW * COLS + i) }), frameRate: 12 });
   }
   // monstros: colunas = direção, linhas = quadros; na batalha eles olham para a esquerda (coluna 2)
   for (const m of ['mon-lodinho', 'mon-cogumelo_bravo']) {

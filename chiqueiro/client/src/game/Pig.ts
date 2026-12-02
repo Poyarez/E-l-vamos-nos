@@ -1,8 +1,8 @@
-// Aventureiro suíno (porquinho LPC): sprite de 4 direções com andar, golpe, magia, tiro e dano.
+// Aventureiro suíno: sprite de 4 direções com andar, guarda, golpe, magia, tiro e caído (folhas Mana Seed ou LPC).
 import Phaser from 'phaser';
 import { CLASS_BY_ID, type ClassId } from '../../../shared/classes.ts';
 import type { Appearance } from '../../../shared/protocol.ts';
-import { CF, CS, KO_FRAME, charKey, idleFrame, type Dir } from '../pack/assets.ts';
+import { charKey, rig, type Dir } from '../pack/assets.ts';
 
 export interface PigLook { classId: ClassId; appearance: Appearance; npc?: string }
 
@@ -16,22 +16,24 @@ export class Pig extends Phaser.GameObjects.Container {
   private busy = false;
   private _walking = false;
   private size: number;
+  /** em combate fica em guarda (animação de espera com arma) em vez de parado */
+  combat = false;
 
   constructor(scene: Phaser.Scene, x: number, y: number, look: PigLook, size = 1) {
     super(scene, x, y);
     scene.add.existing(this);
     this.size = size;
-    this.shadow = scene.add.ellipse(0, -2 * this.unit, 22 * this.unit, 7 * this.unit, 0x0c0a10, 0.3);
-    // os pés ficam ~2px acima da borda de baixo do quadro LPC
-    this.sprite = scene.add.sprite(0, 2 * this.unit, '__DEFAULT').setOrigin(0.5, 1).setScale(this.unit);
+    this.shadow = scene.add.ellipse(0, -1 * this.unit, rig.shadow[0] * this.unit, rig.shadow[1] * this.unit, 0x0c0a10, 0.3);
+    // a origem fica na linha dos pés do quadro
+    this.sprite = scene.add.sprite(0, 0, '__DEFAULT').setOrigin(0.5, rig.foot / rig.frame).setScale(this.unit);
     this.add([this.shadow, this.sprite]);
     this.build(look);
   }
 
-  get unit() { return CS * this.size; }
+  get unit() { return rig.scale * this.size; }
   get facing(): 1 | -1 { return this.dir === 'left' ? -1 : 1; }
   /** altura aproximada do personagem na tela (para posicionar nomes) */
-  get tall() { return (CF - 14) * this.unit; }
+  get tall() { return rig.tall * this.unit; }
 
   build(look: PigLook) {
     this.look = look;
@@ -61,11 +63,13 @@ export class Pig extends Phaser.GameObjects.Container {
   private refresh() {
     if (this.busy || this.ko) return;
     if (this._walking) this.sprite.play(`${this.key}:walk-${this.dir}`, true);
-    else { this.sprite.stop(); this.sprite.setTexture(this.key, idleFrame(this.dir)); }
+    else if (this.combat && rig.anims.guard) this.sprite.play(`${this.key}:guard-${this.dir}`, true);
+    else { this.sprite.stop(); this.sprite.setTexture(this.key, rig.idle(rig.dir[this.dir])); }
   }
 
   /** Toca uma animação uma vez; `trigger` dispara no quadro do impacto. */
-  private act(anim: string, triggerFrame: number, onTrigger?: () => void) {
+  private act(name: string, onTrigger?: () => void) {
+    const anim = `${this.key}:${name}-${this.dir}`, triggerFrame = rig.trigger[name] ?? 0;
     if (this.ko) { onTrigger?.(); return Promise.resolve(); }
     this.busy = true;
     return new Promise<void>((resolve) => {
@@ -93,16 +97,16 @@ export class Pig extends Phaser.GameObjects.Container {
 
   async attackMelee(onImpact?: () => void, big = false) {
     this.lunge(big ? 10 : 5, big ? 160 : 120);
-    await this.act(`${this.key}:slash-${this.dir}`, 3, onImpact);
+    await this.act(big ? 'slash2' : 'slash', onImpact);
   }
 
   /** Arqueiros atiram; quem não tem arco golpeia. */
   attackRanged(onRelease?: () => void) {
     const archer = !this.look.npc && CLASS_BY_ID[this.look.classId].style === 'distancia';
-    return archer ? this.act(`${this.key}:shoot-${this.dir}`, 8, onRelease) : this.attackMelee(onRelease);
+    return archer ? this.act('shoot', onRelease) : this.attackMelee(onRelease);
   }
 
-  async cast(onRelease?: () => void, _big = false) { await this.act(`${this.key}:cast-${this.dir}`, 4, onRelease); }
+  async cast(onRelease?: () => void, _big = false) { await this.act('cast', onRelease); }
 
   hurt() {
     if (this.ko) return;
@@ -114,18 +118,18 @@ export class Pig extends Phaser.GameObjects.Container {
   async victory() {
     if (this.ko) return;
     this.scene.tweens.add({ targets: this.sprite, y: -8 * this.unit, duration: 200, yoyo: true, ease: 'Quad.easeOut' });
-    await this.act(`${this.key}:cast-${this.dir}`, 0);
+    await this.act('cast');
   }
 
   knockOut() {
     this.ko = true;
     this.sprite.stop();
-    this.sprite.setTexture(this.key, KO_FRAME);
+    this.sprite.setTexture(this.key, rig.ko(rig.dir[this.dir]));
   }
 
   revive() { this.ko = false; this.refresh(); }
 
   handPoint() {
-    return new Phaser.Math.Vector2(this.x + this.facing * 12 * this.unit, this.y - 28 * this.unit);
+    return new Phaser.Math.Vector2(this.x + this.facing * rig.hand[0] * this.unit, this.y - rig.hand[1] * this.unit);
   }
 }
