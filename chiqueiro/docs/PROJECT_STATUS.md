@@ -2,13 +2,11 @@
 
 _Atualizado em 2026-12-02. Fases 1, 2 e 3, com a arte refeita em pixel art._
 
-## Atualização: nova direção de arte (pixel art)
-- Direção escolhida pelo Poyarex: pixel art de RPG 16 bits (conceitos aprovados em `docs/concepts/`).
-- Cenários gerados por IA e convertidos em pixel art de verdade (`tools/pixelize.py`); porquinhos, monstros e efeitos desenhados ponto a ponto em código, com animação quadro a quadro.
-- Personagens em resolução dupla, com olhos expressivos, focinho, bochechas, pregas e luz de contorno.
-- Testado no navegador (computador e iPhone na horizontal) e com 15 testes automatizados.
-- Sem custo com artistas ou pacotes. As gerações de imagem usaram créditos de IA do plano Figma do Poyarex.
-- Pendente na arte: equipamento visível no personagem, mais variedade de monstros e chefes com arte própria.
+## Atualização: arte final da demonstração (dez/2026)
+- Personagens: **porquinhos do LPC** (10 classes, 6 cores de pelo, 6 moradores) com contorno preto e cores vivas; animações de andar, golpe, magia, tiro e dano em 4 direções.
+- Vila vista de cima e Bosque dos Lodos com o pacote **Ninja Adventure (CC0)**: tiles, monstros, efeitos e músicas.
+- Créditos obrigatórios do LPC em `client/public/lpc/CREDITS.csv` (precisam aparecer também numa tela de créditos do jogo — pendente).
+- Testado no navegador (criação, vila, portal, caçada, habilidade) e com 15 testes automáticos.
 
 ## O que foi desenvolvido
 

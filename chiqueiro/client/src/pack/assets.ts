@@ -2,21 +2,19 @@
 import Phaser from 'phaser';
 import { CLASSES } from '../../../shared/classes.ts';
 
-export const S = 4;            // escala dos pixels na tela
-export const CF = 24;          // quadro dos personagens
-export const DIR_ROW = { down: 0, up: 1, left: 2, right: 3 } as const;
+export const S = 4;            // escala dos tiles na tela
+export const CS = 2;           // escala dos personagens LPC (quadros de 64px)
+export const CF = 64;          // quadro dos personagens
+// folhas geradas por tools/build_lpc.py: linhas por direção (cima, esquerda, baixo, direita)
+export const DIR_ROW = { up: 0, left: 1, down: 2, right: 3 } as const;
 export type Dir = keyof typeof DIR_ROW;
-export const COL = { idle: 0, walk: 1, attack: 5, jump: 6, cast: 7, victory: 8, ko: 9 } as const;
+export const ANIM = { walk: [0, 9], slash: [4, 6], cast: [8, 7], shoot: [12, 13] } as const; // [linha inicial, quadros]
+export const HURT_ROW = 16;
+const COLS = 13;
 
-export const SKIN_NAMES = ['Pêssego', 'Rosado', 'Rosa-choque', 'Caramelo', 'Javali', 'Leitão'];
-export const SKIN_COLORS = ['#f2ad7d', '#f6a6b0', '#ea8096', '#d6a06e', '#966a56', '#fad6cd'];
+export const SKIN_NAMES = ['Rosado', 'Dourado', 'Caramelo', 'Malhado', 'Javali', 'Carvão'];
+export const SKIN_COLORS = ['#F9D5BA', '#FDD082', '#D38B59', '#BA8454', '#AE6B3F', '#9C663E'];
 export const NPC_IDS = ['npc_guarda', 'npc_ferreira', 'npc_mercador', 'npc_anciao', 'npc_mineiro', 'npc_bardo'];
-
-export const WEAPON: Record<string, string | null> = {
-  guerreiro: 'sword', paladino: 'hammer', cacador: 'bow', ladino: 'sai', sacerdote: 'stick',
-  xama: 'club', mago: 'magicwand', bruxo: 'book', druida: 'stick', monge: null,
-  npc_guarda: 'lance', npc_ferreira: 'hammer', npc_mineiro: 'pickaxe',
-};
 
 // efeitos: [arquivo, largura do quadro, altura, quadros]
 const FX: Record<string, [number, number, number]> = {
@@ -26,13 +24,15 @@ const FX: Record<string, [number, number, number]> = {
 };
 
 export const charKey = (id: string, skin?: number) => (skin === undefined ? `ch-${id}` : `ch-${id}_${skin}`);
+/** quadro parado de uma direção (1º quadro da caminhada) */
+export const idleFrame = (d: Dir) => (ANIM.walk[0] + DIR_ROW[d]) * COLS;
+export const KO_FRAME = HURT_ROW * COLS + 5;
 
 export function preloadPack(scene: Phaser.Scene) {
   const L = scene.load;
   L.setPath('pack/');
-  for (const c of CLASSES) for (let s = 0; s < SKIN_NAMES.length; s++) L.spritesheet(charKey(c.id, s), `chars/${c.id}_${s}.png`, { frameWidth: CF, frameHeight: CF });
-  for (const n of NPC_IDS) L.spritesheet(charKey(n), `chars/${n}.png`, { frameWidth: CF, frameHeight: CF });
-  L.image('faceset', 'chars/faceset.png');
+  for (const c of CLASSES) for (let s = 0; s < SKIN_NAMES.length; s++) L.spritesheet(charKey(c.id, s), `../lpc/${c.id}_${s}.png`, { frameWidth: CF, frameHeight: CF });
+  for (const n of NPC_IDS) L.spritesheet(charKey(n), `../lpc/${n}.png`, { frameWidth: CF, frameHeight: CF });
   L.spritesheet('floor', 'tiles/floor.png', { frameWidth: 16, frameHeight: 16 });
   L.spritesheet('nature', 'tiles/nature.png', { frameWidth: 16, frameHeight: 16 });
   L.image('house', 'tiles/house.png');
@@ -42,7 +42,7 @@ export function preloadPack(scene: Phaser.Scene) {
   L.spritesheet('mon-lodo_anciao-hit', 'monsters/giantslime_hit.png', { frameWidth: 62, frameHeight: 52 });
   for (const [k, [w, h]] of Object.entries(FX)) L.spritesheet(`fx-${k}`, `fx/${k}.png`, { frameWidth: w, frameHeight: h });
   L.image('fx-arrow', 'fx/arrow.png');
-  for (const w of ['sword', 'hammer', 'sai', 'stick', 'club', 'magicwand', 'book', 'lance', 'pickaxe', 'bow', 'potion', 'coin']) L.image(`it-${w}`, `items/${w}.png`);
+  for (const w of ['potion', 'coin']) L.image(`it-${w}`, `items/${w}.png`);
   L.audio('music-village', 'audio/village.ogg');
   L.audio('music-forest', 'audio/forest.ogg');
   L.setPath('');
@@ -53,10 +53,14 @@ export function createPackAnims(scene: Phaser.Scene) {
   const A = scene.anims;
   const keys = [...CLASSES.flatMap((c) => SKIN_NAMES.map((_, s) => charKey(c.id, s))), ...NPC_IDS.map((n) => charKey(n))];
   for (const k of keys) {
-    for (const [dir, row] of Object.entries(DIR_ROW)) {
-      const f = (col: number) => row * 10 + col;
-      A.create({ key: `${k}:walk-${dir}`, frames: A.generateFrameNumbers(k, { frames: [f(1), f(2), f(3), f(4)] }), frameRate: 8, repeat: -1 });
+    for (const [dir, d] of Object.entries(DIR_ROW)) {
+      const frames = (row: number, from: number, n: number) => Array.from({ length: n }, (_, i) => row * COLS + from + i);
+      A.create({ key: `${k}:walk-${dir}`, frames: A.generateFrameNumbers(k, { frames: frames(ANIM.walk[0] + d, 1, 8) }), frameRate: 12, repeat: -1 });
+      A.create({ key: `${k}:slash-${dir}`, frames: A.generateFrameNumbers(k, { frames: frames(ANIM.slash[0] + d, 0, 6) }), frameRate: 16 });
+      A.create({ key: `${k}:cast-${dir}`, frames: A.generateFrameNumbers(k, { frames: frames(ANIM.cast[0] + d, 0, 7) }), frameRate: 14 });
+      A.create({ key: `${k}:shoot-${dir}`, frames: A.generateFrameNumbers(k, { frames: frames(ANIM.shoot[0] + d, 0, 13) }), frameRate: 26 });
     }
+    A.create({ key: `${k}:hurt`, frames: A.generateFrameNumbers(k, { frames: Array.from({ length: 6 }, (_, i) => HURT_ROW * COLS + i) }), frameRate: 12 });
   }
   // monstros: colunas = direção, linhas = quadros; na batalha eles olham para a esquerda (coluna 2)
   for (const m of ['mon-lodinho', 'mon-cogumelo_bravo']) {
@@ -69,10 +73,10 @@ export function createPackAnims(scene: Phaser.Scene) {
   // recortes do tileset de casas (em tiles de 16px): [coluna, linha, largura, altura]
   const house = scene.textures.get('house');
   for (const [name, [x, y, w, h]] of Object.entries(HOUSE_STAMPS)) house.add(name, 0, x * 16, y * 16, w * 16, h * 16);
-  for (const t of ['floor', 'nature', 'house', ...keys, 'faceset', 'mon-lodinho', 'mon-cogumelo_bravo', 'mon-lodo_anciao', 'mon-lodo_anciao-hit', ...Object.keys(FX).map((k) => `fx-${k}`), 'fx-arrow']) {
+  for (const t of ['floor', 'nature', 'house', ...keys, 'mon-lodinho', 'mon-cogumelo_bravo', 'mon-lodo_anciao', 'mon-lodo_anciao-hit', ...Object.keys(FX).map((k) => `fx-${k}`), 'fx-arrow']) {
     scene.textures.get(t).setFilter(Phaser.Textures.FilterMode.NEAREST);
   }
-  for (const w of ['sword', 'hammer', 'sai', 'stick', 'club', 'magicwand', 'book', 'lance', 'pickaxe', 'bow', 'potion', 'coin']) scene.textures.get(`it-${w}`).setFilter(Phaser.Textures.FilterMode.NEAREST);
+  for (const w of ['potion', 'coin']) scene.textures.get(`it-${w}`).setFilter(Phaser.Textures.FilterMode.NEAREST);
 }
 
 export const HOUSE_STAMPS: Record<string, [number, number, number, number]> = {

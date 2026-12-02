@@ -3,9 +3,11 @@
 O MMORPG idle das lives do **Poyarex** ([Twitch](https://twitch.tv/POYAREX) · [Kick](https://kick.com/POYAREX)).
 Os espectadores viram pequenos aventureiros suínos que caçam, sobem de nível e juntam saque **enquanto a live está no ar**.
 
-Feito com **Phaser 3 + TypeScript** no cliente e **Node.js + WebSocket + SQLite** no servidor. Toda a arte é vetorial e gerada em código, sem assets de terceiros.
+Feito com **Phaser 3 + TypeScript** no cliente e **Node.js + WebSocket + SQLite** no servidor.
 
-![Vila do Chiqueiro](docs/screenshots/pixel/5-portal.png)
+**Arte:** porquinhos do [Universal LPC Spritesheet Generator](https://liberatedpixelcup.github.io/Universal-LPC-Spritesheet-Character-Generator/) (créditos em `client/public/lpc/CREDITS.csv`) e cenários, monstros, efeitos e músicas do [Ninja Adventure](https://pixel-boy.itch.io/ninja-adventure-asset-pack) (CC0).
+
+![Vila do Chiqueiro](docs/screenshots/vila.png)
 
 ## Rodar
 

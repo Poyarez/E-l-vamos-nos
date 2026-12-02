@@ -16,14 +16,18 @@ test('pacote Ninja Adventure (CC0) presente com licença e créditos', () => {
   assert.ok(existsSync(new URL('CREDITS.md', PACK)));
 });
 
-test('as 10 classes têm folha para as 6 cores de pelo, e os 6 moradores também', () => {
-  for (const c of CLASSES) for (let s = 0; s < 6; s++) assert.deepEqual(size(`chars/${c.id}_${s}.png`), [240, 96], `${c.id}_${s}`);
-  for (const n of ['npc_guarda', 'npc_ferreira', 'npc_mercador', 'npc_anciao', 'npc_mineiro', 'npc_bardo']) assert.deepEqual(size(`chars/${n}.png`), [240, 96]);
+test('porquinhos LPC: 10 classes x 6 cores de pelo + 6 moradores, com créditos dos autores', () => {
+  // 13 colunas x 17 linhas de quadros 64x64 (andar, golpe, magia, tiro em 4 direções + dano)
+  for (const c of CLASSES) for (let s = 0; s < 6; s++) assert.deepEqual(size(`../lpc/${c.id}_${s}.png`), [832, 1088], `${c.id}_${s}`);
+  for (const n of ['npc_guarda', 'npc_ferreira', 'npc_mercador', 'npc_anciao', 'npc_mineiro', 'npc_bardo']) assert.deepEqual(size(`../lpc/${n}.png`), [832, 1088]);
+  const credits = readFileSync(new URL('../lpc/CREDITS.csv', PACK), 'utf8');
+  assert.match(credits, /authors/);
+  assert.ok(credits.split('\n').length > 10);
 });
 
 test('monstros, tiles, efeitos e músicas usados pelo jogo existem', () => {
   assert.deepEqual(size('monsters/slime.png'), [64, 64]);
   assert.deepEqual(size('monsters/giantslime_idle.png'), [310, 52]);
-  for (const f of ['tiles/floor.png', 'tiles/nature.png', 'tiles/house.png', 'fx/slash.png', 'fx/fireball.png', 'fx/thunder.png', 'items/sword.png', 'items/coin.png']) size(f);
+  for (const f of ['tiles/floor.png', 'tiles/nature.png', 'tiles/house.png', 'fx/slash.png', 'fx/fireball.png', 'fx/thunder.png', 'items/potion.png', 'items/coin.png']) size(f);
   for (const f of ['audio/village.ogg', 'audio/forest.ogg']) assert.ok(existsSync(new URL(f, PACK)), f);
 });

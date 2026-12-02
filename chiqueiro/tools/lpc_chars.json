@@ -1,0 +1,18 @@
+{
+  "guerreiro": "armour=Plate_steel&bandana=Bandana_red&weapon=Longsword_longsword&shield=Round_Shield_brown&legs=Pants_red&shoes=Basic_Boots_brown",
+  "paladino": "armour=Plate_gold&headcover=Thick_Headband_white&weapon=Mace_mace&shield=Crusader_shield_crusader&legs=Pants_white&shoes=Basic_Boots_brown",
+  "cacador": "clothes=Longsleeve_forest&legs=Pants_brown&hat=Leather_Cap_base&hat_accessory=Leather_Cap_Feather_black&weapon=Recurve_light&quiver=Quiver_quiver&shoes=Basic_Boots_brown",
+  "ladino": "hat=Hood_charcoal&clothes=Longsleeve_black&legs=Pants_charcoal&weapon=Dagger_dagger&sash=Sash_black&shoes=Basic_Boots_black",
+  "sacerdote": "hat=Hood_white&clothes=Longsleeve_white&legs=Pants_white&weapon=Simple_staff_simple&shoes=Sandals_brown",
+  "xama": "clothes=Longsleeve_teal&legs=Pants_brown&headcover=Kerchief_teal&horns=Curled_Horns_light&weapon=Gnarled_staff_medium&shoes=Sandals_brown",
+  "mago": "hat=Wizard_Hat_Base_blue&clothes=Longsleeve_navy&legs=Pants_navy&weapon=Diamond_staff_medium&shoes=Basic_Boots_black",
+  "bruxo": "hat=Hood_purple&horns=Backwards_Horns_light&clothes=Longsleeve_purple&legs=Pants_black&weapon=Scythe_scythe&shoes=Basic_Boots_black",
+  "druida": "clothes=Longsleeve_green&legs=Pants_brown&headcover=Tied_Headband_green&weapon=Gnarled_staff_medium&shoes=Sandals_brown",
+  "monge": "clothes=Longsleeve_orange&legs=Pants_orange&headcover=Thick_Headband_red&sash=Sash_black&shoes=Sandals_brown",
+  "npc_guarda": "armour=Plate_steel&hat=Leather_Cap_base&weapon=Spear_medium&legs=Pants_navy&shoes=Basic_Boots_black",
+  "npc_ferreira": "apron=Apron_leather&clothes=Longsleeve_gray&weapon=Hammer_ceramic&headcover=Kerchief_teal&legs=Pants_brown&shoes=Basic_Boots_brown",
+  "npc_mercador": "clothes=Longsleeve_green&hat=Formal_Bowler_Hat_base&legs=Pants_brown&shoes=Basic_Boots_brown",
+  "npc_anciao": "hat=Hood_brown&clothes=Longsleeve_lavender&weapon=Cane_cane&legs=Pants_brown&shoes=Sandals_brown",
+  "npc_mineiro": "clothes=Longsleeve_gray&headcover=Kerchief_yellow&weapon=Pickaxe_ceramic&legs=Pants_charcoal&shoes=Basic_Boots_brown",
+  "npc_bardo": "clothes=Longsleeve_red&hat=Leather_Cap_base&hat_accessory=Leather_Cap_Feather_black&legs=Pants_maroon&shoes=Basic_Boots_brown"
+}
