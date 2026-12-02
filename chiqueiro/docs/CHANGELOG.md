@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.0 — 2026-12-02
+- Arte refeita em pixel art: cenários convertidos para a grade e a paleta fechada; porquinhos, NPCs, monstros, efeitos e adereços desenhados ponto a ponto, com animação quadro a quadro.
+- Personagens em resolução dupla, com detalhes finos (olhos, brilhos, pregas, costuras, luz de contorno).
+- Interface com a fonte Pixelify Sans e cantos retos.
+- Removida a arte vetorial antiga.
+
 ## 0.1.0 — 2026-12-02
 - Novo projeto `chiqueiro/` (Phaser 3 + TypeScript + Node.js + SQLite), separado dos protótipos anteriores.
 - Regras compartilhadas: 10 classes, progressão, combate, saque e simulação de caçada.

@@ -1,27 +1,27 @@
 # Direção de arte
 
-**Linguagem:** livro de fantasia ilustrado com personagens de desenho dos anos 30.
-Referências de *linguagem* (nada copiado): a luz quente e os cenários em camadas de RPGs como Sea of Stars e Final Fantasy, e os olhos "fatia de torta", as luvas brancas e os membros de mangueira de borracha do Cuphead.
+**Estilo aprovado:** pixel art de RPG 16 bits moderno, com luz quente e cenários ricos (referência de linguagem: Sea of Stars), personagens carismáticos de olhos grandes. Nada é copiado de outros jogos. Os conceitos aprovados estão em `docs/concepts/`.
 
-## Paleta
-| Nome | Hex | Uso |
+## Paleta-base
+Azul-marinho `#283653` · Dourado `#E9B95E` · Vermelho-terroso `#B94F3D` · Verde `#547F75` · Violeta `#77618E` · Tinta `#211B2A` · Papel `#F4E5BD`.
+Os cenários usam uma paleta fechada (cerca de 60 cores) extraída dos conceitos (`client/src/art/palette.json`).
+
+## Como a arte é feita (sem custo)
+| Camada | Origem | Resolução |
 |---|---|---|
-| Azul-marinho | `#283653` | céu, Mago, títulos |
-| Dourado | `#E9B95E` | botões, molduras, ouro, luz |
-| Vermelho-terroso | `#B94F3D` | telhados, Guerreiro, vida |
-| Verde | `#547F75` | colinas, Caçador, bosque |
-| Violeta | `#77618E` | montanhas, Bruxo, magia |
-| Tinta escura | `#211B2A` | **todo contorno** e fundo da interface |
-| Papel claro | `#F4E5BD` | painéis de pergaminho, texto claro |
+| Céu, vila ao fundo, construções, bosque | geradas por IA (Figma) a partir dos conceitos e **convertidas em pixel art de verdade** por `tools/pixelize.py`: recorte do fundo, redução para a grade, paleta fechada | 1 pixel = 3×3 na tela |
+| Porquinhos (10 classes + moradores) | **desenhados ponto a ponto em código** (`client/src/pixel/pig.ts`), cada quadro gerado a partir de uma pose | resolução dupla (1 pixel = 1,5×1,5), para caber olhos, brilhos, pregas e costuras |
+| Monstros, efeitos, rua, postes, adereços | desenhados ponto a ponto (`client/src/pixel/world.ts`) | 1 pixel = 3×3 |
+| Luzes (lampiões, fogo, portal, vaga-lumes) | brilho suave por cima dos pixels, como nos RPGs em pixel art modernos | — |
 
 ## Regras
-1. **Contorno de tinta** `#211B2A` de 2,5 a 3,5 px em tudo; cores chapadas com uma sombra e um brilho.
-2. **Silhueta por classe:** cada classe tem um acessório de cabeça e uma arma inconfundíveis (elmo com chifres, elmo alado, chapéu de pena, capuz, auréola, máscara de osso, chapéu pontudo, capuz com chifres, coroa de galhos, faixa).
-3. **Personagens em partes** (pernas, corpo, braços, cabeça, orelhas, olhos e acessório). A cor de pele é aplicada por *tint*, o que permite qualquer cor sem redesenhar.
-4. **Animação viva:** respirar, piscar, orelhas balançando, andar com balanço e esticar e encolher nos golpes. Nada fica parado.
-5. **Texto nunca sobre a arte:** toda a interface é HTML/CSS por cima do canvas, com contorno ou fundo próprio. As fontes são Grenze Gotisch (títulos), Alegreya Sans (texto) e Luckiest Guy (números de combate).
-6. **Moradores ≠ jogadores:** os NPCs usam roupas de ofício (avental, boina, xale), nunca túnicas de classe.
-7. As texturas são SVG rasterizadas em 2× e fatiadas em blocos de no máximo 800 px de largura, para funcionar em qualquer GPU.
+1. Toda forma tem contorno de tinta de 1 pixel e sombreamento em 3 tons (luz quente vinda de cima e da esquerda, sombra fria), além de luz de contorno na borda iluminada.
+2. Cada classe tem uma silhueta inconfundível: acessório de cabeça e arma próprios.
+3. Cajados e armas nunca cobrem o rosto.
+4. Os moradores usam roupas de ofício, nunca túnicas de classe.
+5. Os textos ficam na interface HTML (fonte Pixelify Sans nos títulos), nunca dentro da arte.
+6. Todo personagem é animado: parado, andar, golpe, tiro, magia, dano, vitória e nocaute.
 
-## Onde está
-`client/src/art/`: `pig.ts` (herói e NPCs), `monsters.ts` (monstros e efeitos), `village.ts` (vila) e `forest.ts` (Bosque dos Lodos).
+## Regenerar
+- Cenários: `python3 tools/pixelize.py` (originais em `art-src/`).
+- Personagens e monstros: gerados no próprio jogo a partir do código; `npm test` confere todos os quadros.

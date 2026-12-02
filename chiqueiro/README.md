@@ -5,7 +5,7 @@ Os espectadores viram pequenos aventureiros suínos que caçam, sobem de nível 
 
 Feito com **Phaser 3 + TypeScript** no cliente e **Node.js + WebSocket + SQLite** no servidor. Toda a arte é vetorial e gerada em código, sem assets de terceiros.
 
-![Vila do Chiqueiro](docs/screenshots/3-village.png)
+![Vila do Chiqueiro](docs/screenshots/pixel/5-portal.png)
 
 ## Rodar
 

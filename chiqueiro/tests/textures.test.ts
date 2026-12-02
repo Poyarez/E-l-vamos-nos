@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CLASSES } from '../shared/classes.ts';
-import { ANIMS, ANIM_ORDER, FH, FW, NPC_KITS, SKINS, classOutfit, drawKo, drawPig } from '../client/src/pixel/pig.ts';
+import { ANIMS, ANIM_ORDER, FH, FW, HI, NPC_KITS, SKINS, classOutfit, drawKo, drawPig } from '../client/src/pixel/pig.ts';
 import * as W from '../client/src/pixel/world.ts';
 import { Raster } from '../client/src/pixel/raster.ts';
 
@@ -14,13 +14,16 @@ test('raster: contorno envolve a forma e rotação de 90° preserva os pixels', 
   r.outline();
   assert.equal(filled(r), 12);
   assert.equal(filled(r.rot90()), 12);
+  const big = new Raster(8, 8, 2);
+  big.px(1, 1, '#ff0000');
+  assert.equal(filled(big), 4, 'px em escala 2 pinta um bloco 2x2');
 });
 
 test('todas as classes, aparências e NPCs geram todos os quadros sem sair da moldura', () => {
   for (const c of CLASSES) for (let s = 0; s < SKINS.length; s += 2) for (let e = 0; e < 3; e++) {
     for (const a of ANIM_ORDER) for (const p of ANIMS[a]) {
       const f = drawPig(classOutfit(c.id), SKINS[s], e, p);
-      assert.equal(f.w, FW); assert.equal(f.h, FH);
+      assert.equal(f.w, FW * HI); assert.equal(f.h, FH * HI);
       assert.ok(filled(f) > 300, `${c.id}/${a} quase vazio`);
     }
     assert.ok(filled(drawKo(classOutfit(c.id), SKINS[s], e)) > 300);

@@ -1,5 +1,5 @@
 // Monstros, efeitos e adereços em pixel art (desenhados ponto a ponto, com animação por quadros).
-import { INK, Raster, mix, ramp, sheet, type Ramp } from './raster.ts';
+import { INK, Raster, mix, ramp, rgba, sheet, type Ramp } from './raster.ts';
 
 function rng(seed: number) {
   let a = seed >>> 0;
@@ -27,7 +27,7 @@ function slimeFrame(sx: number, sy: number, lean: number, squint: boolean, mouth
   if (squint) { r.rect(cx - 7, ey + 2, 4, 1, INK); r.rect(cx + 1, ey + 2, 4, 1, INK); }
   else { bigEye(r, cx - 8, ey, 4, 5, -1); bigEye(r, cx, ey, 4, 5, -1); }
   if (mouthOpen) r.rect(cx - 4, ey + 7, 4, 3, '#5a2b33'); else { r.px(cx - 5, ey + 7, INK); r.rect(cx - 4, ey + 8, 3, 1, INK); r.px(cx - 1, ey + 7, INK); }
-  return r.outline();
+  return r.rimLight(0.2, [rgba(INK)]).outline();
 }
 export function slimeSheet() {
   return sheet([
@@ -58,7 +58,7 @@ function shroomFrame(dy: number, lean: number, squint: boolean, squash: number):
   if (squint) { r.rect(13 + lean, ey + 2, 3, 1, INK); r.rect(19 + lean, ey + 2, 3, 1, INK); }
   else { bigEye(r, 13 + lean, ey, 3, 4, -1, true); bigEye(r, 19 + lean, ey, 3, 4, -1); r.line(19 + lean, ey - 1, 22 + lean, ey - 2, INK); }
   r.rect(15 + lean, ey + 6, 4, 1, INK); r.px(14 + lean, ey + 7, INK);
-  return r.outline();
+  return r.rimLight(0.2, [rgba(INK)]).outline();
 }
 export function shroomSheet() {
   return sheet([
@@ -92,7 +92,7 @@ function elderFrame(sx: number, sy: number, lean: number, squint: boolean, open:
   r.rect(cx - 16, my, 18, open ? 7 : 4, '#2b1a22');
   for (let x = cx - 15; x < cx + 2; x += 3) { r.rect(x, my, 2, 2, '#fff7e2'); if (open) r.rect(x + 1, my + 5, 2, 2, '#fff7e2'); }
   r.px(cx - rx * 0.6, cy - ry * 0.3, '#c9e8b0'); r.px(cx - rx * 0.6 + 1, cy - ry * 0.3, '#c9e8b0');
-  return r.outline();
+  return r.rimLight(0.2, [rgba(INK)]).outline();
 }
 export function elderSheet() {
   return sheet([
@@ -173,7 +173,7 @@ export function foreGrass(seed = 3): Raster {
     r.line(x, 22, x + (rand() - 0.5) * 5, 22 - h, c, 2);
   }
   for (let i = 0; i < 5; i++) { const x = 6 + rand() * 116; r.ellipse(x, 6 + rand() * 6, 2, 2, ramp(['#E9B95E', '#f29bb2', '#ffffff'][i % 3])); }
-  return r.outline();
+  return r.rimLight(0.2, [rgba(INK)]).outline();
 }
 
 export function lampPost(): Raster {
@@ -184,7 +184,7 @@ export function lampPost(): Raster {
   r.rect(4, 5, 6, 8, '#fff6c0');
   r.rect(2, 2, 10, 2, '#2b2233'); r.rect(5, 0, 4, 2, '#2b2233'); r.rect(3, 14, 8, 1, '#2b2233');
   r.rect(6, 4, 2, 10, '#c99a3a');
-  return r.outline();
+  return r.rimLight(0.2, [rgba(INK)]).outline();
 }
 
 export function hayBale(): Raster {
@@ -192,20 +192,20 @@ export function hayBale(): Raster {
   r.ellipse(13, 9, 12, 7, ['#f6dc8c', '#e9c46a', '#b98a3a'], 0.5, 15);
   for (const x of [6, 11, 16, 20]) r.line(x, 14, x + 2, 5, '#c9a14a');
   r.rect(2, 9, 22, 1, '#a87f36');
-  return r.outline();
+  return r.rimLight(0.2, [rgba(INK)]).outline();
 }
 
 export function bench(): Raster {
   const r = new Raster(30, 12);
   r.rect(0, 0, 30, 2, '#8a5a33'); r.rect(0, 4, 30, 2, '#a8734a'); r.rect(3, 6, 2, 6, '#5e3a20'); r.rect(25, 6, 2, 6, '#5e3a20');
-  return r.outline();
+  return r.rimLight(0.2, [rgba(INK)]).outline();
 }
 
 export function fence(): Raster {
   const r = new Raster(32, 14);
   for (const x of [1, 15, 29]) r.rect(x, 0, 2, 14, '#8a5a33');
   r.rect(0, 3, 32, 2, '#a8734a'); r.rect(0, 9, 32, 2, '#a8734a');
-  return r.outline();
+  return r.rimLight(0.2, [rgba(INK)]).outline();
 }
 
 export function flowerPot(seed: number): Raster {
@@ -214,5 +214,5 @@ export function flowerPot(seed: number): Raster {
   r.poly([[2, 8], [12, 8], [10, 14], [4, 14]], ['#d9705c', '#B94F3D', '#7a2f24']);
   r.ellipse(7, 6, 6, 3.5, ['#8fc36a', '#5d8a52', '#3e6a4a']);
   for (let i = 0; i < 4; i++) r.px(2 + rand() * 10, 3 + rand() * 4, ['#E9B95E', '#f29bb2', '#ffffff', '#c58bff'][i]);
-  return r.outline();
+  return r.rimLight(0.2, [rgba(INK)]).outline();
 }

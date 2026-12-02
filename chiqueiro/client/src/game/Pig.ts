@@ -2,7 +2,7 @@
 import Phaser from 'phaser';
 import type { ClassId } from '../../../shared/classes.ts';
 import type { Appearance } from '../../../shared/protocol.ts';
-import { FH, FOOT_X, FOOT_Y, FW, type NpcKit } from '../pixel/pig.ts';
+import { FH, FOOT_X, FOOT_Y, FW, HI, type NpcKit } from '../pixel/pig.ts';
 import { PX, ensurePig } from '../pixel/textures.ts';
 
 export interface PigLook { classId: ClassId; appearance: Appearance; npc?: NpcKit }
@@ -27,12 +27,13 @@ export class Pig extends Phaser.GameObjects.Container {
     this.build(look, size);
   }
 
-  get unit() { return this.sprite.scaleY; }
+  /** tamanho na tela de uma unidade de desenho */
+  get unit() { return this.sprite.scaleY * HI; }
 
-  build(look: PigLook, size = this.sprite.scaleY / PX || 1) {
+  build(look: PigLook, size = this.unit / PX || 1) {
     this.look = look;
     this.key = ensurePig(this.scene, look);
-    this.sprite.setTexture(this.key, 0).setScale(PX * size);
+    this.sprite.setTexture(this.key, 0).setScale((PX * size) / HI);
     this.ko = false;
     this.busy = false;
     this.setFacing(this.facing);

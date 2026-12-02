@@ -1,6 +1,14 @@
 # Situação do projeto
 
-_Atualizado em 2026-12-02. Fases 1, 2 e 3 (primeira entrega)._
+_Atualizado em 2026-12-02. Fases 1, 2 e 3, com a arte refeita em pixel art._
+
+## Atualização: nova direção de arte (pixel art)
+- Direção escolhida pelo Poyarex: pixel art de RPG 16 bits (conceitos aprovados em `docs/concepts/`).
+- Cenários gerados por IA e convertidos em pixel art de verdade (`tools/pixelize.py`); porquinhos, monstros e efeitos desenhados ponto a ponto em código, com animação quadro a quadro.
+- Personagens em resolução dupla, com olhos expressivos, focinho, bochechas, pregas e luz de contorno.
+- Testado no navegador (computador e iPhone na horizontal) e com 15 testes automatizados.
+- Sem custo com artistas ou pacotes. As gerações de imagem usaram créditos de IA do plano Figma do Poyarex.
+- Pendente na arte: equipamento visível no personagem, mais variedade de monstros e chefes com arte própria.
 
 ## O que foi desenvolvido
 
@@ -27,7 +35,7 @@ _Atualizado em 2026-12-02. Fases 1, 2 e 3 (primeira entrega)._
 
 ## O que foi testado
 
-- `npm test`, com **13 testes passando**:
+- `npm test`, com **15 testes passando** (os de arte agora conferem todos os quadros dos porquinhos, dos monstros e dos efeitos):
   - as 10 classes exatas;
   - curva de XP e subida de vários níveis de uma vez;
   - limites de dano e bônus de equipamento;

@@ -15,7 +15,11 @@ chiqueiro/
     livegate.ts  estado das lives e regra de pausa
     db.ts        SQLite com migrações (PRAGMA user_version)
   client/src/
-    art/         arte SVG gerada em código
+    pixel/       motor de pixel art (raster.ts), porquinhos (pig.ts), monstros/efeitos/adereços (world.ts), ponte com o Phaser (textures.ts)
+    art/         luzes suaves (SVG) e paleta
+  client/public/art/  cenários em pixel art (PNG gerados por tools/pixelize.py)
+  art-src/       originais dos cenários gerados por IA (fonte do pixelize)
+  tools/pixelize.py   converte art-src/ em pixel art de verdade
     game/        Pig (rig animado), fx (efeitos), net (WebSocket + estado)
     scenes/      Boot, Create, Village, Hunt
     ui/          interface HTML/CSS
@@ -49,7 +53,7 @@ Os detalhes estão em `shared/protocol.ts`.
 |---|---|---|
 | 2026-12-02 | Projeto novo em `chiqueiro/`, sem tocar no RPG de terminal nem no Godot | regra "não apagar projetos existentes" |
 | 2026-12-02 | `node:sqlite` + TS direto no Node 22 | zero dependências nativas e nenhum passo de build no servidor |
-| 2026-12-02 | Arte SVG procedural | identidade própria, nítida em qualquer resolução, sem assets de terceiros |
+| 2026-12-02 | ~~Arte SVG procedural~~ → pixel art (cenários por IA + pixelize; personagens ponto a ponto em código) | aprovado pelo Poyarex; sem orçamento para artista ou pacotes |
 | 2026-12-02 | UI em DOM sobre o canvas | texto sempre legível, acessível e responsivo |
 | 2026-12-02 | Habilidade automática após 6 s ociosa | idle sem punir, mas recompensa interação |
 | 2026-12-02 | LiveGate sem fontes = pausado | "na dúvida, não progride" |

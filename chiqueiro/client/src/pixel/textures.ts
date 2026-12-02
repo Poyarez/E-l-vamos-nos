@@ -1,7 +1,7 @@
 // Ponte entre o motor de pixel art e o Phaser: rasters viram texturas com filtro "nearest" (pixels nítidos).
 import Phaser from 'phaser';
 import type { Raster } from './raster.ts';
-import { ANIMS, ANIM_ORDER, FH, FW, SKINS, classOutfit, drawKo, drawPig, type NpcKit } from './pig.ts';
+import { ANIMS, ANIM_ORDER, FH, FW, HI, SKINS, classOutfit, drawKo, drawPig, type NpcKit } from './pig.ts';
 import type { ClassId } from '../../../shared/classes.ts';
 import type { Appearance } from '../../../shared/protocol.ts';
 import { sheet } from './raster.ts';
@@ -35,7 +35,7 @@ export function ensurePig(scene: Phaser.Scene, look: { classId: ClassId; appeara
     for (const p of ANIMS[a]) frames.push(drawPig(outfit, skin, look.appearance.eyes, p));
     ranges[a] = [start, frames.length - 1];
   }
-  addRaster(scene, key, sheet(frames), FW, FH);
+  addRaster(scene, key, sheet(frames), FW * HI, FH * HI);
   addRaster(scene, `${key}-ko`, drawKo(outfit, skin, look.appearance.eyes));
   const rate: Record<string, number> = { idle: 6, walk: 12, melee: 16, shoot: 10, cast: 10, hurt: 10, victory: 8 };
   for (const [a, [s, e]] of Object.entries(ranges)) {
