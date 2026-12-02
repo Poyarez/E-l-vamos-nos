@@ -73,7 +73,7 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
   function load(row: CharacterRow): LiveChar {
     let c = chars.get(row.id);
     if (!c) {
-      c = { row, appearance: JSON.parse(row.appearance), sockets: new Set(), x: 1450, hunt: null, pausedAt: null };
+      c = { row, appearance: JSON.parse(row.appearance), sockets: new Set(), x: 1600, hunt: null, pausedAt: null };
       chars.set(row.id, c);
     }
     return c;

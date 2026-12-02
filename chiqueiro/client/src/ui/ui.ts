@@ -1,0 +1,138 @@
+// Interface em HTML/CSS sobre o canvas: texto sempre nítido e nunca coberto pela arte.
+import { CLASS_BY_ID } from '../../../shared/classes.ts';
+import { ITEMS, RARITY, slotOf } from '../../../shared/items.ts';
+import type { CharacterView, GateView } from '../../../shared/protocol.ts';
+import { net } from '../game/net.ts';
+
+export const root = document.getElementById('ui')!;
+
+export const esc = (s: unknown) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+export function el<T extends HTMLElement = HTMLElement>(html: string): T {
+  const t = document.createElement('template');
+  t.innerHTML = html.trim();
+  return t.content.firstElementChild as T;
+}
+
+export function mount<T extends HTMLElement>(html: string): T {
+  const e = el<T>(html);
+  root.appendChild(e);
+  return e;
+}
+
+// ---------- toasts ----------
+let toastBox: HTMLElement | null = null;
+export function toast(msg: string, kind: '' | 'err' | 'gold' = '') {
+  if (!toastBox || !toastBox.isConnected) toastBox = mount('<div class="toasts" aria-live="polite"></div>');
+  const t = el(`<div class="toast ${kind}">${esc(msg)}</div>`);
+  toastBox.appendChild(t);
+  setTimeout(() => t.remove(), 3200);
+}
+net.on('error', (m: { message: string }) => toast(m.message, 'err'));
+
+// ---------- painéis ----------
+let open: HTMLElement | null = null;
+export function closePanel() { open?.remove(); open = null; }
+export function isPanelOpen() { return !!open; }
+export function panel(title: string, body: string, lead = '') {
+  closePanel();
+  open = mount(`<div class="overlay" role="dialog" aria-modal="true" aria-label="${esc(title)}">
+    <div class="panel"><button class="close" aria-label="Fechar">✕</button><h2>${esc(title)}</h2>${lead ? `<p class="lead">${esc(lead)}</p>` : ''}<div class="body">${body}</div></div></div>`);
+  open.addEventListener('click', (e) => { if (e.target === open || (e.target as HTMLElement).closest('.close')) closePanel(); });
+  (open.querySelector('.close') as HTMLButtonElement).focus();
+  return open.querySelector('.body') as HTMLElement;
+}
+addEventListener('keydown', (e) => { if (e.key === 'Escape') closePanel(); });
+
+// ---------- HUD ----------
+export function classEmblem(classId: string) {
+  const c = CLASS_BY_ID[classId as keyof typeof CLASS_BY_ID];
+  return `<div class="hud-emblem" style="background:${c.colors.tunic}">${esc(c.name[0])}</div>`;
+}
+
+export function mountHud(opts: { menu: boolean }) {
+  const card = mount('<div class="hud-card"></div>');
+  const gate = mount('<div class="gate" aria-live="polite"></div>');
+  const menu = opts.menu ? mount(`<div class="menu">
+      <button class="btn paper" data-a="char">🐷 <span class="label">Personagem</span></button>
+      <button class="btn paper" data-a="inv">🎒 <span class="label">Inventário</span></button></div>`) : null;
+  menu?.addEventListener('click', (e) => {
+    const a = (e.target as HTMLElement).closest('button')?.dataset.a;
+    if (a === 'char') characterPanel();
+    if (a === 'inv') inventoryPanel();
+  });
+  const render = () => { renderCard(card, net.character); renderGate(gate, net.gate, net.devGate); };
+  render();
+  const evs = ['character', 'gate', 'welcome'];
+  for (const ev of evs) net.on(ev, render);
+  return () => { for (const ev of evs) net.off(ev, render); card.remove(); gate.remove(); menu?.remove(); };
+}
+
+function renderCard(card: HTMLElement, c: CharacterView | null) {
+  if (!c) { card.style.display = 'none'; return; }
+  card.style.display = '';
+  const cls = CLASS_BY_ID[c.classId];
+  const pct = Math.min(100, (c.xp / c.xpToNext) * 100);
+  card.innerHTML = `${classEmblem(c.classId)}<div style="flex:1">
+    <div class="hud-name">${esc(c.name)}</div>
+    <div class="hud-sub">Nível ${c.level} · ${esc(cls.name)}</div>
+    <div class="bar" title="Experiência"><i style="width:${pct}%"></i><span>${c.xp} / ${c.xpToNext} XP</span></div>
+    <div class="hud-gold">🪙 ${c.gold} ouro · ⚔ ${c.kills} abates</div></div>`;
+}
+
+const PLATFORM_NAME = { twitch: 'Twitch', kick: 'Kick', dev: 'Dev (servidor)' } as const;
+function renderGate(box: HTMLElement, g: GateView, dev: boolean) {
+  const chips = g.platforms.map((p) => `<span class="chip ${p.platform} ${p.status}" title="${esc(p.error ?? '')}">${PLATFORM_NAME[p.platform]}: ${p.status === 'online' ? 'ao vivo' : p.status === 'offline' ? 'offline' : 'sem resposta'}</span>`).join('');
+  box.innerHTML = `<div class="gate-main ${g.active ? 'on' : 'off'}"><span class="gate-dot"></span>${g.active ? 'AO VIVO · mundo ativo' : 'Live offline · progresso pausado'}</div>
+    <div class="gate-chips">${chips || '<span class="chip unknown">Nenhuma plataforma configurada</span>'}</div>
+    ${dev ? '<div class="gate-chips"><span class="chip dev" title="LIVEGATE_DEV no servidor">modo desenvolvimento</span></div>' : ''}`;
+}
+
+// ---------- personagem / inventário ----------
+export function characterPanel() {
+  const c = net.character;
+  if (!c) return;
+  const cls = CLASS_BY_ID[c.classId];
+  panel(c.name, `
+    <div class="npc">${classEmblem(c.classId)}<div><b>${esc(cls.name)}</b> · ${esc(cls.role)}<br>${esc(cls.tagline)}</div></div>
+    <div class="stats">
+      <div class="stat"><span>Nível</span><b>${c.level}</b></div>
+      <div class="stat"><span>Vida</span><b>${c.stats.maxHp}</b></div>
+      <div class="stat"><span>Ataque</span><b>${c.stats.atk}</b></div>
+      <div class="stat"><span>Defesa</span><b>${c.stats.def}</b></div>
+      <div class="stat"><span>Ouro</span><b>${c.gold}</b></div>
+      <div class="stat"><span>Abates</span><b>${c.kills}</b></div>
+    </div>
+    <div class="skillbox"><b>${esc(cls.skill.name)}</b><br>${esc(cls.skill.description)} <small>(recarga ${cls.skill.cooldownMs / 1000}s)</small></div>
+    <p><b>Arma:</b> ${esc(c.equipped.arma ? ITEMS[c.equipped.arma].name : 'mãos limpas')} · <b>Armadura:</b> ${esc(c.equipped.armadura ? ITEMS[c.equipped.armadura].name : 'túnica de classe')}</p>`,
+  `Aventureiro registrado via ${c.platform === 'local' ? 'identidade local (login Twitch/Kick chega na Fase 6)' : c.platform}`);
+}
+
+export function inventoryPanel() {
+  const draw = () => {
+    const c = net.character;
+    if (!c) return;
+    const items = c.inventory.map((i) => {
+      const d = ITEMS[i.itemId];
+      const r = RARITY[d.rarity];
+      const slot = slotOf(d);
+      const bonus = d.atk ? `+${d.atk} ataque` : d.def ? `+${d.def} defesa` : '';
+      const action = slot
+        ? i.equipped ? `<button class="btn paper" data-un="${slot}">Desequipar</button>` : `<button class="btn green" data-eq="${i.id}">Equipar</button>`
+        : '';
+      return `<div class="item ${i.equipped ? 'eq' : ''}"><span class="n">${esc(d.name)}${i.qty > 1 ? ` ×${i.qty}` : ''}</span>
+        <span class="r rar" style="color:${r.color}">${r.name}${bonus ? ` · ${bonus}` : ''}${i.equipped ? ' · equipado' : ''}</span>
+        <span class="d">${esc(d.description)}</span>${action}</div>`;
+    }).join('');
+    body.innerHTML = c.inventory.length ? `<div class="inv">${items}</div>` : '<p>Sua mochila está vazia. Vá caçar!</p>';
+  };
+  const body = panel('Inventário', '', 'Itens encontrados nas caçadas. Equipamentos só podem ser trocados na vila.');
+  body.addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest('button');
+    if (b?.dataset.eq) net.send({ type: 'equip', invId: Number(b.dataset.eq) });
+    if (b?.dataset.un) net.send({ type: 'unequip', slot: b.dataset.un as 'arma' | 'armadura' });
+  });
+  const onChar = () => { if (body.isConnected) draw(); else net.off('character', onChar); };
+  net.on('character', onChar);
+  draw();
+}

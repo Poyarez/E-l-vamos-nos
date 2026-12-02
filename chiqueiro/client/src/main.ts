@@ -1,0 +1,26 @@
+import Phaser from 'phaser';
+import '@fontsource/grenze-gotisch/700.css';
+import '@fontsource/alegreya-sans/400.css';
+import '@fontsource/alegreya-sans/800.css';
+import '@fontsource/luckiest-guy/400.css';
+import './styles.css';
+import { net } from './game/net.ts';
+import { BootScene } from './scenes/BootScene.ts';
+import { CreateScene } from './scenes/CreateScene.ts';
+import { VillageScene } from './scenes/VillageScene.ts';
+import { HuntScene } from './scenes/HuntScene.ts';
+
+await Promise.all(['700 20px "Grenze Gotisch"', '800 20px "Alegreya Sans"', '20px "Luckiest Guy"'].map((f) => document.fonts.load(f))).catch(() => {});
+net.connect();
+
+const game = new Phaser.Game({
+  type: Phaser.AUTO,
+  parent: 'game',
+  width: 1280,
+  height: 720,
+  backgroundColor: '#211B2A',
+  scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
+  render: { antialias: true, roundPixels: false },
+  scene: [BootScene, CreateScene, VillageScene, HuntScene],
+});
+(window as unknown as { game: Phaser.Game }).game = game;

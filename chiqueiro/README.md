@@ -1,0 +1,33 @@
+# Chiqueiro RPG Idle
+
+O MMORPG idle das lives do **Poyarex** ([Twitch](https://twitch.tv/POYAREX) · [Kick](https://kick.com/POYAREX)).
+Os espectadores viram pequenos aventureiros suínos que caçam, sobem de nível e juntam saque **enquanto a live está no ar**.
+
+Feito com **Phaser 3 + TypeScript** no cliente e **Node.js + WebSocket + SQLite** no servidor. Toda a arte é vetorial e gerada em código, sem assets de terceiros.
+
+![Vila do Chiqueiro](docs/screenshots/3-village.png)
+
+## Rodar
+
+Requer **Node.js 22.18 ou mais recente**: o servidor roda TypeScript direto e usa o `node:sqlite` embutido.
+
+```bash
+npm install
+npm run build                        # gera o cliente em client/dist
+LIVEGATE_DEV=online npm start        # http://localhost:8787
+```
+
+- `LIVEGATE_DEV=online|offline` é uma fonte de live **de desenvolvimento, controlada no servidor**. Sem essa variável, e enquanto as integrações Twitch e Kick (Fase 6) não existirem, o jogo fica **pausado**, como manda a regra do LiveGate.
+- Para desenvolver com recarga automática, rode `npm run dev:server` e `npm run dev:client` em dois terminais e abra o endereço do Vite (5173). Ele repassa `/ws` ao servidor.
+- `npm test` roda os testes automatizados (regras, LiveGate e o ciclo completo pelo servidor). `npm run typecheck` checa os tipos.
+
+## Documentação
+
+| Documento | Conteúdo |
+|---|---|
+| [PROJECT_STATUS](docs/PROJECT_STATUS.md) | o que está pronto, testado e pendente |
+| [GAME_DESIGN_DOCUMENT](docs/GAME_DESIGN_DOCUMENT.md) | classes, combate, progressão, regiões e economia |
+| [ART_DIRECTION](docs/ART_DIRECTION.md) | linguagem visual, paleta e regras de arte |
+| [TECHNICAL_ARCHITECTURE](docs/TECHNICAL_ARCHITECTURE.md) | módulos, protocolo, persistência e segurança |
+| [TWITCH_INTEGRATION](docs/TWITCH_INTEGRATION.md) / [KICK_INTEGRATION](docs/KICK_INTEGRATION.md) | planos de integração |
+| [ROADMAP](docs/ROADMAP.md) · [CHANGELOG](docs/CHANGELOG.md) | fases e histórico |

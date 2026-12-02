@@ -1,0 +1,313 @@
+// Caçada no Bosque dos Lodos. O servidor simula; esta cena só anima os eventos recebidos, em ordem.
+import Phaser from 'phaser';
+import { CLASS_BY_ID } from '../../../shared/classes.ts';
+import { ITEMS, RARITY } from '../../../shared/items.ts';
+import type { HuntEvent } from '../../../shared/hunt.ts';
+import { MONSTERS, REGION_BY_ID } from '../../../shared/world.ts';
+import type { HuntView } from '../../../shared/protocol.ts';
+import { RES } from '../art/svg.ts';
+import { basicFx, burst, castFx, damageNumber, floatText, wait } from '../game/fx.ts';
+import { net } from '../game/net.ts';
+import { Pig } from '../game/Pig.ts';
+import { esc, mount, mountHud, toast } from '../ui/ui.ts';
+
+const S = 1 / RES;
+const GROUND = 640;
+const SLOTS = [800, 980, 1150];
+const SIZE: Record<string, number> = { lodinho: 1.35, cogumelo_bravo: 1.3, lodo_anciao: 1.5 };
+
+interface Mon { uid: number; defId: string; hp: number; maxHp: number; sprite: Phaser.GameObjects.Image; bar: Phaser.GameObjects.Graphics; name: Phaser.GameObjects.Text; homeX: number; dead: boolean }
+
+export class HuntScene extends Phaser.Scene {
+  private hero!: Pig;
+  private mons = new Map<number, Mon>();
+  private queue: HuntEvent[] = [];
+  private busy = false;
+  private hp = 0;
+  private maxHp = 1;
+  private skillReadyAt = 0;
+  private ui!: { bar: HTMLElement; log: HTMLElement; wave: HTMLElement; pause: HTMLElement | null };
+  private leaving = false;
+
+  constructor() { super('hunt'); }
+
+  create() {
+    this.mons.clear(); this.queue = []; this.busy = false; this.leaving = false;
+    const h = net.hunt;
+    const c = net.character;
+    if (!h || !c) { this.scene.start('village'); return; }
+
+    this.add.image(0, 0, 'f-backdrop').setOrigin(0).setScale(S);
+    for (let i = 0; i < 3; i++) {
+      const m = this.add.image(i * 500, 380 + i * 60, 'f-mist').setOrigin(0, 0.5).setScale(S * 2);
+      this.tweens.add({ targets: m, x: m.x - 300, duration: 14000 + i * 4000, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    }
+    this.add.image(0, 0, 'f-floor').setOrigin(0).setScale(S);
+    this.add.particles(0, 0, 'fx-firefly', {
+      x: { min: 0, max: 1280 }, y: { min: 200, max: 600 }, lifespan: 4000, frequency: 160, speedX: { min: -20, max: 20 }, speedY: { min: -20, max: 10 },
+      scale: { start: S * 0.7, end: S * 0.2 }, alpha: { start: 0, end: 1 }, blendMode: 'ADD', tint: [0xd9ff9a, 0x9affe0],
+    });
+    this.add.image(0, 0, 'f-front').setOrigin(0).setScale(S).setDepth(900);
+
+    this.hero = new Pig(this, 330, GROUND, { classId: c.classId, appearance: c.appearance }).setScale(1.05).setDepth(10);
+    this.add.text(330, GROUND - 235, c.name, { fontFamily: 'Alegreya Sans', fontStyle: '800', fontSize: '20px', color: '#E9B95E', stroke: '#211B2A', strokeThickness: 6 }).setOrigin(0.5).setResolution(2).setDepth(20);
+    this.cameras.main.fadeIn(400, 33, 27, 42);
+
+    this.ui = this.mountUi();
+    const unHud = mountHud({ menu: false });
+    this.applyState(h);
+
+    const onEvents = (m: { events: HuntEvent[]; hp: number; skillReadyAt: number }) => {
+      this.queue.push(...m.events);
+      this.skillReadyAt = m.skillReadyAt;
+      void this.pump();
+    };
+    const onState = (m: { hunt: HuntView | null; reason?: string }) => {
+      if (m.hunt) this.applyState(m.hunt);
+      else this.leave(m.reason);
+    };
+    const onLevel = (m: { level: number }) => this.levelUp(m.level);
+    net.on('hunt.events', onEvents);
+    net.on('hunt.state', onState);
+    net.on('levelup', onLevel);
+    this.events.once('shutdown', () => {
+      net.off('hunt.events', onEvents); net.off('hunt.state', onState); net.off('levelup', onLevel);
+      unHud(); this.ui.bar.remove(); this.ui.log.remove(); this.ui.wave.remove(); this.ui.pause?.remove();
+      this.tweens.killAll();
+    });
+  }
+
+  // ---------------- interface ----------------
+  private mountUi() {
+    const c = net.character!;
+    const cls = CLASS_BY_ID[c.classId];
+    const region = REGION_BY_ID[net.hunt!.regionId];
+    const bar = mount(`<div class="hunt-bar">
+      <div class="hud-card" style="position:static;min-width:220px"><div style="flex:1"><div class="hud-sub">${esc(region.name)}</div>
+        <div class="bar hp" style="height:18px"><i id="hpb"></i><span id="hpt" style="line-height:15px;font-size:12px"></span></div></div></div>
+      <button class="skill-btn" id="sk" title="${esc(cls.skill.description)}">${esc(cls.skill.name)}<div class="cd" id="cd"></div></button>
+      <button class="btn red" id="pot" title="Recupera 40% da vida">🧪 <span id="potn"></span></button>
+      <button class="btn paper" id="back">🏠 Vila</button></div>`);
+    bar.querySelector('#sk')!.addEventListener('click', () => net.send({ type: 'hunt.skill' }));
+    bar.querySelector('#pot')!.addEventListener('click', () => net.send({ type: 'hunt.potion' }));
+    bar.querySelector('#back')!.addEventListener('click', () => net.send({ type: 'hunt.stop' }));
+    this.input.keyboard!.on('keydown-SPACE', () => net.send({ type: 'hunt.skill' }));
+    this.input.keyboard!.on('keydown-Q', () => net.send({ type: 'hunt.potion' }));
+    const log = mount('<div class="log" aria-live="polite"></div>');
+    const wave = mount('<div class="wave"></div>');
+    return { bar, log, wave, pause: null as HTMLElement | null };
+  }
+
+  private logLine(html: string, cls = '') {
+    this.ui.log.prepend(Object.assign(document.createElement('div'), { className: cls, innerHTML: html }));
+    while (this.ui.log.childElementCount > 40) this.ui.log.lastElementChild!.remove();
+  }
+
+  private setHp(hp: number) {
+    this.hp = hp;
+    const b = this.ui.bar.querySelector<HTMLElement>('#hpb')!;
+    b.style.width = `${(hp / this.maxHp) * 100}%`;
+    this.ui.bar.querySelector('#hpt')!.textContent = `${hp} / ${this.maxHp}`;
+  }
+
+  private applyState(h: HuntView) {
+    this.maxHp = h.maxHp;
+    this.skillReadyAt = h.skillReadyAt;
+    this.setHp(h.hp);
+    this.ui.wave.textContent = h.wave ? `Onda ${h.wave}` : '';
+    // sincroniza monstros (reconexão / retomada)
+    if (!this.busy && !this.queue.length) {
+      for (const m of this.mons.values()) this.removeMon(m, false);
+      h.monsters.forEach((m, i) => this.spawn(m, i, false));
+    }
+    if (h.paused && !this.ui.pause) {
+      this.ui.pause = mount(`<div class="pause"><div class="panel"><h2>Caçada pausada</h2><p>O Poyarex não está ao vivo agora. O mundo do Chiqueiro descansa até a próxima live — seu personagem e o progresso estão salvos.</p><button class="btn paper" id="pv">🏠 Voltar à vila</button></div></div>`);
+      this.ui.pause.querySelector('#pv')!.addEventListener('click', () => net.send({ type: 'hunt.stop' }));
+      this.tweens.pauseAll();
+    } else if (!h.paused && this.ui.pause) {
+      this.ui.pause.remove(); this.ui.pause = null;
+      this.tweens.resumeAll();
+    }
+  }
+
+  // ---------------- monstros ----------------
+  private spawn(m: { uid: number; defId: string; hp: number; maxHp: number }, slot: number, entrance = true) {
+    const x = SLOTS[slot] ?? SLOTS[2];
+    const k = SIZE[m.defId] ?? 1;
+    const sprite = this.add.image(x, GROUND + 4, `mon-${m.defId}`).setOrigin(0.5, 1).setScale(S * k).setDepth(10 + slot);
+    sprite.setFlipX(false);
+    const name = this.add.text(x, 0, MONSTERS[m.defId].name, { fontFamily: 'Alegreya Sans', fontStyle: '800', fontSize: '16px', color: '#F4E5BD', stroke: '#211B2A', strokeThickness: 5 }).setOrigin(0.5).setResolution(2).setDepth(30);
+    const bar = this.add.graphics().setDepth(30);
+    const mon: Mon = { ...m, sprite, bar, name, homeX: x, dead: false };
+    this.mons.set(m.uid, mon);
+    this.drawBar(mon);
+    // personalidade: lodos tremem, cogumelos saltitam
+    if (m.defId === 'cogumelo_bravo') this.tweens.add({ targets: sprite, y: GROUND - 10, duration: 360, yoyo: true, repeat: -1, ease: 'Quad.easeOut', delay: slot * 120 });
+    else this.tweens.add({ targets: sprite, scaleX: S * k * 1.08, scaleY: S * k * 0.93, duration: 520 + slot * 60, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    if (entrance) {
+      sprite.y = GROUND - 420;
+      sprite.alpha = 0;
+      this.tweens.add({ targets: sprite, y: GROUND + 4, alpha: 1, duration: 420, ease: 'Bounce.easeOut', delay: slot * 110, onComplete: () => burst(this, x, GROUND, 'fx-smoke', 4, { gravityY: -30, speed: { min: 30, max: 90 } }) });
+    }
+  }
+
+  private drawBar(m: Mon) {
+    const w = m.defId === 'lodo_anciao' ? 150 : 100;
+    const top = m.sprite.y - m.sprite.displayHeight - 16;
+    m.name.setPosition(m.homeX, top - 14);
+    m.bar.clear();
+    m.bar.fillStyle(0x211b2a).fillRoundedRect(m.homeX - w / 2 - 3, top - 3, w + 6, 16, 6);
+    m.bar.fillStyle(0x3a3347).fillRoundedRect(m.homeX - w / 2, top, w, 10, 4);
+    m.bar.fillStyle(0xb94f3d).fillRoundedRect(m.homeX - w / 2, top, Math.max(0, (m.hp / m.maxHp) * w), 10, 4);
+  }
+
+  private removeMon(m: Mon, animate: boolean) {
+    this.mons.delete(m.uid);
+    m.bar.destroy(); m.name.destroy();
+    if (!animate) { m.sprite.destroy(); return; }
+    this.tweens.killTweensOf(m.sprite);
+    this.tweens.add({ targets: m.sprite, scaleY: S * 0.1, scaleX: S * 1.5, alpha: 0, duration: 320, ease: 'Back.easeIn', onComplete: () => m.sprite.destroy() });
+    burst(this, m.homeX, GROUND - 40, 'fx-smoke', 8, { gravityY: -50, speed: { min: 60, max: 180 } });
+  }
+
+  private pos(m: Mon) { return new Phaser.Math.Vector2(m.homeX, GROUND - m.sprite.displayHeight * 0.5); }
+  private heroPos() { return new Phaser.Math.Vector2(this.hero.x + 10, GROUND - 90); }
+
+  // ---------------- fila de eventos ----------------
+  private async pump() {
+    if (this.busy) return;
+    this.busy = true;
+    while (this.queue.length && this.scene.isActive()) {
+      const fast = this.queue.length > 8; // atrasado (aba em segundo plano): anima mais rápido
+      await this.play(this.queue.shift()!, fast);
+    }
+    this.busy = false;
+  }
+
+  private async play(e: HuntEvent, fast: boolean) {
+    const cls = CLASS_BY_ID[net.character!.classId];
+    switch (e.t) {
+      case 'wave': {
+        for (const m of this.mons.values()) this.removeMon(m, false);
+        e.monsters.forEach((m, i) => this.spawn(m, i, !fast));
+        this.ui.wave.textContent = `Onda ${e.wave}`;
+        if (!fast) await wait(this, 500);
+        break;
+      }
+      case 'skill': {
+        floatText(this, this.hero.x, GROUND - 230, e.name, '#E9B95E', 30, 30);
+        this.logLine(`✨ <b>${esc(e.name)}</b>${e.auto ? ' <i>(automática)</i>' : ''}`);
+        const targets = cls.skill.kind === 'cura' ? [this.heroPos()] : [...this.mons.values()].map((m) => this.pos(m));
+        const fx = () => castFx(this, cls.id, cls.skill.kind, this.hero.handPoint(), targets, true);
+        if (fast) break;
+        if (cls.style === 'corpo') await this.hero.attackMelee(() => void fx(), true);
+        else await this.hero.cast(() => void fx(), true);
+        break;
+      }
+      case 'hit': {
+        if (e.from === 'player') {
+          const m = this.mons.get(e.to as number);
+          if (!m) break;
+          const land = () => {
+            m.hp = e.hp;
+            this.drawBar(m);
+            damageNumber(this, m.homeX, m.sprite.y - m.sprite.displayHeight - 30, e.dmg, e.crit, false);
+            m.sprite.setTintFill(0xffffff);
+            this.time.delayedCall(70, () => m.sprite.clearTint());
+            this.tweens.add({ targets: m.sprite, x: m.homeX + 18, duration: 60, yoyo: true });
+          };
+          if (fast || e.skill) { land(); if (e.skill && !fast) await wait(this, 120); break; }
+          const to = this.pos(m);
+          if (cls.style === 'corpo') await this.hero.attackMelee(() => { void basicFx(this, cls.id, 'corpo', this.hero.handPoint(), to); land(); });
+          else {
+            let p: Promise<void> = Promise.resolve();
+            const fire = () => { p = basicFx(this, cls.id, cls.style, this.hero.handPoint(), to).then(land); };
+            await (cls.style === 'distancia' ? this.hero.attackRanged(fire) : this.hero.cast(fire));
+            await p;
+          }
+        } else {
+          const m = this.mons.get(e.from);
+          const land = () => {
+            this.setHp(e.hp);
+            this.hero.hurt();
+            damageNumber(this, this.hero.x, GROUND - 200, e.dmg, e.crit, true);
+            burst(this, this.hero.x + 20, GROUND - 90, 'fx-spark', 5, { gravityY: 0, lifespan: 300 });
+          };
+          if (!m || fast) { land(); break; }
+          await new Promise<void>((r) => this.tweens.add({
+            targets: m.sprite, x: m.homeX - 70, duration: 160, ease: 'Quad.easeIn', yoyo: true,
+            onYoyo: () => land(), onComplete: () => { m.sprite.x = m.homeX; r(); },
+          }));
+        }
+        break;
+      }
+      case 'heal':
+        this.setHp(e.hp);
+        floatText(this, this.hero.x, GROUND - 200, `+${e.amount}`, '#8fe36a', 34);
+        if (e.source === 'potion') { this.logLine(`🧪 Poção: +${e.amount} de vida`); burst(this, this.hero.x, GROUND - 80, 'fx-plus', 6, { gravityY: -200, lifespan: 700 }); }
+        break;
+      case 'kill': {
+        const m = this.mons.get(e.uid);
+        const def = MONSTERS[e.defId];
+        this.logLine(`⚔ ${esc(def.name)} derrotado · <span class="xp">+${e.xp} XP</span> · <span class="gold">+${e.gold} ouro</span>`);
+        if (m) {
+          const p = this.pos(m);
+          this.removeMon(m, !fast);
+          if (!fast) {
+            floatText(this, p.x, p.y - 30, `+${e.xp} XP`, '#c9b8ff', 26, 90);
+            for (let i = 0; i < Math.min(6, e.gold); i++) {
+              const coin = this.add.image(p.x, p.y, 'fx-coin').setScale(S).setDepth(55);
+              this.tweens.add({ targets: coin, x: p.x + Phaser.Math.Between(-60, 60), y: p.y - Phaser.Math.Between(60, 140), duration: 260, ease: 'Quad.easeOut', yoyo: false,
+                onComplete: () => this.tweens.add({ targets: coin, x: 120, y: 40, scale: S * 0.5, duration: 520, delay: i * 40, ease: 'Quad.easeIn', onComplete: () => coin.destroy() }) });
+            }
+          }
+          e.loot.forEach((id, i) => {
+            const it = ITEMS[id];
+            this.logLine(`🎁 <span class="loot" style="color:${RARITY[it.rarity].color}">${esc(it.name)}</span>`, 'loot');
+            if (!fast) floatText(this, p.x, p.y - 70 - i * 30, it.name, RARITY[it.rarity].color, 22, 50);
+            if (it.rarity !== 'comum') toast(`Saque ${RARITY[it.rarity].name.toLowerCase()}: ${it.name}!`, 'gold');
+          });
+        }
+        if (!this.mons.size && !fast) { this.ui.wave.textContent = 'Onda vencida!'; await this.hero.victory(); }
+        break;
+      }
+      case 'defeat':
+        this.logLine('💫 Você foi nocauteado!', 'bad');
+        this.hero.knockOut();
+        burst(this, this.hero.x, GROUND - 150, 'fx-star', 6, { gravityY: -80 });
+        await wait(this, 900);
+        break;
+    }
+  }
+
+  private levelUp(level: number) {
+    this.logLine(`🌟 Subiu para o nível ${level}!`, 'lvl');
+    floatText(this, 640, 300, `NÍVEL ${level}!`, '#E9B95E', 64, 40);
+    burst(this, this.hero.x, GROUND - 100, 'fx-star', 16, { gravityY: -100, speed: { min: 120, max: 320 } });
+    this.cameras.main.flash(250, 255, 240, 180);
+  }
+
+  private leave(reason?: string) {
+    if (this.leaving) return;
+    this.leaving = true;
+    if (reason) toast(reason, 'err');
+    this.time.delayedCall(reason ? 1400 : 0, () => {
+      this.cameras.main.fadeOut(350, 33, 27, 42);
+      this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start('village'));
+    });
+  }
+
+  update() {
+    if (!this.ui) return;
+    const left = Math.max(0, this.skillReadyAt - net.serverNow());
+    const total = CLASS_BY_ID[net.character!.classId].skill.cooldownMs;
+    const cd = this.ui.bar.querySelector<HTMLElement>('#cd');
+    if (cd) {
+      cd.style.setProperty('--p', `${(left / total) * 100}%`);
+      cd.textContent = left > 0 ? String(Math.ceil(left / 1000)) : '';
+    }
+    const pots = net.character?.inventory.find((i) => i.itemId === 'pocao_lavagem')?.qty ?? 0;
+    const pn = this.ui.bar.querySelector('#potn');
+    if (pn && pn.textContent !== String(pots)) pn.textContent = String(pots);
+  }
+}
