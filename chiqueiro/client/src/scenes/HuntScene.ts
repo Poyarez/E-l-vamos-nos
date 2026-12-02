@@ -5,18 +5,17 @@ import { ITEMS, RARITY } from '../../../shared/items.ts';
 import type { HuntEvent } from '../../../shared/hunt.ts';
 import { MONSTERS, REGION_BY_ID } from '../../../shared/world.ts';
 import type { HuntView } from '../../../shared/protocol.ts';
-import { RES } from '../art/svg.ts';
+import { PX } from '../pixel/textures.ts';
 import { basicFx, burst, castFx, damageNumber, floatText, wait } from '../game/fx.ts';
 import { net } from '../game/net.ts';
 import { Pig } from '../game/Pig.ts';
 import { esc, mount, mountHud, toast } from '../ui/ui.ts';
 
-const S = 1 / RES;
 const GROUND = 640;
 const SLOTS = [800, 980, 1150];
-const SIZE: Record<string, number> = { lodinho: 1.35, cogumelo_bravo: 1.3, lodo_anciao: 1.5 };
+const SIZE: Record<string, number> = { lodinho: 1.2, cogumelo_bravo: 1.1, lodo_anciao: 1.15 };
 
-interface Mon { uid: number; defId: string; hp: number; maxHp: number; sprite: Phaser.GameObjects.Image; bar: Phaser.GameObjects.Graphics; name: Phaser.GameObjects.Text; homeX: number; dead: boolean }
+interface Mon { uid: number; defId: string; hp: number; maxHp: number; sprite: Phaser.GameObjects.Sprite; bar: Phaser.GameObjects.Graphics; name: Phaser.GameObjects.Text; homeX: number; dead: boolean }
 
 export class HuntScene extends Phaser.Scene {
   private hero!: Pig;
@@ -37,20 +36,21 @@ export class HuntScene extends Phaser.Scene {
     const c = net.character;
     if (!h || !c) { this.scene.start('village'); return; }
 
-    this.add.image(0, 0, 'f-backdrop').setOrigin(0).setScale(S);
-    for (let i = 0; i < 3; i++) {
-      const m = this.add.image(i * 500, 380 + i * 60, 'f-mist').setOrigin(0, 0.5).setScale(S * 2);
-      this.tweens.add({ targets: m, x: m.x - 300, duration: 14000 + i * 4000, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    this.add.image(0, 0, 'f_backdrop').setOrigin(0).setScale(PX);
+    for (const [x, y, sc, c] of [[180, 420, 3, 0x9affe0], [1090, 470, 2.4, 0xc58bff], [640, 220, 6, 0xd9ffb0]] as const) {
+      const g = this.add.image(x, y, 'fx-glow').setScale(sc * 0.5).setTint(c).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0.35);
+      this.tweens.add({ targets: g, alpha: 0.18, duration: 1800 + x, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
     }
-    this.add.image(0, 0, 'f-floor').setOrigin(0).setScale(S);
     this.add.particles(0, 0, 'fx-firefly', {
       x: { min: 0, max: 1280 }, y: { min: 200, max: 600 }, lifespan: 4000, frequency: 160, speedX: { min: -20, max: 20 }, speedY: { min: -20, max: 10 },
-      scale: { start: S * 0.7, end: S * 0.2 }, alpha: { start: 0, end: 1 }, blendMode: 'ADD', tint: [0xd9ff9a, 0x9affe0],
-    });
-    this.add.image(0, 0, 'f-front').setOrigin(0).setScale(S).setDepth(900);
+      scale: { start: 0.35, end: 0.1 }, alpha: { start: 0, end: 1 }, blendMode: 'ADD', tint: [0xd9ff9a, 0x9affe0],
+    }).setDepth(50);
+    this.add.particles(0, 0, 'px-leaf', {
+      x: { min: 0, max: 1280 }, y: -10, lifespan: 9000, frequency: 900, speedY: { min: 30, max: 60 }, speedX: { min: -30, max: 30 }, scale: PX, rotate: { min: 0, max: 360 },
+    }).setDepth(50);
 
-    this.hero = new Pig(this, 330, GROUND, { classId: c.classId, appearance: c.appearance }).setScale(1.05).setDepth(10);
-    this.add.text(330, GROUND - 235, c.name, { fontFamily: 'Alegreya Sans', fontStyle: '800', fontSize: '20px', color: '#E9B95E', stroke: '#211B2A', strokeThickness: 6 }).setOrigin(0.5).setResolution(2).setDepth(20);
+    this.hero = new Pig(this, 330, GROUND, { classId: c.classId, appearance: c.appearance }, 1.25).setDepth(10);
+    this.add.text(330, GROUND - 165, c.name, { fontFamily: 'Pixelify Sans', fontStyle: '700', fontSize: '20px', color: '#E9B95E', stroke: '#211B2A', strokeThickness: 6 }).setOrigin(0.5).setResolution(2).setDepth(20);
     this.cameras.main.fadeIn(400, 33, 27, 42);
 
     this.ui = this.mountUi();
@@ -134,20 +134,17 @@ export class HuntScene extends Phaser.Scene {
   private spawn(m: { uid: number; defId: string; hp: number; maxHp: number }, slot: number, entrance = true) {
     const x = SLOTS[slot] ?? SLOTS[2];
     const k = SIZE[m.defId] ?? 1;
-    const sprite = this.add.image(x, GROUND + 4, `mon-${m.defId}`).setOrigin(0.5, 1).setScale(S * k).setDepth(10 + slot);
-    sprite.setFlipX(false);
-    const name = this.add.text(x, 0, MONSTERS[m.defId].name, { fontFamily: 'Alegreya Sans', fontStyle: '800', fontSize: '16px', color: '#F4E5BD', stroke: '#211B2A', strokeThickness: 5 }).setOrigin(0.5).setResolution(2).setDepth(30);
+    const sprite = this.add.sprite(x, GROUND + 4, `mon-${m.defId}`).setOrigin(0.5, 1).setScale(PX * k).setDepth(10 + slot);
+    sprite.play({ key: `mon-${m.defId}:idle`, startFrame: slot % 4 });
+    const name = this.add.text(x, 0, MONSTERS[m.defId].name, { fontFamily: 'Pixelify Sans', fontStyle: '700', fontSize: '16px', color: '#F4E5BD', stroke: '#211B2A', strokeThickness: 5 }).setOrigin(0.5).setResolution(2).setDepth(30);
     const bar = this.add.graphics().setDepth(30);
     const mon: Mon = { ...m, sprite, bar, name, homeX: x, dead: false };
     this.mons.set(m.uid, mon);
     this.drawBar(mon);
-    // personalidade: lodos tremem, cogumelos saltitam
-    if (m.defId === 'cogumelo_bravo') this.tweens.add({ targets: sprite, y: GROUND - 10, duration: 360, yoyo: true, repeat: -1, ease: 'Quad.easeOut', delay: slot * 120 });
-    else this.tweens.add({ targets: sprite, scaleX: S * k * 1.08, scaleY: S * k * 0.93, duration: 520 + slot * 60, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
     if (entrance) {
       sprite.y = GROUND - 420;
       sprite.alpha = 0;
-      this.tweens.add({ targets: sprite, y: GROUND + 4, alpha: 1, duration: 420, ease: 'Bounce.easeOut', delay: slot * 110, onComplete: () => burst(this, x, GROUND, 'fx-smoke', 4, { gravityY: -30, speed: { min: 30, max: 90 } }) });
+      this.tweens.add({ targets: sprite, y: GROUND + 4, alpha: 1, duration: 420, ease: 'Bounce.easeOut', delay: slot * 110, onComplete: () => burst(this, x, GROUND, 'px-smoke', 4, { gravityY: -30, speed: { min: 30, max: 90 } }) });
     }
   }
 
@@ -166,8 +163,9 @@ export class HuntScene extends Phaser.Scene {
     m.bar.destroy(); m.name.destroy();
     if (!animate) { m.sprite.destroy(); return; }
     this.tweens.killTweensOf(m.sprite);
-    this.tweens.add({ targets: m.sprite, scaleY: S * 0.1, scaleX: S * 1.5, alpha: 0, duration: 320, ease: 'Back.easeIn', onComplete: () => m.sprite.destroy() });
-    burst(this, m.homeX, GROUND - 40, 'fx-smoke', 8, { gravityY: -50, speed: { min: 60, max: 180 } });
+    m.sprite.play(`mon-${m.defId}:hurt`);
+    this.tweens.add({ targets: m.sprite, scaleY: PX * 0.2, scaleX: PX * 1.6, alpha: 0, duration: 320, ease: 'Back.easeIn', onComplete: () => m.sprite.destroy() });
+    burst(this, m.homeX, GROUND - 40, 'px-smoke', 8, { gravityY: -50, speed: { min: 60, max: 180 } });
   }
 
   private pos(m: Mon) { return new Phaser.Math.Vector2(m.homeX, GROUND - m.sprite.displayHeight * 0.5); }
@@ -214,6 +212,7 @@ export class HuntScene extends Phaser.Scene {
             damageNumber(this, m.homeX, m.sprite.y - m.sprite.displayHeight - 30, e.dmg, e.crit, false);
             m.sprite.setTintFill(0xffffff);
             this.time.delayedCall(70, () => m.sprite.clearTint());
+            if (m.hp > 0) { m.sprite.play(`mon-${m.defId}:hurt`); m.sprite.playAfterDelay(`mon-${m.defId}:idle`, 220); }
             this.tweens.add({ targets: m.sprite, x: m.homeX + 18, duration: 60, yoyo: true });
           };
           if (fast || e.skill) { land(); if (e.skill && !fast) await wait(this, 120); break; }
@@ -231,9 +230,11 @@ export class HuntScene extends Phaser.Scene {
             this.setHp(e.hp);
             this.hero.hurt();
             damageNumber(this, this.hero.x, GROUND - 200, e.dmg, e.crit, true);
-            burst(this, this.hero.x + 20, GROUND - 90, 'fx-spark', 5, { gravityY: 0, lifespan: 300 });
+            burst(this, this.hero.x + 20, GROUND - 90, 'px-spark', 5, { gravityY: 0, lifespan: 300 });
           };
           if (!m || fast) { land(); break; }
+          m.sprite.play(`mon-${m.defId}:attack`);
+          m.sprite.playAfterDelay(`mon-${m.defId}:idle`, 300);
           await new Promise<void>((r) => this.tweens.add({
             targets: m.sprite, x: m.homeX - 70, duration: 160, ease: 'Quad.easeIn', yoyo: true,
             onYoyo: () => land(), onComplete: () => { m.sprite.x = m.homeX; r(); },
@@ -244,7 +245,7 @@ export class HuntScene extends Phaser.Scene {
       case 'heal':
         this.setHp(e.hp);
         floatText(this, this.hero.x, GROUND - 200, `+${e.amount}`, '#8fe36a', 34);
-        if (e.source === 'potion') { this.logLine(`🧪 Poção: +${e.amount} de vida`); burst(this, this.hero.x, GROUND - 80, 'fx-plus', 6, { gravityY: -200, lifespan: 700 }); }
+        if (e.source === 'potion') { this.logLine(`🧪 Poção: +${e.amount} de vida`); burst(this, this.hero.x, GROUND - 80, 'px-plus', 6, { gravityY: -200, lifespan: 700 }); }
         break;
       case 'kill': {
         const m = this.mons.get(e.uid);
@@ -256,9 +257,9 @@ export class HuntScene extends Phaser.Scene {
           if (!fast) {
             floatText(this, p.x, p.y - 30, `+${e.xp} XP`, '#c9b8ff', 26, 90);
             for (let i = 0; i < Math.min(6, e.gold); i++) {
-              const coin = this.add.image(p.x, p.y, 'fx-coin').setScale(S).setDepth(55);
+              const coin = this.add.image(p.x, p.y, 'px-coin').setScale(PX).setDepth(55);
               this.tweens.add({ targets: coin, x: p.x + Phaser.Math.Between(-60, 60), y: p.y - Phaser.Math.Between(60, 140), duration: 260, ease: 'Quad.easeOut', yoyo: false,
-                onComplete: () => this.tweens.add({ targets: coin, x: 120, y: 40, scale: S * 0.5, duration: 520, delay: i * 40, ease: 'Quad.easeIn', onComplete: () => coin.destroy() }) });
+                onComplete: () => this.tweens.add({ targets: coin, x: 120, y: 40, scale: PX * 0.6, duration: 520, delay: i * 40, ease: 'Quad.easeIn', onComplete: () => coin.destroy() }) });
             }
           }
           e.loot.forEach((id, i) => {
@@ -274,7 +275,7 @@ export class HuntScene extends Phaser.Scene {
       case 'defeat':
         this.logLine('💫 Você foi nocauteado!', 'bad');
         this.hero.knockOut();
-        burst(this, this.hero.x, GROUND - 150, 'fx-star', 6, { gravityY: -80 });
+        burst(this, this.hero.x, GROUND - 150, 'px-star', 6, { gravityY: -80 });
         await wait(this, 900);
         break;
     }
@@ -283,7 +284,7 @@ export class HuntScene extends Phaser.Scene {
   private levelUp(level: number) {
     this.logLine(`🌟 Subiu para o nível ${level}!`, 'lvl');
     floatText(this, 640, 300, `NÍVEL ${level}!`, '#E9B95E', 64, 40);
-    burst(this, this.hero.x, GROUND - 100, 'fx-star', 16, { gravityY: -100, speed: { min: 120, max: 320 } });
+    burst(this, this.hero.x, GROUND - 100, 'px-star', 16, { gravityY: -100, speed: { min: 120, max: 320 } });
     this.cameras.main.flash(250, 255, 240, 180);
   }
 

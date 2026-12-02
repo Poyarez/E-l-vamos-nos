@@ -2,15 +2,21 @@
 import Phaser from 'phaser';
 import { REGIONS } from '../../../shared/world.ts';
 import type { PresenceView } from '../../../shared/protocol.ts';
-import { NPC_KITS } from '../art/pig.ts';
-import { RES } from '../art/svg.ts';
-import { GROUND_Y, TILE, WALK_Y } from '../art/village.ts';
+import { NPC_KITS } from '../pixel/pig.ts';
+import { PX } from '../pixel/textures.ts';
 import { net } from '../game/net.ts';
 import { Pig } from '../game/Pig.ts';
 import { closePanel, esc, isPanelOpen, mount, mountHud, panel, toast } from '../ui/ui.ts';
 
-const S = 1 / RES;
 const WORLD_W = 3200;
+const STREET_Y = 598;  // onde as construções se apoiam
+const WALK_Y = 660;    // linha dos pés dos personagens
+// posição de cada construção e pontos de luz/efeito (frações da imagem)
+const BUILDINGS: { id: string; key: string; x: number }[] = [
+  { id: 'portal', key: 'b_portal', x: 320 }, { id: 'forja', key: 'b_forja', x: 800 }, { id: 'loja', key: 'b_loja', x: 1250 },
+  { id: 'praca', key: 'b_fonte', x: 1700 }, { id: 'quadro', key: 'b_quadro', x: 2060 }, { id: 'guilda', key: 'b_guilda', x: 2420 },
+  { id: 'palco', key: 'b_palco', x: 2790 }, { id: 'masmorra', key: 'b_masmorra', x: 3060 },
+];
 const SPEED = 280;
 
 interface Spot { id: string; x: number; label: string; npc: string; kit: string; lines: string[]; open: () => void }
@@ -37,7 +43,7 @@ export class VillageScene extends Phaser.Scene {
 
     const c = net.character!;
     const startX = net.players.find((p) => p.id === c.id)?.x ?? 1600;
-    this.me = new Pig(this, startX, WALK_Y, { classId: c.classId, appearance: c.appearance }).setScale(0.82).setDepth(WALK_Y + 1);
+    this.me = new Pig(this, startX, WALK_Y, { classId: c.classId, appearance: c.appearance }).setDepth(WALK_Y + 1);
     this.myLabel = this.nameLabel(`${c.name} · Nv ${c.level}`, '#E9B95E');
     cam.startFollow(this.me, true, 0.08, 0.08, 0, 120);
     cam.fadeIn(400, 33, 27, 42);
@@ -67,95 +73,77 @@ export class VillageScene extends Phaser.Scene {
   }
 
   private nameLabel(text: string, color: string) {
-    return this.add.text(0, 0, text, { fontFamily: 'Alegreya Sans', fontStyle: '800', fontSize: '17px', color, stroke: '#211B2A', strokeThickness: 5 })
+    return this.add.text(0, 0, text, { fontFamily: 'Pixelify Sans', fontStyle: '700', fontSize: '17px', color, stroke: '#211B2A', strokeThickness: 5 })
       .setOrigin(0.5, 1).setResolution(2).setDepth(900);
   }
 
   // ---------------- mundo ----------------
+  private tops: Record<string, number> = {};
+
   private buildWorld() {
-    const img = (x: number, y: number, key: string, sf = 1, ox = 0, oy = 0, scale = 1) =>
-      this.add.image(x, y, key).setOrigin(ox, oy).setScale(S * scale).setScrollFactor(sf, 1);
-
-    img(0, 0, 'v-sky', 0);
-    for (let i = 0; i < 5; i++) {
-      const c = img(i * 330 - 100, 40 + (i % 3) * 55, `v-cloud-${(i % 3) + 1}`, 0.08, 0.5, 0.5, 0.7 + (i % 2) * 0.3);
-      this.tweens.add({ targets: c, x: c.x + 220, duration: 60000 + i * 9000, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    // fundo fixo: céu ao pôr do sol, montanhas, castelo e rio
+    this.add.image(0, 0, 'v_backdrop').setOrigin(0).setScale(PX).setScrollFactor(0);
+    // fileira de casas ao fundo (parallax)
+    for (let i = 0; i < 4; i++) {
+      this.add.image(i * 272 * PX - 40, STREET_Y - 6, 'v_houses').setOrigin(0, 1).setScale(PX).setScrollFactor(0.55, 1).setTint(0xd9cfe6);
     }
-    img(0, 0, 'v-mountains', 0.2);
-    for (let i = 0; i < 3; i++) img(i * TILE, 20, `v-hills-${i}`, 0.45);
+    // rua de pedras com borda de grama
+    this.add.tileSprite(0, STREET_Y - 16, WORLD_W, 140, 'px-cobble').setOrigin(0).setTileScale(PX);
+    this.add.tileSprite(0, STREET_Y - 34, WORLD_W, 24, 'px-grass-edge').setOrigin(0).setTileScale(PX);
 
-    // fileira de casas ao fundo (parallax 0.75)
-    for (let i = 0; i < 8; i++) {
-      const h = img(140 + i * 330, GROUND_Y - 6, `v-house-${i % 3}`, 0.75, 0.5, 1, 0.78);
-      h.setTint(0xd8cce0);
-    }
-    for (let i = 0; i < 4; i++) img(i * TILE, 0, `v-ground-${i}`, 1);
-
-    // carvalhos atrás das construções
-    for (const [x, k] of [[60, 0], [520, 1], [1430, 0], [1830, 1], [2230, 0], [2620, 1], [3160, 0]] as const) img(x, GROUND_Y + 22, `v-oak-${k}`, 1, 0.5, 1, 0.95);
-
-    // construções
-    const B = (x: number, key: string, scale = 1, yOff = 0) => img(x, GROUND_Y + 30 + yOff, key, 1, 0.5, 1, scale);
-    B(320, 'v-portal', 1);
-    const swirl = img(320, GROUND_Y - 112, 'v-swirl', 1, 0.5, 0.5, 1.02);
-    this.tweens.add({ targets: swirl, angle: 360, duration: 6000, repeat: -1 });
-    this.tweens.add({ targets: swirl, scale: S * 1.1, duration: 1400, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
-    this.glowAt(320, GROUND_Y - 110, 3.4, 0xc58bff);
-    this.particlesAt(320, GROUND_Y - 110, 'fx-spark', { speed: { min: 10, max: 50 }, lifespan: 1600, frequency: 160, scale: { start: S * 0.7, end: 0 }, tint: 0xd9c2ff, gravityY: -30, emitZone: { type: 'random', source: new Phaser.Geom.Circle(0, 0, 70), quantity: 1 } as never });
-
-    B(800, 'v-forge');
-    this.particlesAt(800 - 200 + 322, GROUND_Y + 30 - 380 + 30, 'fx-smoke', { speedY: { min: -60, max: -30 }, speedX: { min: 5, max: 25 }, scale: { start: S * 0.5, end: S * 1.6 }, alpha: { start: 0.8, end: 0 }, lifespan: 3200, frequency: 420, gravityY: 0 });
-    this.glowAt(800 - 30, GROUND_Y - 10, 3.2, 0xff8a3a, true);
-    img(930, GROUND_Y + 82, 'v-anvil', 1, 0.5, 1, 0.9).setDepth(WALK_Y - 1);
-
-    B(1250, 'v-shop');
-    img(1080, GROUND_Y + 72, 'v-barrel', 1, 0.5, 1).setDepth(WALK_Y - 2);
-    img(1420, GROUND_Y + 66, 'v-crate', 1, 0.5, 1).setDepth(WALK_Y - 2);
-
-    B(1700, 'v-fountain', 1, 26);
-    this.particlesAt(1700, GROUND_Y - 120, 'fx-drop', { speedY: { min: -180, max: -120 }, speedX: { min: -90, max: 90 }, gravityY: 420, lifespan: 900, frequency: 45, scale: { start: S * 0.9, end: S * 0.5 } });
-    img(1520, GROUND_Y + 78, 'v-bench', 1, 0.5, 1).setDepth(WALK_Y - 2);
-    img(1880, GROUND_Y + 78, 'v-hay', 1, 0.5, 1).setDepth(WALK_Y - 2);
-
-    B(2060, 'v-board');
-    B(2420, 'v-guild');
-    B(2790, 'v-stage', 1, 4);
-    for (const x of [2640, 2940]) {
-      const b = img(x, GROUND_Y - 150, 'v-banner', 1, 0.5, 0);
-      this.tweens.add({ targets: b, scaleX: S * 0.9, duration: 900 + x % 300, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
-    }
-    B(3080, 'v-dungeon', 0.95, 4);
-    for (const x of [3080 - 95, 3080 + 95]) {
-      const f = img(x, GROUND_Y - 72, 'v-torch', 1, 0.5, 1);
-      this.tweens.add({ targets: f, scaleY: S * 1.25, scaleX: S * 0.9, duration: 140 + (x % 7) * 10, yoyo: true, repeat: -1 });
-      this.glowAt(x, GROUND_Y - 90, 1.6, 0xffa040, true);
-    }
-    img(1990, GROUND_Y + 110, 'v-mud', 1, 0.5, 1, 0.9).setDepth(WALK_Y - 3);
-
-    // postes de luz com brilho pulsante
-    for (const x of [560, 1030, 1480, 1950, 2600, 2960]) {
-      img(x, GROUND_Y + 40, 'v-lamp', 1, 0.5, 1, 0.9).setDepth(WALK_Y - 4);
-      this.glowAt(x + 1, GROUND_Y - 140, 1.8, 0xffd98a, true);
+    const fx = (id: string, fxr: number, fyr: number) => {
+      const b = BUILDINGS.find((v) => v.id === id)!;
+      const t = this.textures.get(b.key).getSourceImage();
+      return { x: b.x + (fxr - 0.5) * t.width * PX, y: STREET_Y - (1 - fyr) * t.height * PX };
+    };
+    for (const b of BUILDINGS) {
+      const img = this.add.image(b.x, STREET_Y + 6, b.key).setOrigin(0.5, 1).setScale(PX);
+      this.tops[b.id] = img.y - img.displayHeight;
     }
 
-    // vaga-lumes e folhas
+    // luzes e vida: fogo da forja, portal, janelas, tochas, fonte, fumaça
+    const forge = fx('forja', 0.4, 0.78);
+    this.glowAt(forge.x, forge.y, 3.2, 0xff8a3a, true);
+    this.particlesAt(forge.x, forge.y, 'px-spark', { speedY: { min: -90, max: -40 }, speedX: { min: -20, max: 20 }, lifespan: 700, frequency: 260, scale: { start: PX * 0.4, end: 0 }, tint: 0xffb040 });
+    const chim = fx('forja', 0.18, 0.02);
+    this.particlesAt(chim.x, chim.y, 'px-smoke', { speedY: { min: -50, max: -25 }, speedX: { min: 5, max: 22 }, scale: { start: PX * 0.6, end: PX * 1.4 }, alpha: { start: 0.75, end: 0 }, lifespan: 3200, frequency: 480 });
+    const portal = fx('portal', 0.5, 0.55);
+    this.glowAt(portal.x, portal.y, 3.6, 0xb48cff, true);
+    this.particlesAt(portal.x, portal.y, 'px-spark', { speed: { min: 10, max: 40 }, lifespan: 1400, frequency: 140, scale: { start: PX * 0.5, end: 0 }, tint: 0xd9c2ff, gravityY: -30,
+      emitZone: { type: 'random', source: new Phaser.Geom.Ellipse(0, 0, 90, 130), quantity: 1 } as never });
+    const fountain = fx('praca', 0.5, 0.18);
+    this.particlesAt(fountain.x, fountain.y, 'px-drop', { speedY: { min: -150, max: -90 }, speedX: { min: -80, max: 80 }, gravityY: 380, lifespan: 800, frequency: 55, scale: PX });
+    for (const [id, a, b, s, c] of [['loja', 0.5, 0.33, 1.4, 0xffd98a], ['loja', 0.78, 0.35, 0.9, 0xffd98a], ['guilda', 0.3, 0.43, 1, 0xffd98a], ['guilda', 0.7, 0.43, 1, 0xffd98a],
+      ['forja', 0.53, 0.32, 0.9, 0xffd98a], ['masmorra', 0.13, 0.62, 1.6, 0xffa040], ['masmorra', 0.87, 0.62, 1.6, 0xffa040], ['quadro', 0.04, 0.6, 1.1, 0xffd98a], ['palco', 0.07, 0.45, 1, 0xffd98a], ['palco', 0.93, 0.45, 1, 0xffd98a]] as const) {
+      const p = fx(id, a, b);
+      this.glowAt(p.x, p.y, s, c, true);
+    }
+
+    // adereços: postes, feno, banco, vasos, cerca
+    for (const x of [560, 1030, 1480, 1930, 2610, 2950]) {
+      this.add.image(x, WALK_Y - 18, 'px-lamp').setOrigin(0.5, 1).setScale(PX).setDepth(WALK_Y - 40);
+      this.glowAt(x, WALK_Y - 18 - 54 * PX, 2, 0xffd98a, true);
+    }
+    const prop = (key: string, x: number, y = WALK_Y - 22) => this.add.image(x, y, key).setOrigin(0.5, 1).setScale(PX).setDepth(y - 40);
+    prop('px-hay', 1530); prop('px-hay', 1585, WALK_Y - 26); prop('px-bench', 1880); prop('px-pot-0', 1010); prop('px-pot-1', 2250); prop('px-pot-2', 2600);
+    prop('px-fence', 120); prop('px-fence', 2930);
+
+    // vaga-lumes e primeiro plano
     this.add.particles(0, 0, 'fx-firefly', {
       x: { min: 0, max: WORLD_W }, y: { min: 300, max: 620 }, lifespan: 5000, frequency: 120, speedX: { min: -14, max: 14 }, speedY: { min: -20, max: 6 },
-      scale: { start: S * 0.6, end: S * 0.2 }, alpha: { start: 0, end: 1, ease: 'Sine.easeInOut' }, blendMode: 'ADD',
+      scale: { start: 0.3, end: 0.1 }, alpha: { start: 0, end: 1, ease: 'Sine.easeInOut' }, blendMode: 'ADD',
     }).setDepth(800);
-
-    // primeiro plano
-    for (let i = 0; i < 5; i++) img(i * TILE - 40, 652, `v-fore-${i % 4}`, 1.12).setDepth(1000);
+    this.add.tileSprite(0, 720 - 66, WORLD_W * 1.2, 66, 'px-fore').setOrigin(0).setTileScale(PX).setScrollFactor(1.12, 1).setDepth(1000);
   }
 
   private glowAt(x: number, y: number, scale: number, tint: number, pulse = false) {
-    const g = this.add.image(x, y, 'fx-glow').setScale(S * scale).setTint(tint).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0.7);
-    if (pulse) this.tweens.add({ targets: g, alpha: 0.4, scale: S * scale * 0.9, duration: 700 + Math.random() * 500, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    const g = this.add.image(x, y, 'fx-glow').setScale(0.5 * scale).setTint(tint).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0.6).setDepth(5);
+    if (pulse) this.tweens.add({ targets: g, alpha: 0.35, scale: 0.5 * scale * 0.9, duration: 700 + Math.random() * 500, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
     return g;
   }
 
   private particlesAt(x: number, y: number, key: string, cfg: Phaser.Types.GameObjects.Particles.ParticleEmitterConfig) {
-    return this.add.particles(x, y, key, cfg);
+    return this.add.particles(x, y, key, cfg).setDepth(6);
   }
 
   // ---------------- pontos de interesse e moradores ----------------
@@ -186,33 +174,33 @@ export class VillageScene extends Phaser.Scene {
       { id: 'palco', x: 2790, label: 'Palco dos Eventos', npc: 'Bardo Chouriço', kit: 'npc_bardo',
         lines: ['Quando a live pega fogo, este palco também pega!', 'Seguiu o canal? Aqui tem festa de boas-vindas.'],
         open: () => panel('Palco dos Eventos', npcBox(this.spots[6], say(this.spots[6])) + wip('Eventos da comunidade ligados a seguidores, inscrições, presentes, bits e Kicks — sem vender poder.', 'Fases 6 e 7 (Integrações e Eventos)')) },
-      { id: 'masmorra', x: 3080, label: 'Caverna do Rei Javali', npc: 'Placa rabiscada', kit: '',
+      { id: 'masmorra', x: 3060, label: 'Caverna do Rei Javali', npc: 'Placa rabiscada', kit: '',
         lines: ['“Não entre. Assinado: o Rei.”'],
         open: () => panel('Caverna do Rei Javali', `<p>Um bafo quente sai da caverna. Ao fundo, algo enorme ronca.</p><p class="tag" style="display:inline-block">Requer nível 10 · masmorra em grupo</p>` + wip('Primeira masmorra com chefe de fases, recompensas coletivas e registro de participantes.', 'Fase 5 (Chefes)')) },
     ];
 
     for (const s of this.spots) {
-      const t = this.add.text(s.x, GROUND_Y - (s.id === 'praca' ? 210 : s.id === 'quadro' ? 330 : 400), s.label, {
-        fontFamily: 'Grenze Gotisch', fontSize: '26px', color: '#F4E5BD', stroke: '#211B2A', strokeThickness: 7,
+      const t = this.add.text(s.x, (this.tops[s.id] ?? 300) - 22, s.label, {
+        fontFamily: 'Pixelify Sans', fontStyle: '700', fontSize: '24px', color: '#F4E5BD', stroke: '#211B2A', strokeThickness: 7,
       }).setOrigin(0.5).setResolution(2).setDepth(850);
       t.setShadow(0, 3, '#211B2A', 0, true, true);
       if (!s.kit) continue;
       const kit = NPC_KITS.find((k) => k.id === s.kit)!;
-      const npc = new Pig(this, s.x + (s.id === 'portal' ? 130 : -110), WALK_Y - 6, { classId: 'guerreiro', appearance: { skin: (s.x / 100) % 6 | 0, eyes: (s.x / 300) % 3 | 0 }, npc: kit })
-        .setScale(0.78).setDepth(WALK_Y - 5);
+      const npc = new Pig(this, s.x + (s.id === 'portal' ? 150 : -120), WALK_Y - 10, { classId: 'guerreiro', appearance: { skin: (s.x / 100) % 6 | 0, eyes: (s.x / 300) % 3 | 0 }, npc: kit })
+        .setDepth(WALK_Y - 10);
       npc.setFacing(s.id === 'portal' ? -1 : 1);
-      this.nameLabel(s.npc, '#F4E5BD').setPosition(npc.x, npc.y - 150).setDepth(850).setFontSize(15);
-      this.time.addEvent({ delay: 7000 + Math.random() * 6000, loop: true, callback: () => this.bubble(npc.x, npc.y - 168, s.lines[Math.floor(Math.random() * s.lines.length)]) });
+      this.nameLabel(s.npc, '#F4E5BD').setPosition(npc.x, npc.y - 128).setDepth(850).setFontSize(15);
+      this.time.addEvent({ delay: 7000 + Math.random() * 6000, loop: true, callback: () => this.bubble(npc.x, npc.y - 148, s.lines[Math.floor(Math.random() * s.lines.length)]) });
     }
   }
 
   private bubble(x: number, y: number, text: string) {
-    const t = this.add.text(x, y, text, { fontFamily: 'Alegreya Sans', fontStyle: '800', fontSize: '16px', color: '#211B2A', wordWrap: { width: 230 }, align: 'center' })
+    const t = this.add.text(x, y, text, { fontFamily: 'Pixelify Sans', fontSize: '16px', color: '#211B2A', wordWrap: { width: 230 }, align: 'center' })
       .setOrigin(0.5, 1).setResolution(2).setDepth(951);
     const b = t.getBounds();
     const g = this.add.graphics().setDepth(950);
     g.fillStyle(0xf4e5bd).lineStyle(3, 0x211b2a);
-    g.fillRoundedRect(b.x - 12, b.y - 8, b.width + 24, b.height + 16, 14).strokeRoundedRect(b.x - 12, b.y - 8, b.width + 24, b.height + 16, 14);
+    g.fillRect(b.x - 12, b.y - 8, b.width + 24, b.height + 16).strokeRect(b.x - 12, b.y - 8, b.width + 24, b.height + 16);
     g.fillTriangle(x - 8, b.bottom + 8, x + 8, b.bottom + 8, x, b.bottom + 20).lineBetween(x - 8, b.bottom + 8, x, b.bottom + 20).lineBetween(x + 8, b.bottom + 8, x, b.bottom + 20);
     for (const o of [t, g]) { o.setAlpha(0); this.tweens.add({ targets: o, alpha: 1, duration: 200, hold: 3400, yoyo: true, onComplete: () => o.destroy() }); }
   }
@@ -249,7 +237,7 @@ export class VillageScene extends Phaser.Scene {
       seen.add(p.id);
       let o = this.others.get(p.id);
       if (!o) {
-        const pig = new Pig(this, p.x, WALK_Y + 8, { classId: p.classId, appearance: p.appearance }).setScale(0.78).setDepth(WALK_Y);
+        const pig = new Pig(this, p.x, WALK_Y + 10, { classId: p.classId, appearance: p.appearance }).setDepth(WALK_Y);
         o = { pig, label: this.nameLabel(`${p.name} · Nv ${p.level}`, '#ffffff') };
         this.others.set(p.id, o);
       }
@@ -283,8 +271,8 @@ export class VillageScene extends Phaser.Scene {
       this.me.setFacing(dir as 1 | -1);
     }
     this.me.walking = dir !== 0;
-    this.myLabel.setPosition(this.me.x, this.me.y - 138);
-    for (const o of this.others.values()) o.label.setPosition(o.pig.x, o.pig.y - 132);
+    this.myLabel.setPosition(this.me.x, this.me.y - 128);
+    for (const o of this.others.values()) o.label.setPosition(o.pig.x, o.pig.y - 128);
 
     const now = this.time.now;
     if (Math.round(this.me.x) !== this.sentX && now - this.lastSent > 250) {

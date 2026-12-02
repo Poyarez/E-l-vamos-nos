@@ -2,8 +2,8 @@
 import Phaser from 'phaser';
 import { CLASSES, CLASS_BY_ID, type ClassId } from '../../../shared/classes.ts';
 import { validateName } from '../../../shared/rules.ts';
-import { EYE_NAMES, SKINS, SKIN_NAMES } from '../art/pig.ts';
-import { RES } from '../art/svg.ts';
+import { EYE_NAMES, SKINS, SKIN_NAMES } from '../pixel/pig.ts';
+import { PX } from '../pixel/textures.ts';
 import { net } from '../game/net.ts';
 import { Pig } from '../game/Pig.ts';
 import { esc, mount, toast } from '../ui/ui.ts';
@@ -13,25 +13,24 @@ export class CreateScene extends Phaser.Scene {
   constructor() { super('create'); }
 
   create() {
-    const S = 1 / RES;
-    this.add.image(0, 0, 'v-sky').setOrigin(0).setScale(S);
-    this.add.image(-200, 0, 'v-mountains').setOrigin(0).setScale(S);
-    this.add.image(0, 40, 'v-hills-0').setOrigin(0).setScale(S);
-    this.add.image(800, 40, 'v-hills-1').setOrigin(0).setScale(S);
-    this.add.image(-100, 0, 'v-ground-0').setOrigin(0).setScale(S);
-    this.add.image(700, 0, 'v-ground-1').setOrigin(0).setScale(S);
-    this.add.image(60, 590, 'v-oak-0').setOrigin(0.5, 1).setScale(S * 1.1);
-    this.add.image(560, 600, 'v-hay').setOrigin(0.5, 1).setScale(S * 1.2);
-    this.add.image(0, 640, 'v-fore-0').setOrigin(0).setScale(S);
+    this.add.image(0, 0, 'v_backdrop').setOrigin(0).setScale(PX);
+    this.add.image(-60, 598, 'v_houses').setOrigin(0, 1).setScale(PX).setTint(0xd9cfe6);
+    this.add.image(756, 598, 'v_houses').setOrigin(0, 1).setScale(PX).setTint(0xd9cfe6);
+    this.add.tileSprite(0, 582, 1280, 140, 'px-cobble').setOrigin(0).setTileScale(PX);
+    this.add.tileSprite(0, 564, 1280, 24, 'px-grass-edge').setOrigin(0).setTileScale(PX);
+    this.add.image(90, 640, 'px-lamp').setOrigin(0.5, 1).setScale(PX);
+    this.add.image(90, 640 - 54 * PX, 'fx-glow').setScale(1).setTint(0xffd98a).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0.6);
+    this.add.image(640, 650, 'px-hay').setOrigin(0.5, 1).setScale(PX);
+    this.add.tileSprite(0, 654, 1280, 66, 'px-fore').setOrigin(0).setTileScale(PX).setDepth(10);
 
     const state = { classId: 'guerreiro' as ClassId, skin: 0, eyes: 0 };
-    const pig = new Pig(this, 340, 650, { classId: state.classId, appearance: { skin: 0, eyes: 0 } }).setScale(1.9);
-    const dummy = this.add.image(600, 650, 'mon-lodinho').setOrigin(0.5, 1).setScale(S * 1.2);
-    this.tweens.add({ targets: dummy, scaleY: S * 1.12, scaleX: S * 1.28, duration: 500, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    const pig = new Pig(this, 330, 660, { classId: state.classId, appearance: { skin: 0, eyes: 0 } }, 2);
+    const dummy = this.add.sprite(560, 664, 'mon-lodinho').setOrigin(0.5, 1).setScale(PX * 1.6).setFlipX(false);
+    dummy.play('mon-lodinho:idle');
 
     const showOff = () => {
       const c = CLASS_BY_ID[state.classId];
-      const target = new Phaser.Math.Vector2(600, 600);
+      const target = new Phaser.Math.Vector2(560, 620);
       const hit = () => castFx(this, c.id, c.skill.kind, pig.handPoint(), [target], true);
       if (c.style === 'corpo') void pig.attackMelee(hit, true);
       else if (c.style === 'distancia') void pig.attackRanged(hit);

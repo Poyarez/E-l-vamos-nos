@@ -1,20 +1,37 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { pigTextures } from '../client/src/art/pig.ts';
-import { monsterTextures, fxTextures } from '../client/src/art/monsters.ts';
-import { villageTextures } from '../client/src/art/village.ts';
-import { forestTextures } from '../client/src/art/forest.ts';
+import { CLASSES } from '../shared/classes.ts';
+import { ANIMS, ANIM_ORDER, FH, FW, NPC_KITS, SKINS, classOutfit, drawKo, drawPig } from '../client/src/pixel/pig.ts';
+import * as W from '../client/src/pixel/world.ts';
+import { Raster } from '../client/src/pixel/raster.ts';
 
-test('todas as texturas SVG são válidas (sem atributo repetido, NaN ou textura > 4096px)', () => {
-  const all = { ...pigTextures(), ...monsterTextures(), ...fxTextures(), ...villageTextures(), ...forestTextures() };
-  for (const [k, s] of Object.entries(all)) {
-    for (const tag of s.match(/<[a-zA-Z][^>]*>/g) ?? []) {
-      const names = [...tag.matchAll(/\s([a-zA-Z:-]+)=/g)].map((m) => m[1]);
-      assert.equal(new Set(names).size, names.length, `${k}: atributo repetido em ${tag.slice(0, 80)}`);
+const filled = (r: Raster) => r.data.reduce((n, v) => n + (v ? 1 : 0), 0);
+
+test('raster: contorno envolve a forma e rotação de 90° preserva os pixels', () => {
+  const r = new Raster(8, 8);
+  r.rect(3, 3, 2, 2, '#ff0000');
+  assert.equal(filled(r), 4);
+  r.outline();
+  assert.equal(filled(r), 12);
+  assert.equal(filled(r.rot90()), 12);
+});
+
+test('todas as classes, aparências e NPCs geram todos os quadros sem sair da moldura', () => {
+  for (const c of CLASSES) for (let s = 0; s < SKINS.length; s += 2) for (let e = 0; e < 3; e++) {
+    for (const a of ANIM_ORDER) for (const p of ANIMS[a]) {
+      const f = drawPig(classOutfit(c.id), SKINS[s], e, p);
+      assert.equal(f.w, FW); assert.equal(f.h, FH);
+      assert.ok(filled(f) > 300, `${c.id}/${a} quase vazio`);
     }
-    assert.ok(!/NaN|undefined/.test(s), `${k}: NaN/undefined`);
-    const [, w, h] = s.match(/width="(\d+)" height="(\d+)"/)!.map(Number);
-    assert.ok(w <= 4096 && h <= 4096, `${k}: ${w}x${h}`);
+    assert.ok(filled(drawKo(classOutfit(c.id), SKINS[s], e)) > 300);
   }
-  assert.ok(Object.keys(all).length > 100);
+  for (const k of NPC_KITS) assert.ok(filled(drawPig(k.outfit, SKINS[0], 0, ANIMS.idle[0])) > 300);
+});
+
+test('monstros e efeitos geram folhas com o número de quadros esperado', () => {
+  for (const [sh, m] of [[W.slimeSheet(), W.SLIME], [W.shroomSheet(), W.SHROOM], [W.elderSheet(), W.ELDER]] as const) {
+    assert.equal(sh.w / m.w, 8);
+    assert.equal(sh.h, m.h);
+  }
+  for (const [k, r] of Object.entries(W.fxPixels())) assert.ok(filled(r) > 3, k);
 });

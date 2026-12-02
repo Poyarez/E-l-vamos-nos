@@ -71,11 +71,3 @@ export function rgrad(stops: [number, string, number?][]) {
   ] as const;
 }
 
-/** Textura de papel sutil (feTurbulence) para dar cara de ilustração. */
-export function paperFilter() {
-  const id = `p${uid++}`;
-  return [
-    `<filter id="${id}" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="3"/><feColorMatrix values="0 0 0 0 0.13  0 0 0 0 0.1  0 0 0 0 0.16  0 0 0 0.07 0"/><feComposite in2="SourceGraphic" operator="in"/></filter>`,
-    `url(#${id})`,
-  ] as const;
-}
