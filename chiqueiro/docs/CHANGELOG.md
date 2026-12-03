@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.0 — 2026-12-03
+- **Caverna do Rei Javali** (nível 10+): Javali da Guarda, Urso Capanga e Fera das Presas. A cada 6 ondas o **Rei Javali** aparece sozinho; com metade da vida ele fica **furioso** (ataca 35% mais rápido e 25% mais forte). Derrubá-lo vai para o mural e o overlay.
+- 7 itens novos (Presa de Javali, Pele de Urso, Coroa Amassada, Elmo e Machado de Presas, Manto e Cetro do Rei) e 4 receitas na Ferraria.
+- 3 contratos novos no Quadro de Missões, incluindo "Abaixo o Rei!". 28 testes.
+
 ## 0.6.1 — 2026-12-03
 - **Evento do Palco:** o streamer liga XP e ouro em dobro por 15/30/60 min no painel; aparece no jogo, no Palco e no overlay.
 - **Ferraria da Brasa:** 8 receitas que transformam materiais das caçadas + ouro em equipamento.

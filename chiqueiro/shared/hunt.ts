@@ -8,7 +8,10 @@ export const WAVE_DELAY_MS = 1800;
 export const AUTO_SKILL_DELAY_MS = 6000; // sem interação, a habilidade dispara sozinha após esse atraso
 export const WAVE_REGEN = 0.3;
 
-export interface HuntMonster { uid: number; defId: string; hp: number; maxHp: number; nextAt: number }
+export interface HuntMonster { uid: number; defId: string; hp: number; maxHp: number; nextAt: number; enraged?: boolean }
+
+/** Chefe furioso (metade da vida): ataca mais rápido e mais forte. */
+export const ENRAGE = { at: 0.5, speed: 0.65, atk: 1.25 };
 
 export interface HuntState {
   regionId: string;
@@ -26,7 +29,8 @@ export interface HuntState {
 }
 
 export type HuntEvent =
-  | { t: 'wave'; wave: number; monsters: { uid: number; defId: string; hp: number; maxHp: number }[] }
+  | { t: 'wave'; wave: number; boss?: boolean; monsters: { uid: number; defId: string; hp: number; maxHp: number }[] }
+  | { t: 'enrage'; uid: number }
   | { t: 'hit'; from: 'player' | number; to: 'player' | number; dmg: number; crit: boolean; skill?: boolean; hp: number }
   | { t: 'skill'; name: string; kind: string; auto: boolean }
   | { t: 'heal'; amount: number; hp: number; source: 'skill' | 'potion' | 'regen' }
@@ -42,22 +46,26 @@ export function newHunt(regionId: string, classId: ClassId, stats: Stats, hp: nu
 
 function spawnWave(s: HuntState, now: number, rng: Rng): HuntEvent {
   const region = REGION_BY_ID[s.regionId];
-  const n = rollInt(region.waveSize[0], region.waveSize[1], rng);
   s.wave++;
+  const boss = !!region.boss && s.wave % region.boss.every === 0;
+  const n = boss ? 1 : rollInt(region.waveSize[0], region.waveSize[1], rng);
   s.monsters = [];
   for (let i = 0; i < n; i++) {
-    const def = MONSTERS[pickWeighted(region.monsters, rng).id];
+    const def = MONSTERS[boss ? region.boss!.id : pickWeighted(region.monsters, rng).id];
     s.monsters.push({ uid: ++s.uidSeq, defId: def.id, hp: def.hp, maxHp: def.hp, nextAt: now + 900 + rng() * def.attackMs });
   }
   s.nextWaveAt = null;
   s.nextPlayerAt = Math.max(s.nextPlayerAt, now + 500);
-  return { t: 'wave', wave: s.wave, monsters: s.monsters.map(({ uid, defId, hp, maxHp }) => ({ uid, defId, hp, maxHp })) };
+  return { t: 'wave', wave: s.wave, ...(boss ? { boss } : {}), monsters: s.monsters.map(({ uid, defId, hp, maxHp }) => ({ uid, defId, hp, maxHp })) };
 }
 
 function damageMonster(s: HuntState, m: HuntMonster, dmg: number, crit: boolean, skill: boolean, rng: Rng, out: HuntEvent[], now: number) {
   m.hp = Math.max(0, m.hp - dmg);
   out.push({ t: 'hit', from: 'player', to: m.uid, dmg, crit, skill, hp: m.hp });
-  if (m.hp > 0) return;
+  if (m.hp > 0) {
+    if (MONSTERS[m.defId].boss && !m.enraged && m.hp <= m.maxHp * ENRAGE.at) { m.enraged = true; out.push({ t: 'enrage', uid: m.uid }); }
+    return;
+  }
   const def = MONSTERS[m.defId];
   s.kills++;
   out.push({ t: 'kill', uid: m.uid, defId: m.defId, xp: def.xp, gold: rollInt(def.gold[0], def.gold[1], rng), loot: rollLoot(def.loot, rng) });
@@ -141,8 +149,8 @@ export function stepHunt(s: HuntState, now: number, rng: Rng): HuntEvent[] {
       damageMonster(s, target, dmg, crit, false, rng, out, t);
     } else if (m) {
       const def = MONSTERS[m.defId];
-      const { dmg, crit } = rollDamage(def.atk, s.stats.def, rng, 0.05);
-      m.nextAt = t + def.attackMs;
+      const { dmg, crit } = rollDamage(def.atk * (m.enraged ? ENRAGE.atk : 1), s.stats.def, rng, 0.05);
+      m.nextAt = t + def.attackMs * (m.enraged ? ENRAGE.speed : 1);
       s.hp = Math.max(0, s.hp - dmg);
       out.push({ t: 'hit', from: m.uid, to: 'player', dmg, crit, hp: s.hp });
       if (s.hp === 0) {

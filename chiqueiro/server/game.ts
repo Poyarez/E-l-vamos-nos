@@ -5,7 +5,7 @@ import { isClassId } from '../shared/classes.ts';
 import { castSkill, heal, newHunt, shiftHunt, stepHunt, type HuntEvent, type HuntState } from '../shared/hunt.ts';
 import { ITEMS, RARITY, RECIPES, SHOP, slotOf, type Slot } from '../shared/items.ts';
 import { addXp, statsFor, validateName, xpToNext, type Rng } from '../shared/rules.ts';
-import { REGION_BY_ID } from '../shared/world.ts';
+import { MONSTERS, REGION_BY_ID } from '../shared/world.ts';
 import { QUEST_BY_ID } from '../shared/quests.ts';
 import type { Appearance, CharacterView, ClientMsg, HuntView, PresenceView, ServerMsg } from '../shared/protocol.ts';
 import type { Db, CharacterRow } from './db.ts';
@@ -158,6 +158,7 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
         db.setQuest(c.row.id, { id: q.id, progress: q.progress + 1 });
         if (q.progress + 1 === QUEST_BY_ID[q.id].count) toChar(c, { type: 'notice', text: `Contrato “${QUEST_BY_ID[q.id].title}” cumprido! Volte ao Quadro de Missões para receber.` });
       }
+      if (MONSTERS[e.defId].boss) announce('level', `${c.row.name} derrubou o ${MONSTERS[e.defId].name}!`);
       if (boostOn()) { e.xp *= 2; e.gold *= 2; } // muda o evento antes de enviar: o registro mostra o valor dobrado
       changed = true;
       const r = c.row;

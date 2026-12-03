@@ -274,7 +274,7 @@ export class VillageScene extends Phaser.Scene {
           + wip('Eventos automáticos ligados a seguidores, inscrições, presentes, bits e Kicks — sem vender poder.', 'Fase 6 (Integrações)')) },
       { id: 'masmorra', stamp: 'masmorra', tx: 43, ty: 17, label: 'Caverna do Rei Javali', npc: 'Placa rabiscada', kit: '',
         lines: ['“Não entre. Assinado: o Rei.”'],
-        open: () => panel('Caverna do Rei Javali', `<p>Um bafo quente sai da caverna. Ao fundo, algo enorme ronca.</p><p class="tag" style="display:inline-block">Requer nível 10 · masmorra em grupo</p>` + wip('Primeira masmorra com chefe de fases, recompensas coletivas e registro de participantes.', 'Fase 5 (Chefes)')) },
+        open: () => panel('Caverna do Rei Javali', `<p>Um bafo quente sai da caverna. Ao fundo, algo enorme ronca.</p><p class="tag" style="display:inline-block">Nível 10+ · entre pelo Portal das Regiões</p><p>Javalis da Guarda, Ursos Capangas e Feras das Presas protegem o trono. A cada 6 ondas o <b>Rei Javali</b> aparece; com metade da vida ele fica <b>furioso</b> e bate mais rápido. Derrube-o para ganhar a <b>Coroa Amassada</b>, que a Ferraria transforma no Manto e no Cetro do Rei.</p>`) },
     ];
     // casas dos moradores
     for (const [k, tx, ty] of [['casa_laranja', 4, 4], ['casa_bege', 11, 3], ['casa_escura', 27, 3], ['casa_madeira', 32, 4], ['casa_laranja2', 4, 20], ['casa_pedra', 30, 20], ['casa_bege', 36, 21]] as const) {

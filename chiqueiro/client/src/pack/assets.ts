@@ -83,6 +83,8 @@ export function preloadPack(scene: Phaser.Scene) {
   for (const [id, file] of Object.entries(SMALL_MONSTERS)) L.spritesheet(`mon-${id}`, `monsters/${file}.png`, { frameWidth: 16, frameHeight: 16 });
   L.spritesheet('relief', 'tiles/relief.png', { frameWidth: 16, frameHeight: 16 });
   L.spritesheet('dungeon', 'tiles/dungeon.png', { frameWidth: 16, frameHeight: 16 });
+  L.spritesheet('mon-javali', 'monsters/boar.png', { frameWidth: 17, frameHeight: 16 });
+  L.spritesheet('mon-rei_javali', 'monsters/boar_gray.png', { frameWidth: 17, frameHeight: 16 });
   L.spritesheet('mon-lodo_anciao', 'monsters/giantslime_idle.png', { frameWidth: 62, frameHeight: 52 });
   L.spritesheet('mon-lodo_anciao-hit', 'monsters/giantslime_hit.png', { frameWidth: 62, frameHeight: 52 });
   for (const [k, [w, h]] of Object.entries(FX)) L.spritesheet(`fx-${k}`, `fx/${k}.png`, { frameWidth: w, frameHeight: h });
@@ -110,6 +112,8 @@ export function createPackAnims(scene: Phaser.Scene) {
   for (const m of Object.keys(SMALL_MONSTERS).map((id) => `mon-${id}`)) {
     A.create({ key: `${m}:idle`, frames: A.generateFrameNumbers(m, { frames: [2, 6, 10, 14] }), frameRate: 6, repeat: -1 });
   }
+  // javalis: folha de lado com 2 quadros, olhando para a direita (a cena espelha)
+  for (const m of ['mon-javali', 'mon-rei_javali']) A.create({ key: `${m}:idle`, frames: A.generateFrameNumbers(m, {}), frameRate: 4, repeat: -1 });
   A.create({ key: 'mon-lodo_anciao:idle', frames: A.generateFrameNumbers('mon-lodo_anciao', {}), frameRate: 6, repeat: -1 });
   A.create({ key: 'mon-lodo_anciao:hit', frames: A.generateFrameNumbers('mon-lodo_anciao-hit', {}), frameRate: 12, repeat: 0 });
   for (const a of ['pig', 'pig_black', 'chicken', 'chicken_brown', 'cat', 'cow']) A.create({ key: `an-${a}`, frames: A.generateFrameNumbers(`an-${a}`, {}), frameRate: 4, repeat: -1 });
@@ -119,7 +123,7 @@ export function createPackAnims(scene: Phaser.Scene) {
   // recortes do tileset de casas (em tiles de 16px): [coluna, linha, largura, altura]
   const house = scene.textures.get('house');
   for (const [name, [x, y, w, h]] of Object.entries(HOUSE_STAMPS)) house.add(name, 0, x * 16, y * 16, w * 16, h * 16);
-  for (const t of ['floor', 'nature', 'house', 'water', 'element', 'field', 'ripples', 'flag', 'flag_blue', 'an-pig', 'an-pig_black', 'an-chicken', 'an-chicken_brown', 'an-cat', 'an-cow', ...keys, ...Object.keys(SMALL_MONSTERS).map((id) => `mon-${id}`), 'relief', 'dungeon', 'mon-lodo_anciao', 'mon-lodo_anciao-hit', ...Object.keys(FX).map((k) => `fx-${k}`), 'fx-arrow']) {
+  for (const t of ['floor', 'nature', 'house', 'water', 'element', 'field', 'ripples', 'flag', 'flag_blue', 'an-pig', 'an-pig_black', 'an-chicken', 'an-chicken_brown', 'an-cat', 'an-cow', ...keys, ...Object.keys(SMALL_MONSTERS).map((id) => `mon-${id}`), 'relief', 'dungeon', 'mon-javali', 'mon-rei_javali', 'mon-lodo_anciao', 'mon-lodo_anciao-hit', ...Object.keys(FX).map((k) => `fx-${k}`), 'fx-arrow']) {
     scene.textures.get(t).setFilter(Phaser.Textures.FilterMode.NEAREST);
   }
   for (const w of ['potion', 'coin']) scene.textures.get(`it-${w}`).setFilter(Phaser.Textures.FilterMode.NEAREST);
@@ -127,7 +131,7 @@ export function createPackAnims(scene: Phaser.Scene) {
 
 /** Monstros 16x16 do pacote (4 colunas = direções, 4 linhas = quadros). */
 const SMALL_MONSTERS: Record<string, string> = {
-  lodinho: 'slime', cogumelo_bravo: 'mushroom', toupeira: 'mole', morcego: 'bat', caveira: 'skull', ciclope: 'cyclope',
+  lodinho: 'slime', cogumelo_bravo: 'mushroom', toupeira: 'mole', morcego: 'bat', caveira: 'skull', ciclope: 'cyclope', urso: 'bear', fera: 'beast',
 };
 
 export const HOUSE_STAMPS: Record<string, [number, number, number, number]> = {

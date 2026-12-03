@@ -12,6 +12,7 @@ export interface MonsterDef {
   xp: number;
   gold: [number, number];
   loot: LootEntry[];
+  boss?: boolean; // chefe: aparece sozinho a cada `boss.every` ondas e fica furioso com metade da vida
 }
 
 export interface RegionDef {
@@ -22,6 +23,7 @@ export interface RegionDef {
   playable: boolean;
   monsters: { id: string; weight: number }[];
   waveSize: [number, number];
+  boss?: { id: string; every: number };
 }
 
 export const MONSTERS: Record<string, MonsterDef> = {
@@ -39,6 +41,14 @@ export const MONSTERS: Record<string, MonsterDef> = {
     loot: [{ itemId: 'minerio_ferro', chance: 0.3 }, { itemId: 'cristal_azul', chance: 0.2 }, { itemId: 'machado_minerador', chance: 0.025 }, { itemId: 'cota_cristal', chance: 0.02 }] },
   ciclope: { id: 'ciclope', name: 'Ciclope das Minas', hp: 240, atk: 17, def: 9, attackMs: 2400, xp: 150, gold: [20, 40],
     loot: [{ itemId: 'olho_ciclope', chance: 0.6 }, { itemId: 'machado_minerador', chance: 0.12 }, { itemId: 'cota_cristal', chance: 0.1 }, { itemId: 'lamina_ciclope', chance: 0.03 }] },
+  javali: { id: 'javali', name: 'Javali da Guarda', hp: 120, atk: 16, def: 8, attackMs: 1700, xp: 62, gold: [7, 13],
+    loot: [{ itemId: 'presa_javali', chance: 0.5 }, { itemId: 'pocao_lavagem', chance: 0.1 }, { itemId: 'elmo_presas', chance: 0.02 }] },
+  urso: { id: 'urso', name: 'Urso Capanga', hp: 160, atk: 17, def: 10, attackMs: 2100, xp: 80, gold: [9, 16],
+    loot: [{ itemId: 'pele_urso', chance: 0.45 }, { itemId: 'presa_javali', chance: 0.2 }, { itemId: 'pocao_lavagem', chance: 0.1 }] },
+  fera: { id: 'fera', name: 'Fera das Presas', hp: 135, atk: 18, def: 7, attackMs: 1900, xp: 74, gold: [8, 15],
+    loot: [{ itemId: 'presa_javali', chance: 0.35 }, { itemId: 'pele_urso', chance: 0.2 }, { itemId: 'machado_presas', chance: 0.02 }] },
+  rei_javali: { id: 'rei_javali', name: 'Rei Javali', hp: 950, atk: 21, def: 11, attackMs: 2300, xp: 650, gold: [80, 140], boss: true,
+    loot: [{ itemId: 'coroa_javali', chance: 1 }, { itemId: 'machado_presas', chance: 0.25 }, { itemId: 'elmo_presas', chance: 0.25 }, { itemId: 'manto_rei', chance: 0.06 }] },
 };
 
 export const REGIONS: RegionDef[] = [
@@ -48,8 +58,9 @@ export const REGIONS: RegionDef[] = [
   { id: 'minas_esquecidas', name: 'Minas Esquecidas', minLevel: 5, playable: true, waveSize: [1, 3],
     description: 'Túneis abandonados cheios de minério e de coisas que não gostam de visitas.',
     monsters: [{ id: 'toupeira', weight: 40 }, { id: 'morcego', weight: 32 }, { id: 'caveira', weight: 23 }, { id: 'ciclope', weight: 5 }] },
-  { id: 'caverna_rei_javali', name: 'Caverna do Rei Javali', minLevel: 10, playable: false, waveSize: [1, 1],
-    description: 'A primeira masmorra. O Rei Javali não divide o trono.', monsters: [] },
+  { id: 'caverna_rei_javali', name: 'Caverna do Rei Javali', minLevel: 10, playable: true, waveSize: [1, 3], boss: { id: 'rei_javali', every: 6 },
+    description: 'A primeira masmorra. A cada 6 ondas o Rei Javali sai do trono, e com metade da vida ele fica furioso.',
+    monsters: [{ id: 'javali', weight: 45 }, { id: 'urso', weight: 30 }, { id: 'fera', weight: 25 }] },
   { id: 'fortaleza_porcos_sombrios', name: 'Fortaleza dos Porcos Sombrios', minLevel: 15, playable: false, waveSize: [1, 1],
     description: 'Desafio coletivo: só um bando inteiro derruba esses portões.', monsters: [] },
 ];

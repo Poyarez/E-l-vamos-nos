@@ -57,6 +57,20 @@ const ITEM_LIST: ItemDef[] = [
     description: 'Ilumina o caminho e protege o cocuruto.' },
   { id: 'cota_cristal', value: 65, name: 'Cota de Cristal', kind: 'armadura', rarity: 'raro', def: 11,
     description: 'Brilha azul no escuro. Assusta morcegos.' },
+  { id: 'presa_javali', value: 6, name: 'Presa de Javali', kind: 'material', rarity: 'comum',
+    description: 'Curva, amarelada e muito pontuda.' },
+  { id: 'pele_urso', value: 10, name: 'Pele de Urso', kind: 'material', rarity: 'incomum',
+    description: 'Quente, grossa e com cheiro de caverna.' },
+  { id: 'coroa_javali', value: 50, name: 'Coroa Amassada do Rei', kind: 'material', rarity: 'raro',
+    description: 'Prova de que você derrubou o Rei Javali. Ele tem outras.' },
+  { id: 'elmo_presas', value: 70, name: 'Elmo de Presas', kind: 'armadura', rarity: 'raro', def: 14,
+    description: 'Duas presas enormes na testa. Ninguém chega perto.' },
+  { id: 'machado_presas', value: 80, name: 'Machado de Presas', kind: 'arma', rarity: 'raro', atk: 16,
+    description: 'Lâmina feita de presa de javali. Morde de volta.' },
+  { id: 'manto_rei', value: 220, name: 'Manto do Rei Javali', kind: 'armadura', rarity: 'epico', def: 19,
+    description: 'Pesado, real e um pouco babado.' },
+  { id: 'cetro_rei', value: 240, name: 'Cetro do Rei Javali', kind: 'arma', rarity: 'epico', atk: 23,
+    description: 'O Rei usava para coçar as costas. Você usa para outra coisa.' },
 ];
 
 /** O que a Lavagem & Cia. vende (preço em ouro). Comprar caro e vender barato drena ouro da economia. */
@@ -76,6 +90,10 @@ export const RECIPES: { itemId: string; gold: number; mats: Record<string, numbe
   { itemId: 'machado_minerador', gold: 90, mats: { minerio_ferro: 15, cristal_azul: 4 } },
   { itemId: 'cota_cristal', gold: 110, mats: { cristal_azul: 8, minerio_ferro: 10 } },
   { itemId: 'lamina_ciclope', gold: 200, mats: { olho_ciclope: 3, cristal_azul: 6 } },
+  { itemId: 'elmo_presas', gold: 120, mats: { presa_javali: 12, pele_urso: 4 } },
+  { itemId: 'machado_presas', gold: 140, mats: { presa_javali: 15, minerio_ferro: 10 } },
+  { itemId: 'manto_rei', gold: 300, mats: { coroa_javali: 3, pele_urso: 10 } },
+  { itemId: 'cetro_rei', gold: 350, mats: { coroa_javali: 4, presa_javali: 20, olho_ciclope: 2 } },
 ];
 
 export const ITEMS = Object.fromEntries(ITEM_LIST.map((i) => [i.id, i])) as Record<string, ItemDef>;

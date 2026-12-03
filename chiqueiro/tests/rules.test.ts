@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CLASSES } from '../shared/classes.ts';
 import { addXp, rollDamage, seededRng, statsFor, validateName, xpToNext } from '../shared/rules.ts';
-import { castSkill, newHunt, stepHunt, shiftHunt } from '../shared/hunt.ts';
+import { castSkill, newHunt, stepHunt, shiftHunt, type HuntEvent } from '../shared/hunt.ts';
 
 test('exatamente as 10 classes definidas', () => {
   assert.deepEqual(CLASSES.map((c) => c.id),
@@ -52,4 +52,19 @@ test('habilidade respeita recarga e pausa empurra relógios', () => {
   const ready = s.skillReadyAt;
   shiftHunt(s, 10_000);
   assert.equal(s.skillReadyAt, ready + 10_000);
+});
+
+test('Caverna do Rei Javali: chefe sozinho a cada 6 ondas e fúria com metade da vida', () => {
+  const st = statsFor('guerreiro', 13, { arma: 'machado_presas', armadura: 'elmo_presas' });
+  const h = newHunt('caverna_rei_javali', 'guerreiro', st, st.maxHp, 0);
+  const rng = seededRng(3);
+  const ev: HuntEvent[] = [];
+  for (let t = 0; t < 20 * 60000 && !ev.some((e) => e.t === 'kill' && e.defId === 'rei_javali'); t += 500) ev.push(...stepHunt(h, t, rng));
+  const waves = ev.filter((e) => e.t === 'wave');
+  const boss = waves.find((e) => e.t === 'wave' && e.boss);
+  assert.ok(boss && boss.t === 'wave' && boss.wave === 6 && boss.monsters.length === 1 && boss.monsters[0].defId === 'rei_javali');
+  assert.ok(waves.filter((e) => e.t === 'wave' && e.wave < 6).every((e) => e.t === 'wave' && !e.boss));
+  assert.equal(ev.filter((e) => e.t === 'enrage').length, 1);
+  const kill = ev.find((e) => e.t === 'kill' && e.defId === 'rei_javali');
+  assert.ok(kill && kill.t === 'kill' && kill.loot.includes('coroa_javali'));
 });

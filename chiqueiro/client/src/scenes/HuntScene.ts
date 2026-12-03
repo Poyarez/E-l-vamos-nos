@@ -15,9 +15,10 @@ import { esc, mount, mountHud, toast } from '../ui/ui.ts';
 const GROUND = 620;
 const PX = S;
 const SLOTS = [800, 980, 1150];
-const SIZE: Record<string, number> = { lodinho: 1.4, cogumelo_bravo: 1.4, lodo_anciao: 0.85, toupeira: 1.5, morcego: 1.4, caveira: 1.5, ciclope: 2.5 };
+const SIZE: Record<string, number> = { lodinho: 1.4, cogumelo_bravo: 1.4, lodo_anciao: 0.85, toupeira: 1.5, morcego: 1.4, caveira: 1.5, ciclope: 2.5, javali: 2.2, urso: 1.7, fera: 1.7, rei_javali: 5.2 };
+const FLIP = new Set(['javali', 'rei_javali']); // folhas que olham para a direita
 
-interface Mon { uid: number; defId: string; hp: number; maxHp: number; sprite: Phaser.GameObjects.Sprite; bar: Phaser.GameObjects.Graphics; name: Phaser.GameObjects.Text; homeX: number; dead: boolean }
+interface Mon { uid: number; defId: string; hp: number; maxHp: number; sprite: Phaser.GameObjects.Sprite; bar: Phaser.GameObjects.Graphics; name: Phaser.GameObjects.Text; homeX: number; dead: boolean; enraged?: boolean }
 
 export class HuntScene extends Phaser.Scene {
   private hero!: Pig;
@@ -38,8 +39,9 @@ export class HuntScene extends Phaser.Scene {
     const c = net.character;
     if (!h || !c) { this.scene.start('village'); return; }
 
-    const mine = h.regionId === 'minas_esquecidas';
-    if (mine) this.buildMine(); else this.buildForest();
+    const lair = h.regionId === 'caverna_rei_javali';
+    const mine = lair || h.regionId === 'minas_esquecidas';
+    if (mine) this.buildMine(lair); else this.buildForest();
     playMusic(this, mine ? 'music-cave' : 'music-forest');
     this.add.particles(0, 0, 'fx-glow', {
       x: { min: 0, max: 1280 }, y: { min: 120, max: 640 }, lifespan: 4000, frequency: mine ? 260 : 180, speedX: { min: -20, max: 20 }, speedY: { min: -20, max: 10 },
@@ -138,7 +140,7 @@ export class HuntScene extends Phaser.Scene {
   private spawn(m: { uid: number; defId: string; hp: number; maxHp: number }, slot: number, entrance = true) {
     const x = SLOTS[slot] ?? SLOTS[2];
     const k = SIZE[m.defId] ?? 1;
-    const sprite = this.add.sprite(x, GROUND + 4, `mon-${m.defId}`).setOrigin(0.5, 1).setScale(PX * k).setDepth(GROUND + slot);
+    const sprite = this.add.sprite(x, GROUND + 4, `mon-${m.defId}`).setOrigin(0.5, 1).setScale(PX * k).setDepth(GROUND + slot).setFlipX(FLIP.has(m.defId));
     sprite.play({ key: `mon-${m.defId}:idle`, startFrame: slot % 4 });
     const name = this.add.text(x, 0, MONSTERS[m.defId].name, { fontFamily: 'Pixelify Sans', fontStyle: '700', fontSize: '16px', color: '#F4E5BD', stroke: '#211B2A', strokeThickness: 5 }).setOrigin(0.5).setResolution(2).setDepth(30);
     const bar = this.add.graphics().setDepth(30);
@@ -153,7 +155,7 @@ export class HuntScene extends Phaser.Scene {
   }
 
   private drawBar(m: Mon) {
-    const w = m.defId === 'lodo_anciao' || m.defId === 'ciclope' ? 150 : 100;
+    const w = m.defId === 'rei_javali' ? 220 : m.defId === 'lodo_anciao' || m.defId === 'ciclope' ? 150 : 100;
     const top = m.sprite.y - m.sprite.displayHeight - 16;
     m.name.setPosition(m.homeX, top - 14);
     m.bar.clear();
@@ -213,8 +215,8 @@ export class HuntScene extends Phaser.Scene {
   }
 
   /** Galeria das Minas Esquecidas: chão de terra batida, paredão de rocha, cristais e lampiões. */
-  private buildMine() {
-    const rnd = new Phaser.Math.RandomDataGenerator(['minas']);
+  private buildMine(lair = false) {
+    const rnd = new Phaser.Math.RandomDataGenerator([lair ? 'caverna' : 'minas']);
     const W = 20, H = 12;
     const trail = (x: number, y: number) => y >= 7 && y <= 10 && x >= -1 && x <= W;
     const data: number[][] = [];
@@ -227,7 +229,7 @@ export class HuntScene extends Phaser.Scene {
       data.push(row);
     }
     const map = this.make.tilemap({ data, tileWidth: 16, tileHeight: 16 });
-    map.createLayer(0, map.addTilesetImage('floor', 'floor', 16, 16, 0, 0)!, 0, 0)!.setScale(PX).setTint(0xb8a8a0);
+    map.createLayer(0, map.addTilesetImage('floor', 'floor', 16, 16, 0, 0)!, 0, 0)!.setScale(PX).setTint(lair ? 0xb08878 : 0xb8a8a0);
     // paredão: 3 fileiras de rocha da TilesetRelief (colunas 4-6, linhas 5-7)
     for (let x = 0; x < W; x++) for (let r = 0; r < 3; r++) {
       const col = 4 + (x % 3);
@@ -271,7 +273,11 @@ export class HuntScene extends Phaser.Scene {
       case 'wave': {
         for (const m of this.mons.values()) this.removeMon(m, false);
         e.monsters.forEach((m, i) => this.spawn(m, i, !fast));
-        this.ui.wave.textContent = `Onda ${e.wave}`;
+        this.ui.wave.textContent = e.boss ? `Onda ${e.wave} · CHEFE` : `Onda ${e.wave}`;
+        if (e.boss) {
+          this.logLine(`👑 <b>${esc(MONSTERS[e.monsters[0].defId].name)}</b> saiu do trono!`, 'bad');
+          if (!fast) { this.cameras.main.shake(500, 0.006); floatText(this, 860, GROUND - 330, 'CHEFE!', '#ff7a6a', 44, 60); }
+        }
         if (!fast) await wait(this, 500);
         break;
       }
@@ -294,7 +300,7 @@ export class HuntScene extends Phaser.Scene {
             this.drawBar(m);
             damageNumber(this, m.homeX, m.sprite.y - m.sprite.displayHeight - 30, e.dmg, e.crit, false);
             m.sprite.setTintFill(0xffffff);
-            this.time.delayedCall(70, () => m.sprite.clearTint());
+            this.time.delayedCall(70, () => { m.sprite.clearTint(); if (m.enraged) m.sprite.setTint(0xff7a6a); });
             if (m.hp > 0) this.monAnim(m, 'hit');
             this.tweens.add({ targets: m.sprite, x: m.homeX + 18, duration: 60, yoyo: true });
           };
@@ -321,6 +327,15 @@ export class HuntScene extends Phaser.Scene {
             onYoyo: () => land(), onComplete: () => { m.sprite.x = m.homeX; r(); },
           }));
         }
+        break;
+      }
+      case 'enrage': {
+        const m = this.mons.get(e.uid);
+        if (!m) break;
+        m.enraged = true;
+        m.sprite.setTint(0xff7a6a);
+        this.logLine(`😡 <b>${esc(MONSTERS[m.defId].name)}</b> ficou furioso: ataca mais rápido e mais forte!`, 'bad');
+        if (!fast) { this.cameras.main.shake(400, 0.008); floatText(this, m.homeX, m.sprite.y - m.sprite.displayHeight - 50, 'FURIOSO!', '#ff7a6a', 36, 60); }
         break;
       }
       case 'heal':
