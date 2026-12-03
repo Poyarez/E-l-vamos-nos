@@ -9,7 +9,11 @@ Feito com **Phaser 3 + TypeScript** no cliente e **Node.js + WebSocket + SQLite*
 
 ![Vila do Chiqueiro](docs/screenshots/vila.png)
 
-## Rodar
+## Rodar na live
+
+Veja **[docs/LIVE.md](docs/LIVE.md)**: dois cliques em `iniciar-live.bat`, painel do streamer em `/admin.html` e overlay do OBS em `/overlay.html`.
+
+## Rodar (desenvolvimento)
 
 Requer **Node.js 22.18 ou mais recente**: o servidor roda TypeScript direto e usa o `node:sqlite` embutido.
 
@@ -19,7 +23,9 @@ npm run build                        # gera o cliente em client/dist
 LIVEGATE_DEV=online npm start        # http://localhost:8787
 ```
 
-- `LIVEGATE_DEV=online|offline` é uma fonte de live **de desenvolvimento, controlada no servidor**. Sem essa variável, e enquanto as integrações Twitch e Kick (Fase 6) não existirem, o jogo fica **pausado**, como manda a regra do LiveGate.
+- O LiveGate liga o mundo pela **Twitch** e pela **Kick** (credenciais no `.env`, veja `.env.example`) ou pela **chave manual** do painel `/admin.html` (`ADMIN_TOKEN`). Sem nenhuma fonte, o jogo fica **pausado**.
+- `LIVEGATE_DEV=online|offline` é uma fonte **de desenvolvimento**, controlada no servidor.
+- `node tools/loadtest.ts 150 60` simula 150 espectadores contra o servidor local.
 - Para desenvolver com recarga automática, rode `npm run dev:server` e `npm run dev:client` em dois terminais e abra o endereço do Vite (5173). Ele repassa `/ws` ao servidor.
 - `npm test` roda os testes automatizados (regras, LiveGate e o ciclo completo pelo servidor). `npm run typecheck` checa os tipos.
 

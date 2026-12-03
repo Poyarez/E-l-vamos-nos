@@ -1,0 +1,59 @@
+# Colocar o Chiqueiro no ar na live
+
+Guia para rodar o jogo **no seu PC** durante a live, com um link público para os espectadores.
+
+## Uma vez só (instalação, ~10 min)
+
+1. **Node.js 22 LTS ou mais novo:** baixe em <https://nodejs.org> e instale.
+2. **Baixe o jogo:**
+   - Com o Git: `git clone https://github.com/Poyarez/E-l-vamos-nos.git` e depois `git checkout claude/chiqueiro-rpg-idle-rebuild-vx6hwk`.
+   - Sem o Git: no GitHub, abra esse branch e use **Code → Download ZIP**.
+3. **Link público (cloudflared):** no Windows, abra o PowerShell e rode `winget install --id Cloudflare.cloudflared`. No Mac, `brew install cloudflared`.
+4. **Porquinhos do Cute Fantasy:** extraia o `cf-porquinhos.zip` (enviado separado, não vai para o GitHub por causa da licença) dentro de `chiqueiro/client/public/`. O resultado deve ser `chiqueiro/client/public/cf/manifest.json`.
+   - Sem esse zip, o jogo funciona com os porquinhos LPC.
+   - Para gerar você mesmo: extraia o bundle em `chiqueiro/vendor/cute_fantasy/`, instale o Python e rode `pip install pillow numpy` e `python tools/build_cf_pigs.py`.
+
+## Antes de cada live
+
+1. Abra a pasta `chiqueiro` e dê dois cliques em **`iniciar-live.bat`** (no Mac/Linux: `./iniciar-live.sh`).
+   - Na primeira vez ele cria o arquivo `.env` e abre no Bloco de Notas: escreva uma senha em `ADMIN_TOKEN=` (pelo menos 12 caracteres), salve e rode de novo.
+2. Abrem duas janelas pretas. **Não feche nenhuma** durante a live:
+   - **servidor:** o jogo em si;
+   - **link público:** procure a linha com `https://….trycloudflare.com`. Esse é o link dos espectadores. Ele muda a cada vez que você liga.
+3. O navegador abre o **Painel do Streamer** (`http://localhost:8787/admin.html`). Entre com a senha do `.env`.
+4. Quando começar a live, clique em **▶ Estou ao vivo**. O mundo acorda e as caçadas começam.
+   - A chave desliga sozinha depois de 8 h (mude em `MANUAL_LIVE_MAX_HOURS`).
+   - Com Twitch/Kick configuradas (abaixo), o mundo liga e desliga sozinho com a live.
+5. Mande o link `trycloudflare.com` no chat (dica: um comando `!jogo` no bot do chat).
+
+## Overlay no OBS
+
+- Fonte → **Navegador** → URL `http://localhost:8787/overlay.html`, largura **1920**, altura **1080**.
+- Mostra o ranking (canto superior direito) e o mural de acontecimentos: quem chegou, quem subiu de nível, itens raros e seus avisos.
+- Só o mural: `overlay.html?w=feed`. Só o ranking: `overlay.html?w=rank`.
+- Pelo painel você manda **avisos** que aparecem no jogo de todo mundo e no overlay.
+
+## Twitch e Kick (opcional: liga o mundo sozinho)
+
+Preencha no `.env` e reinicie o servidor:
+- **Twitch:** crie um app em <https://dev.twitch.tv/console/apps> (categoria "Game Integration", OAuth Redirect `http://localhost`). Copie o Client ID e gere um Client Secret para `TWITCH_CLIENT_ID` e `TWITCH_CLIENT_SECRET`.
+- **Kick:** crie um app em <https://kick.com/settings/developer> e copie para `KICK_CLIENT_ID` e `KICK_CLIENT_SECRET`.
+- O painel mostra o estado de cada plataforma. As chaves ficam só no servidor, nunca no navegador.
+
+## Limites e cuidados
+
+- O link gratuito da Cloudflare aguenta **até ~150 espectadores jogando ao mesmo tempo** (limite de 200 conexões). Para mais que isso, o próximo passo é um túnel com conta Cloudflare ou um servidor na nuvem.
+- Medido com 150 jogadores simulados: ~0,2 MB/s de upload e 4% de CPU. Com 300, ~0,8 MB/s.
+- Os personagens ficam em `chiqueiro/data/chiqueiro.db`. Cópias automáticas em `chiqueiro/data/backups/` (ao ligar e a cada 6 h; as 12 últimas).
+- Os espectadores jogam sem login: o porquinho fica salvo no navegador. Para trocar de aparelho, use **Personagem → Jogar em outro aparelho** (o código não deve aparecer na live).
+- Para desligar: feche as duas janelas pretas. O progresso é salvo a cada 30 s e ao fechar com Ctrl+C.
+
+## Se algo der errado
+
+| Sintoma | O que fazer |
+|---|---|
+| "Live offline · progresso pausado" no jogo | Clique em **▶ Estou ao vivo** no painel |
+| Espectador vê "Não encontrado" | A janela do servidor fechou ou o build falhou: rode o `iniciar-live.bat` de novo |
+| Link `trycloudflare` parou | Feche a janela "link público" e rode `cloudflared tunnel --url http://localhost:8787`; mande o link novo no chat |
+| Painel diz "Senha incorreta" | Confira o `ADMIN_TOKEN` no `.env` e reinicie o servidor |
+| Porquinhos com cara de humano/LPC | O `client/public/cf/` não está lá (passo 4 da instalação) |
