@@ -1,11 +1,11 @@
 # Situação do projeto
 
-## Atualização 0.6.0 — pronto para a primeira live (dez/2026)
+## Atualização 0.6.1 — pronto para a primeira live (dez/2026)
 - Como rodar na live: [LIVE.md](LIVE.md).
-- Funcionando de verdade: LiveGate por Twitch/Kick (quando houver credenciais) ou chave manual do streamer; painel `/admin.html`; overlay do OBS; loja; Minas Esquecidas; retorno automático após nocaute; código de recuperação; backups.
-- Testado: 24 testes automáticos (inclui APIs Twitch/Kick simuladas, painel, loja e nocaute), navegador 1280×720 e iPhone na horizontal, carga de 150 e 300 jogadores simulados sem erros.
+- Funcionando de verdade: LiveGate por Twitch/Kick (quando houver credenciais) ou chave manual do streamer; painel `/admin.html`; overlay do OBS; loja; Ferraria; Quadro de Missões; evento de XP em dobro no Palco; Minas Esquecidas; retorno automático após nocaute; código de recuperação; backups.
+- Testado: 27 testes automáticos (inclui APIs Twitch/Kick simuladas, painel, loja, nocaute, evento, ferraria e missões), navegador 1280×720 e iPhone na horizontal, carga de 150 e 300 jogadores simulados sem erros.
 - **Não testado com as APIs reais da Twitch e da Kick** (faltam as credenciais). Até lá, use a chave manual.
-- Ainda em construção: Ferraria, Missões, Guilda, Palco, masmorra, login Twitch/Kick e comandos de chat.
+- Ainda em construção: Guilda, eventos automáticos do Palco (seguidores/subs), masmorra, Fortaleza, login Twitch/Kick e comandos de chat.
 
 _Atualizado em 2026-12-02. Fases 1, 2 e 3, com a arte refeita em pixel art._
 

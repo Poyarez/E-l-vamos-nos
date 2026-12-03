@@ -21,6 +21,7 @@ export interface CharacterView {
   stats: { maxHp: number; atk: number; def: number };
   equipped: Partial<Record<Slot, string>>;
   inventory: InventoryItem[];
+  quest: { id: string; progress: number } | null;
 }
 
 export interface PlatformStatus { platform: 'twitch' | 'kick' | 'manual' | 'dev'; status: 'online' | 'offline' | 'unknown'; checkedAt: number | null; error?: string }
@@ -51,7 +52,10 @@ export type ClientMsg =
   | { type: 'unequip'; slot: Slot }
   | { type: 'shop.buy'; itemId: string; qty: number }
   | { type: 'shop.sell'; invId: number; qty: number }
-  | { type: 'forge'; itemId: string };
+  | { type: 'forge'; itemId: string }
+  | { type: 'quest.take'; questId: string }
+  | { type: 'quest.claim' }
+  | { type: 'quest.drop' };
 
 export type ServerMsg =
   | { type: 'welcome'; character: CharacterView | null; gate: GateView; players: PresenceView[]; devGate: boolean }

@@ -124,3 +124,42 @@ test('ferraria: forja com materiais e ouro; recusa sem material', () => {
   assert.match((b.inbox.at(-1) as { message: string }).message, /receita/);
   db.close();
 });
+
+test('missões: aceitar, contar abates do monstro certo, receber recompensa uma vez', async () => {
+  let t = 9_000_000;
+  const db = openDb(':memory:');
+  const gate = new LiveGate([{ platform: 'twitch', check: async () => true }]);
+  await gate.poll();
+  const game = createGame({ db, gate, rng: seededRng(2), now: () => t, log: () => {} });
+  const a = fakeWs();
+  game.connect(a.ws);
+  a.msg({ type: 'hello', token: 'token-das-missoes-1234567890' });
+  a.msg({ type: 'create', name: 'Caçadora', classId: 'guerreiro', appearance: { skin: 0, eyes: 0 } });
+  const err = () => (a.inbox.filter((m) => m.type === 'error').at(-1) as { message: string }).message;
+  const char = () => (a.inbox.filter((m) => m.type === 'character').at(-1) as Extract<ServerMsg, { type: 'character' }>).character;
+  a.msg({ type: 'quest.take', questId: 'ciclope_1' });
+  assert.match(err(), /nível 7/);
+  a.msg({ type: 'quest.take', questId: 'cogumelos_10' });
+  assert.deepEqual(char().quest, { id: 'cogumelos_10', progress: 0 });
+  a.msg({ type: 'quest.take', questId: 'lodos_15' });
+  assert.match(err(), /contrato atual/);
+  a.msg({ type: 'quest.claim' });
+  assert.match(err(), /faltam 10/);
+  a.msg({ type: 'hunt.start', regionId: 'bosque_lodos' });
+  for (let i = 0; i < 50_000 && (db.getQuest(1)?.progress ?? 0) < 10; i++) { t += 200; game.tick(); }
+  assert.equal(db.getQuest(1)?.progress, 10);
+  const shrooms = a.inbox.flatMap((m) => (m.type === 'hunt.events' ? m.events : [])).filter((e) => e.t === 'kill' && e.defId === 'cogumelo_bravo').length;
+  assert.equal(shrooms, 10, 'só cogumelos contam');
+  a.msg({ type: 'quest.claim' });
+  assert.match(err(), /vila/);
+  a.msg({ type: 'hunt.stop' });
+  const before = char();
+  a.msg({ type: 'quest.claim' });
+  const after = char();
+  assert.equal(after.gold, before.gold + 40);
+  assert.equal(after.quest, null);
+  assert.equal(after.inventory.find((i) => i.itemId === 'pocao_lavagem')!.qty, before.inventory.find((i) => i.itemId === 'pocao_lavagem')!.qty + 2);
+  a.msg({ type: 'quest.claim' });
+  assert.match(err(), /Nenhum contrato/);
+  db.close();
+});

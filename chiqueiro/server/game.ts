@@ -6,6 +6,7 @@ import { castSkill, heal, newHunt, shiftHunt, stepHunt, type HuntEvent, type Hun
 import { ITEMS, RARITY, RECIPES, SHOP, slotOf, type Slot } from '../shared/items.ts';
 import { addXp, statsFor, validateName, xpToNext, type Rng } from '../shared/rules.ts';
 import { REGION_BY_ID } from '../shared/world.ts';
+import { QUEST_BY_ID } from '../shared/quests.ts';
 import type { Appearance, CharacterView, ClientMsg, HuntView, PresenceView, ServerMsg } from '../shared/protocol.ts';
 import type { Db, CharacterRow } from './db.ts';
 import type { LiveGate } from './livegate.ts';
@@ -71,7 +72,7 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
     return {
       id: r.id, name: r.name, classId: r.class_id, appearance: c.appearance, platform: r.platform,
       level: r.level, xp: r.xp, xpToNext: xpToNext(r.level), gold: r.gold, kills: r.kills,
-      stats: { maxHp: s.maxHp, atk: s.atk, def: s.def }, equipped, inventory: db.listInventory(r.id),
+      stats: { maxHp: s.maxHp, atk: s.atk, def: s.def }, equipped, inventory: db.listInventory(r.id), quest: db.getQuest(r.id),
     };
   }
 
@@ -152,6 +153,11 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
     let changed = false;
     for (const e of events) {
       if (e.t !== 'kill') continue;
+      const q = db.getQuest(c.row.id);
+      if (q && QUEST_BY_ID[q.id]?.monster === e.defId && q.progress < QUEST_BY_ID[q.id].count) {
+        db.setQuest(c.row.id, { id: q.id, progress: q.progress + 1 });
+        if (q.progress + 1 === QUEST_BY_ID[q.id].count) toChar(c, { type: 'notice', text: `Contrato “${QUEST_BY_ID[q.id].title}” cumprido! Volte ao Quadro de Missões para receber.` });
+      }
       if (boostOn()) { e.xp *= 2; e.gold *= 2; } // muda o evento antes de enviar: o registro mostra o valor dobrado
       changed = true;
       const r = c.row;
@@ -348,6 +354,34 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
         });
         const it = ITEMS[rec.itemId];
         if (it.rarity !== 'comum' && it.rarity !== 'incomum') announce('loot', `${r.name} forjou ${it.name} (${RARITY[it.rarity].name})!`);
+        return toChar(c, { type: 'character', character: view(c) });
+      }
+      case 'quest.take': {
+        const def = QUEST_BY_ID[msg.questId];
+        if (!def) return fail(ws, 'Contrato desconhecido.');
+        if (c.row.level < def.minLevel) return fail(ws, `Requer nível ${def.minLevel}.`);
+        if (db.getQuest(c.row.id)) return fail(ws, 'Termine ou abandone o contrato atual primeiro.');
+        db.setQuest(c.row.id, { id: def.id, progress: 0 });
+        return toChar(c, { type: 'character', character: view(c) });
+      }
+      case 'quest.drop':
+        db.setQuest(c.row.id, null);
+        return toChar(c, { type: 'character', character: view(c) });
+      case 'quest.claim': {
+        if (c.hunt) return fail(ws, 'Volte à vila para receber a recompensa.');
+        const q = db.getQuest(c.row.id);
+        const def = q && QUEST_BY_ID[q.id];
+        if (!q || !def) return fail(ws, 'Nenhum contrato ativo.');
+        if (q.progress < def.count) return fail(ws, `Ainda faltam ${def.count - q.progress}.`);
+        const r = c.row;
+        const res = addXp(r.level, r.xp, def.xp);
+        db.tx(() => {
+          r.xp = res.xp; r.level = res.level; r.gold += def.gold;
+          persist(c);
+          for (const [id, n] of Object.entries(def.items ?? {})) db.addItem(r.id, id, n);
+          db.setQuest(r.id, null);
+        });
+        if (res.levelsGained) { toChar(c, { type: 'levelup', level: r.level }); announce('level', `${r.name} chegou ao nível ${r.level}!`); }
         return toChar(c, { type: 'character', character: view(c) });
       }
       default:

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.1 — 2026-12-03
+- **Evento do Palco:** o streamer liga XP e ouro em dobro por 15/30/60 min no painel; aparece no jogo, no Palco e no overlay.
+- **Ferraria da Brasa:** 8 receitas que transformam materiais das caçadas + ouro em equipamento.
+- **Quadro de Missões:** 7 contratos repetíveis (um por vez), progresso salvo e recompensa de XP, ouro e itens. 27 testes.
+
 ## 0.6.0 — 2026-12-03 (pronto para a live)
 - **LiveGate real:** Twitch (Helix) e Kick (API pública) pelo servidor, com credenciais no `.env`; **chave manual** do streamer no painel `/admin.html` (senha `ADMIN_TOKEN`, desliga sozinha após 8 h).
 - **Painel do streamer:** ligar/pausar o mundo, avisos para todos os jogadores, quem está online e mural de acontecimentos.

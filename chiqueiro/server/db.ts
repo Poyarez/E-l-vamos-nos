@@ -45,6 +45,11 @@ const MIGRATIONS = [
    );`,
   `CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
    CREATE INDEX characters_rank ON characters(level DESC, xp DESC);`,
+  `CREATE TABLE quests (
+     character_id INTEGER PRIMARY KEY REFERENCES characters(id) ON DELETE CASCADE,
+     quest_id TEXT NOT NULL,
+     progress INTEGER NOT NULL DEFAULT 0
+   );`,
 ];
 
 export type Db = ReturnType<typeof openDb>;
@@ -73,6 +78,9 @@ export function openDb(path: string) {
     invInsert: db.prepare('INSERT INTO inventory (character_id, item_id, qty) VALUES (?, ?, ?)'),
     invDelete: db.prepare('DELETE FROM inventory WHERE id = ?'),
     invSetEquipped: db.prepare('UPDATE inventory SET equipped = ? WHERE id = ?'),
+    questGet: db.prepare('SELECT quest_id, progress FROM quests WHERE character_id = ?'),
+    questSet: db.prepare('INSERT INTO quests (character_id, quest_id, progress) VALUES (?, ?, ?) ON CONFLICT(character_id) DO UPDATE SET quest_id = excluded.quest_id, progress = excluded.progress'),
+    questDel: db.prepare('DELETE FROM quests WHERE character_id = ?'),
     getSetting: db.prepare('SELECT value FROM settings WHERE key = ?'),
     setSetting: db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value'),
     delSetting: db.prepare('DELETE FROM settings WHERE key = ?'),
@@ -130,6 +138,13 @@ export function openDb(path: string) {
     },
     setEquipped: (invId: number, on: boolean) => q.invSetEquipped.run(on ? 1 : 0, invId),
     logGate: (platform: string, status: string, error: string | null) => q.gateLog.run(platform, status, error),
+    getQuest: (charId: number) => {
+      const r = q.questGet.get(charId) as { quest_id: string; progress: number } | undefined;
+      return r ? { id: r.quest_id, progress: r.progress } : null;
+    },
+    setQuest: (charId: number, quest: { id: string; progress: number } | null) => {
+      if (quest) q.questSet.run(charId, quest.id, quest.progress); else q.questDel.run(charId);
+    },
     getSetting: (key: string) => (q.getSetting.get(key) as { value: string } | undefined)?.value ?? null,
     setSetting: (key: string, value: string | null) => { if (value === null) q.delSetting.run(key); else q.setSetting.run(key, value); },
     top: (n: number) => q.top.all(n) as { id: number; name: string; class_id: ClassId; level: number; xp: number; kills: number }[],

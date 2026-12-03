@@ -7,7 +7,7 @@ import { HOUSE_STAMPS, S, type Dir } from '../pack/assets.ts';
 import { playMusic, toggleMute } from '../pack/music.ts';
 import { net } from '../game/net.ts';
 import { Pig } from '../game/Pig.ts';
-import { closePanel, esc, isPanelOpen, mount, mountHud, forgePanel, panel, shopPanel, toast } from '../ui/ui.ts';
+import { closePanel, esc, isPanelOpen, mount, mountHud, forgePanel, panel, questPanel, shopPanel, toast } from '../ui/ui.ts';
 
 export const MAP_W = 48, MAP_H = 30;
 const T = 16 * S;                 // um tile na tela
@@ -262,7 +262,7 @@ export class VillageScene extends Phaser.Scene {
         lines: ['Aqui se reúnem os aventureiros da live.'], open: () => this.plazaPanel() },
       { id: 'quadro', stamp: 'quadro', tx: 29, ty: 10, npcAt: [33.5, 13], label: 'Quadro de Missões', npc: 'Vovó Banha', kit: 'npc_anciao',
         lines: ['Meu netinho sumiu no bosque... brincadeira, ele só foi caçar lodos.', 'Missão de hoje: derrote lodos. Amanhã: derrote mais lodos.'],
-        open: () => panel('Quadro de Missões', npcBox(sp('quadro'), say(sp('quadro'))) + `<p><b>Primeiros passos:</b> atravesse o Portal das Regiões, cace no Bosque dos Lodos e volte com experiência e saque.</p>` + wip('Missões com objetivos, recompensas e progresso salvo.', 'Fase 5 (Missões)')) },
+        open: () => questPanel(npcBox(sp('quadro'), say(sp('quadro')))) },
       { id: 'guilda', stamp: 'guilda', tx: 36, ty: 8, npcAt: [40.5, 13], label: 'Guilda dos Ofícios', npc: 'Mestre Torresmo', kit: 'npc_mineiro',
         lines: ['Mineração e Ferraria: o primeiro par de ofícios do chiqueiro.', 'Picareta afiada, focinho atento.'],
         open: () => panel('Guilda dos Ofícios', npcBox(sp('guilda'), say(sp('guilda'))) + wip('Profissões: Mineração (coletar minérios nas Minas Esquecidas) e Ferraria.', 'Fase 5 (Profissões)')) },

@@ -2,6 +2,8 @@
 import { CLASS_BY_ID } from '../../../shared/classes.ts';
 import { ITEMS, RARITY, RECIPES, SHOP, slotOf } from '../../../shared/items.ts';
 import type { CharacterView, GateView } from '../../../shared/protocol.ts';
+import { QUESTS, QUEST_BY_ID } from '../../../shared/quests.ts';
+import { MONSTERS } from '../../../shared/world.ts';
 import { identityToken, net, useIdentity } from '../game/net.ts';
 
 export const root = document.getElementById('ui')!;
@@ -235,6 +237,39 @@ export function forgePanel(npcHtml: string) {
   body.addEventListener('click', (e) => {
     const b = (e.target as HTMLElement).closest('button');
     if (b?.dataset.forge && !b.disabled) net.send({ type: 'forge', itemId: b.dataset.forge });
+  });
+  const onChar = () => { if (body.isConnected) draw(); else net.off('character', onChar); };
+  net.on('character', onChar);
+  draw();
+}
+
+// ---------- quadro de missões ----------
+export function questPanel(npcHtml: string) {
+  const body = panel('Quadro de Missões', '', 'Um contrato por vez. Os abates contam em qualquer região; a recompensa sai aqui no quadro.');
+  const reward = (q: (typeof QUESTS)[number]) => `+${q.xp} XP · 🪙 ${q.gold}${Object.entries(q.items ?? {}).map(([id, n]) => ` · ${esc(ITEMS[id].name)} ×${n}`).join('')}`;
+  const draw = () => {
+    const c = net.character;
+    if (!c) return;
+    const cur = c.quest && QUEST_BY_ID[c.quest.id];
+    const active = cur ? `<div class="item eq"><span class="n">📜 ${esc(cur.title)}</span>
+        <span class="d">Derrote ${cur.count} × ${esc(MONSTERS[cur.monster].name)} — <b>${c.quest!.progress}/${cur.count}</b></span>
+        <div class="bar"><i style="width:${(c.quest!.progress / cur.count) * 100}%"></i></div>
+        <span class="r">Recompensa: ${reward(cur)}</span>
+        <span class="row">${c.quest!.progress >= cur.count ? '<button class="btn green" data-q="claim">Receber recompensa</button>' : ''}<button class="btn paper" data-q="drop">Abandonar</button></span></div>` : '';
+    const list = QUESTS.map((q) => {
+      const locked = c.level < q.minLevel;
+      return `<div class="item"><span class="n">${esc(q.title)}</span><span class="d">Derrote ${q.count} × ${esc(MONSTERS[q.monster].name)}</span>
+        <span class="r">${reward(q)}</span>
+        ${locked ? `<span class="tag">Nível ${q.minLevel}</span>` : `<button class="btn green" data-take="${q.id}" ${cur ? 'disabled' : ''}>Aceitar</button>`}</div>`;
+    }).join('');
+    body.innerHTML = `${npcHtml}${active ? `<h3>Contrato atual</h3>${active}` : ''}<h3>Contratos disponíveis</h3><div class="inv">${list}</div>`;
+  };
+  body.addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest('button');
+    if (!b || b.disabled) return;
+    if (b.dataset.take) net.send({ type: 'quest.take', questId: b.dataset.take });
+    if (b.dataset.q === 'claim') net.send({ type: 'quest.claim' });
+    if (b.dataset.q === 'drop' && confirm('Abandonar o contrato? O progresso será perdido.')) net.send({ type: 'quest.drop' });
   });
   const onChar = () => { if (body.isConnected) draw(); else net.off('character', onChar); };
   net.on('character', onChar);
