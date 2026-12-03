@@ -56,8 +56,8 @@ _Atualizado em 2026-12-02. Fases 1, 2 e 3, com a arte refeita em pixel art._
 ## Pendente / incompleto
 
 - **Twitch e Kick: nada integrado ainda (Fase 6).** Hoje a identidade é **local** (um token no navegador) e o LiveGate só tem a fonte de desenvolvimento `LIVEGATE_DEV`. Para integrar é preciso criar os aplicativos e obter credenciais nas duas plataformas.
-- Ferraria, Loja, Missões, Guilda, Palco e Masmorra aparecem na vila, mas avisam claramente que estão "em construção". Não há botões falsos.
-- Minas Esquecidas, Caverna do Rei Javali e Fortaleza dos Porcos Sombrios aparecem bloqueadas no portal.
+- Guilda e Masmorra aparecem na vila, mas avisam claramente que estão "em construção". Não há botões falsos. (Loja, Ferraria, Missões e o evento do Palco já funcionam desde a 0.6.x.)
+- Caverna do Rei Javali e Fortaleza dos Porcos Sombrios aparecem bloqueadas no portal (Minas Esquecidas abriu na 0.6.0).
 - Ainda não existem: especializações das classes, equipamento restrito por classe, equipamento visível no personagem, chefes, grupos, missões, profissões, títulos, mascotes, montarias, overlay do OBS, painel administrativo e backups automáticos.
 - Música e sons ainda não existem.
 - Celular em modo retrato funciona, mas o canvas fica pequeno (o formato é 16:9). O ideal é usar o celular na horizontal.
