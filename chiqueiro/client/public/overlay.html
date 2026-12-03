@@ -12,7 +12,7 @@
   .card { background: var(--paper); border: 4px solid var(--ink); border-radius: 16px; box-shadow: 0 6px 0 var(--ink); }
   #rank { position: absolute; top: 24px; right: 24px; width: 420px; padding: 14px 18px; }
   #rank h2 { margin: 0 0 6px; font-size: 26px; display: flex; justify-content: space-between; align-items: center; }
-  #rank ol { margin: 0; padding-left: 34px; font-size: 22px; font-weight: 700; }
+  #rank ol { margin: 0; padding-left: 0; list-style: none; font-size: 22px; font-weight: 700; }
   #rank li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #rank .lv { color: #8a5a12; }
   .live { font-size: 16px; padding: 3px 10px; border-radius: 999px; border: 3px solid var(--ink); color: #fff; background: #777; }
@@ -50,10 +50,11 @@
       const on = document.getElementById('online');
       if (on) on.textContent = `${s.online.length} online · ${s.online.filter((p) => p.scene === 'caca').length} caçando`;
       const top = document.getElementById('top');
-      if (top) top.innerHTML = s.top.slice(0, 5).map((p) => `<li>${esc(p.name)} <span class="lv">Nv ${p.level}</span></li>`).join('') || '<li>Seja o primeiro!</li>';
+      if (top) top.innerHTML = s.top.slice(0, 5).map((p, i) => `<li>${['🥇', '🥈', '🥉', '4.', '5.'][i]} ${esc(p.name)} <span class="lv">Nv ${p.level}</span></li>`).join('') || '<li>Seja o primeiro!</li>';
       const feed = document.getElementById('feed');
       // Na primeira leitura não repete o histórico: só mostra o que acontecer daqui em diante.
-      if (feed && since >= 0) for (const f of s.feed) {
+      // nocautes ficam só no painel do streamer: com muita gente eles lotariam o mural
+      if (feed && since >= 0) for (const f of s.feed.filter((x) => x.kind !== 'ko')) {
         const d = document.createElement('div');
         d.className = 'card msg ' + f.kind;
         d.innerHTML = (ICON[f.kind] || '') + ' ' + esc(f.text);
