@@ -11,7 +11,7 @@
 - **Correção:** a primeira onda de monstros ficava invisível (eventos chegavam antes da cena abrir).
 - **Desempenho:** presença só com mudanças (150 jogadores: 12,7 MB/s → 0,22 MB/s), gzip e cache dos arquivos.
 - **Código de recuperação** para jogar o mesmo porquinho em outro aparelho.
-- Backups automáticos do banco, `iniciar-live.bat`/`.sh` e guia `docs/LIVE.md`. 25 testes.
+- Backups automáticos do banco, `iniciar-live.bat`/`.sh` e guia `docs/LIVE.md`. 24 testes.
 
 ## 0.5.2 — 2026-12-03
 - Tela de **Créditos** no menu da vila: Kenmi (Cute Fantasy, quando presente), Ninja Adventure (CC0) e os artistas do LPC.
