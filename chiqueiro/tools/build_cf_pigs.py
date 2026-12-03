@@ -2,7 +2,8 @@
 
 Lê o pacote em vendor/cute_fantasy (fora do git) e grava client/public/cf/ (também fora do git):
   <classe>_<pelo>.png, npc_*.png e manifest.json.
-A cabeça de porquinho e os chapéus são desenhos nossos (estilo do porquinho do Ninja Adventure) e cobrem a cabeça humana.
+A cabeça de porquinho e os chapéus são desenhos nossos (estilo do porquinho do Ninja Adventure) e cobrem a cabeça humana;
+o corpo é alongado (tronco/pernas + pancinha) e ganha iluminação: volume redondo na cabeça e chapéus, luz/sombra nas bordas das roupas.
 
 Folha de saída: quadros 64x64, 8 colunas; cada animação ocupa 4 linhas (baixo, cima, esquerda, direita).
 Uso: python3 tools/build_cf_pigs.py
@@ -29,53 +30,58 @@ SKINS = [
     ((110, 70, 48), (150, 100, 66), (96, 58, 40), (90, 50, 40), None),                  # Javali
     ((70, 64, 80), (110, 102, 120), (150, 110, 130), (150, 90, 110), None),             # Carvão
 ]
-# cabeças em caixa de 11 colunas; linha 2 da grade = contorno do topo da cabeça humana
-FRONT = [".aa.....aa.",
-         "aeba...abea",
-         "abaaaaaaaba",
-         ".abcccccba.",
-         "abcccccccba",
-         "acMcccccMca",
-         "accEcccEcca",
-         "accEcccEcca",
-         "aRcSSSSScRa",
-         "abcSNSNScba",
-         ".abSSSSSba.",
-         "..aaaaaaa.."]
-SIDE = ["......aa...",
-        ".....abea..",
-        "..aaaaaba..",
-        ".abcccccba.",
-        "abcccccccba",
-        "accMcccccca",
-        "accccccEcca",
-        "accccccEcSa",
-        "acccccRcSSN",
-        "abccccccSSa",
-        ".abcccccba.",
-        "..aaaaaaa.."]
-BACK = [".aa.....aa.",
-        "abba...abba",
-        "abaaaaaaaba",
-        ".abcccccba.",
-        "abcMcccccba",
-        "accccccccca",
-        "accccccccca",
-        "accccccccca",
-        "accccccccca",
-        "abcccccccba",
-        ".abbbbbbba.",
-        ".aaaaaaaaa."]
+# cabeças em caixa de 13 colunas (1 a mais de cada lado da cabeça humana); linha 2 = topo da cabeça humana
+FRONT = [".aa.......aa.",
+         "aeba.....abea",
+         "abeaaaaaaaeba",
+         ".abcccccccba.",
+         "abcccccccccba",
+         "acMcccccccMca",
+         "accEWcccEWcca",
+         "accEEcccEEcca",
+         "aRRcSSSSScRRa",
+         "abccSNSNSccba",
+         ".abcSSSSScba.",
+         "..abcccccba..",
+         "...aaaaaaa..."]
+SIDE = [".......aa....",
+        "......abea...",
+        "...aaaaabea..",
+        "..abccccaba..",
+        ".abcccccccba.",
+        ".accMcccccca.",
+        ".acccccEWcca.",
+        ".acccccEEcSSa",
+        ".accccRRcSNSa",
+        ".abccccccSSSa",
+        "..abcccccca..",
+        "...abcccba...",
+        "....aaaaa...."]
+BACK = [".aa.......aa.",
+        "abba.....abba",
+        "abaaaaaaaaaba",
+        ".abcccccccba.",
+        "abcMcccccccba",
+        "accccccccccca",
+        "accccccccccca",
+        "accccccccccca",
+        "accccccccccca",
+        "abcccccccccba",
+        ".abcccccccba.",
+        "..abbbbbbba..",
+        "...aaaaaaa..."]
+for g in (FRONT, SIDE, BACK): assert all(len(r) == 13 for r in g), g
 VIEWS = {0: FRONT, 1: SIDE, 2: BACK}
-# expressões: troca de pixels (linha, coluna, letra) sobre a vista de frente / de lado
+def _x(pts): return [(y, x, 'E') for y, x in pts]
+def _c(pts): return [(y, x, 'c') for y, x in pts]
 EXPR = {
-    'piscando': {0: [(6, 3, 'c'), (6, 7, 'c'), (7, 2, 'E'), (7, 4, 'E'), (7, 6, 'E'), (7, 8, 'E')]},
-    'feliz': {0: [(6, 3, 'E'), (7, 3, 'c'), (7, 2, 'E'), (7, 4, 'E'), (6, 7, 'E'), (7, 7, 'c'), (7, 6, 'E'), (7, 8, 'E')],
-              1: [(6, 7, 'E'), (7, 7, 'c'), (7, 6, 'E'), (7, 8, 'E')]},
-    'dor': {0: [(5, 2, 'E'), (6, 3, 'E'), (7, 2, 'E'), (7, 3, 'c'), (5, 8, 'E'), (6, 7, 'E'), (7, 8, 'E'), (7, 7, 'c')],
-            1: [(5, 6, 'E'), (6, 7, 'E'), (7, 6, 'E'), (7, 7, 'c')]},
-    'nocaute': {0: [(5, 2, 'E'), (5, 4, 'E'), (6, 3, 'E'), (7, 2, 'E'), (7, 4, 'E'), (7, 3, 'c'), (5, 6, 'E'), (5, 8, 'E'), (6, 7, 'E'), (7, 6, 'E'), (7, 8, 'E'), (7, 7, 'c')],
-                1: [(5, 6, 'E'), (5, 8, 'E'), (6, 7, 'E'), (7, 6, 'E'), (7, 8, 'E')]},
+    'piscando': {0: _c([(6, 3), (6, 4), (6, 8), (6, 9)])},
+    'feliz': {0: _c([(6, 3), (6, 4), (7, 3), (7, 4), (6, 8), (6, 9), (7, 8), (7, 9)]) + _x([(7, 2), (6, 3), (6, 4), (7, 5), (7, 7), (6, 8), (6, 9), (7, 10)]),
+              1: _c([(6, 7), (6, 8), (7, 7), (7, 8)]) + _x([(7, 6), (6, 7), (6, 8), (7, 9)])},
+    'dor': {0: _c([(6, 3), (6, 4), (7, 3), (7, 4), (6, 8), (6, 9), (7, 8), (7, 9)]) + _x([(5, 3), (6, 4), (7, 3), (5, 9), (6, 8), (7, 9)]),
+            1: _c([(6, 7), (6, 8), (7, 7), (7, 8)]) + _x([(5, 8), (6, 7), (7, 8)])},
+    'nocaute': {0: _c([(6, 3), (6, 4), (7, 3), (7, 4), (6, 8), (6, 9), (7, 8), (7, 9)]) + _x([(5, 2), (5, 4), (6, 3), (7, 2), (7, 4), (5, 8), (5, 10), (6, 9), (7, 8), (7, 10)]),
+                1: _c([(6, 7), (6, 8), (7, 7), (7, 8)]) + _x([(5, 6), (5, 8), (6, 7), (7, 6), (7, 8)])},
 }
 # chapéus (grade, linha da grade da cabeça onde começa); letras: a contorno, B cor, C detalhe
 HATS = {
@@ -113,25 +119,78 @@ HATS = {
 
 def tone(c, k): return tuple(max(0, min(255, int(v * k))) for v in c)
 
+PURPLE = np.array([60, 30, 90], float)
+LIGHT = np.array([-0.45, -0.6, 0.66])     # de cima-esquerda, um pouco de frente
+def ramp(c):
+    """4 tons de uma cor: sombra funda, sombra, base, luz (sombras puxam para o roxo)."""
+    c = np.array(c, float)
+    return [c * 0.62 * 0.85 + PURPLE * 0.15, c * 0.84 * 0.94 + PURPLE * 0.06, c, c + (255 - c) * 0.38]
+
+def light_ellipse(out, mask, cx, cy, rx, ry, color):
+    """Pinta os pixels da máscara com 4 tons conforme a normal de um elipsoide (volume redondo)."""
+    y, x = np.mgrid[0:out.shape[0], 0:out.shape[1]] + 0.5
+    nx, ny = (x - cx) / rx, (y - cy) / ry
+    nz = np.sqrt(np.clip(1 - nx * nx - ny * ny, 0, 1))
+    k = nx * LIGHT[0] + ny * LIGHT[1] + nz * LIGHT[2]
+    idx = np.where(k > 0.8, 3, np.where(k > 0.3, 2, np.where(k > -0.3, 1, 0)))
+    r = ramp(color)
+    for i in range(4):
+        m = mask & (idx == i)
+        out[m, :3] = r[i].astype(np.uint8)
+
+def occlusion(fr, y, x):
+    """Sombra que a cabeça projeta no alto do tronco (2 linhas logo abaixo do queixo)."""
+    for dy, k in ((0, 0.72), (1, 0.86)):
+        row = fr[y + dy, x - 1:x + 12]
+        paint = (row[..., 3] > 0) & (row[..., :3].astype(int).sum(-1) >= 90)
+        row[paint, :3] = (row[paint, :3] * k).astype(np.uint8)
+
+def rim_light(fr):
+    """Luz nas bordas de cima/esquerda e sombra nas de baixo/direita de cada região contornada (roupas do pacote)."""
+    rgb = fr[..., :3].astype(int)
+    line = (fr[..., 3] == 0) | (rgb.sum(-1) < 90)
+    paint = ~line & (rgb.min(-1) < 235)
+    up, dn = np.roll(line, 1, 0), np.roll(line, -1, 0)
+    lf, rt = np.roll(line, 1, 1), np.roll(line, -1, 1)
+    thin = (lf & rt) | (up & dn)              # braços e pernas de 1-2 px ficam como estão
+    dark = paint & (dn | rt) & ~thin
+    lit = paint & (up | lf) & ~dark & ~thin
+    f = fr[..., :3].astype(float)
+    f[dark] = f[dark] * 0.78 * 0.9 + PURPLE * 0.1
+    f[lit] = f[lit] + (255 - f[lit]) * 0.22
+    fr[..., :3] = f.clip(0, 255).astype(np.uint8)
+    return fr
+
 def head(view, skin, expr=None):
     b, c, s, e, spot = SKINS[skin]
     pal = {'a': A, 'b': b, 'c': c, 'S': s, 'e': e, 'N': (40, 16, 30), 'E': (20, 12, 24), 'R': (232, 74, 92),
-           'M': spot or c}
+           'M': spot or c, 'W': (255, 255, 255)}
     g = [list(r) for r in VIEWS[view]]
     for y, x, ch in EXPR.get(expr, {}).get(view, []): g[y][x] = ch
-    out = np.zeros((len(g), 11, 4), np.uint8)
+    out = np.zeros((len(g), 13, 4), np.uint8)
     for y, r in enumerate(g):
         for x, ch in enumerate(r):
             if ch != '.': out[y, x] = (*pal[ch], 255)
+    skin_px = np.array([[ch in 'bc' for ch in r] for r in g])
+    if view == 1: light_ellipse(out, skin_px, 6.2, 7.6, 6.4, 6.0, c)
+    else: light_ellipse(out, skin_px, 6.5, 7.6, 6.8, 6.0, c)
+    sn = np.array([[ch == 'S' for ch in r] for r in g])
+    if sn.any():
+        ys, xs = np.where(sn)
+        light_ellipse(out, sn, xs.mean() + 0.5, ys.mean() + 0.5, (np.ptp(xs) + 1) / 2 + 0.3, (np.ptp(ys) + 1) / 2 + 0.3, s)
     return out
 
 def hat(name, color, detail):
     g, y0 = HATS[name]
+    g = [r[0] + r[1] + r[1:-1] + r[-2] + r[-1] if r[0] != '.' and r[-1] != '.' else '.' + r + '.' for r in g]
     pal = {'a': A, 'B': color, 'C': detail}
-    out = np.zeros((len(g), 11, 4), np.uint8)
+    out = np.zeros((len(g), 13, 4), np.uint8)
     for y, r in enumerate(g):
         for x, ch in enumerate(r):
             if ch != '.': out[y, x] = (*pal[ch], 255)
+    m = np.array([[ch == 'B' for ch in r] for r in g])
+    ys, xs = np.where(m)
+    light_ellipse(out, m, xs.mean() + 0.5, ys.mean() + 0.5, (np.ptp(xs) + 1) / 2 + 0.5, (np.ptp(ys) + 1) / 2 + 0.8, color)
     return out, y0
 
 def load(p):
@@ -177,8 +236,24 @@ def head_box(base_cell):
     xs = np.where(base_cell[ys.min(), :, 3] > 0)[0]
     return ys.min(), xs.min() - 2
 
+TORSO, LEGS, BELLY = 3, 2, True   # linhas a mais no tronco e nas pernas (porquinho mais alto)
+def stretch(fr, y0):
+    """Alonga o corpo abaixo da cabeça humana (topo em y0), mantendo os pés no lugar."""
+    t, l = y0 + 12, y0 + 15
+    rows = list(range(F))
+    new = rows[:t] + [t] * TORSO + rows[t:l] + [l] * LEGS + rows[l:]
+    sh = len(new) - F
+    out = fr[new[sh:]].copy()
+    return out, sh
+
+def belly(fr, y0, cx):
+    """Pancinha: alarga 1 px de cada lado as linhas do meio do tronco."""
+    for y in range(y0 + 1, y0 + TORSO + 3):
+        r = fr[y].copy()
+        fr[y] = np.concatenate([r[1:cx], r[cx - 1:cx], r[cx:cx + 1], r[cx:F - 1]])
+
 def build(skin, look, base, layers):
-    """Monta a folha de um porquinho. look: dict com outfit, hat, helmet, weapon."""
+    """Monta a folha de um porquinho. look: dict com layers, hat, weapon."""
     body = recolor(base.copy(), skin)
     for lay in layers:
         over(body, lay, 0, 0)
@@ -187,7 +262,6 @@ def build(skin, look, base, layers):
         tools['sword'] = load('Tools/Iron/Iron_Sword.png')
     if look.get('weapon') == 'bow':
         tools['bow'] = load('Tools/Bow/Wooden_Bow.png')
-    helmet = load(look['helmet']) if look.get('helmet') else None
     h = hat(*look['hat']) if look.get('hat') else None
     sheet = np.zeros((len(ORDER) * 4 * F, COLS * F, 4), np.uint8)
     for ai, name in enumerate(ORDER):
@@ -200,13 +274,17 @@ def build(skin, look, base, layers):
                 y, x = head_box(bc)
                 e = expr
                 if name == 'idle' and vi == 0 and k == n - 1: e = 'piscando'
-                over(fr, head(vi, skin, e), y - 2, x)
-                if helmet is not None: over(fr, cell(helmet, r, c), 0, 0)
-                if h is not None: over(fr, h[0], y - 2 + h[1], x)
                 for tname, t in tools.items():
                     tr = r - TOOL_ROW0[tname]
                     if 0 <= tr < t.shape[0] // F and c < t.shape[1] // F and (name in ('slash', 'slash2') if tname == 'sword' else name == 'shoot'):
                         over(fr, cell(t, tr, c), 0, 0)
+                if name != 'ko':
+                    fr, sh = stretch(fr, y); y -= sh
+                    if BELLY: belly(fr, y + 12, x + 5 + (vi == 1))
+                rim_light(fr)
+                if name != 'ko': occlusion(fr, y + 10, x)
+                over(fr, head(vi, skin, e), y - 2, x - 1)
+                if h is not None: over(fr, h[0], y - 2 + h[1], x - 1)
                 outs = {0: ['down'], 2: ['up'], 1: ['right', 'left']}[vi]
                 for d in outs:
                     f2 = fr[:, ::-1] if d == 'left' else fr

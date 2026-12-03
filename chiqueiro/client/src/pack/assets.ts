@@ -25,7 +25,7 @@ const LPC: Rig = {
 };
 // folha própria: 8 colunas; cada animação ocupa 4 linhas (baixo, cima, esquerda, direita)
 const CF: Rig = {
-  dir: { down: 0, up: 1, left: 2, right: 3 }, cols: 8, frame: 64, scale: 4, foot: 40, tall: 22, hand: [6, 9], shadow: [0, 0],
+  dir: { down: 0, up: 1, left: 2, right: 3 }, cols: 8, frame: 64, scale: 4, foot: 40, tall: 27, hand: [6, 12], shadow: [0, 0],
   anims: {
     // respira 2x e pisca (quadro 5 da vista de frente tem os olhos fechados)
     idle: { row: 0, cols: [0, 1, 2, 3, 4, 0, 1, 2, 3, 4, 5], ms: [260, 260, 260, 260, 260, 260, 260, 260, 260, 260, 130], loop: true },

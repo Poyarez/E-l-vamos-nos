@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.1 — 2026-12-03
+- Porquinhos do Cute Fantasy mais altos (tronco e pernas alongados, pancinha) com cabeça maior (olhos com brilho, focinho com narinas).
+- Iluminação: volume redondo com luz de cima-esquerda na cabeça, focinho e chapéus; luz e sombra nas bordas das roupas; sombra da cabeça no tronco.
+
 ## 0.5.0 — 2026-12-03
 - Porquinhos sobre o **Cute Fantasy RPG** (Kenmi, licença comprada): corpo, roupas, espada, arco e animações do pacote, com cabeça de porquinho e chapéus próprios (estilo Ninja Adventure), 6 pelagens, piscar, feliz, dor e nocaute.
 - `tools/build_cf_pigs.py` gera as folhas em `client/public/cf/` a partir de `vendor/cute_fantasy/` (ambos fora do git: a licença proíbe redistribuir). O jogo detecta `cf/manifest.json`; sem ele, volta ao LPC.
