@@ -40,6 +40,10 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
   const sessions = new Map<WebSocket, Session>();
   const chars = new Map<number, LiveChar>();
   // Última presença enviada por personagem (posição + o resto como chave) para mandar só as diferenças.
+  // Evento do Palco: XP e ouro em dobro até `boostUntil` (ligado pelo streamer no painel).
+  let boostUntil = 0;
+  const boostOn = () => now() < boostUntil;
+  const gateView = () => ({ ...gate.view(), boostUntil: boostOn() ? boostUntil : null });
   const sentPresence = new Map<number, { x: number; y: number; key: string }>();
   let lastPresenceAt = 0;
   // Mural de acontecimentos (overlay do OBS e painel admin). Só memória: some ao reiniciar.
@@ -148,6 +152,7 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
     let changed = false;
     for (const e of events) {
       if (e.t !== 'kill') continue;
+      if (boostOn()) { e.xp *= 2; e.gold *= 2; } // muda o evento antes de enviar: o registro mostra o valor dobrado
       changed = true;
       const r = c.row;
       r.kills++;
@@ -184,6 +189,11 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
   function tick() {
     const t = now();
     const active = gate.isActive();
+    if (boostUntil && t >= boostUntil) {
+      boostUntil = 0;
+      announce('info', 'O evento de XP em dobro terminou.');
+      broadcast({ type: 'gate', gate: gateView() });
+    }
     for (const c of chars.values()) {
       if (c.rest && t >= c.rest.at && active) startHunt(c, c.rest.regionId);
       if (!c.hunt) continue;
@@ -213,7 +223,7 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
       s.pid = createHash('sha256').update(msg.token).digest('hex');
       const row = db.findByIdentity(s.platform, s.pid);
       if (row) attach(s, load(row));
-      send(ws, { type: 'welcome', character: s.char ? view(s.char) : null, gate: gate.view(), players: presence(), devGate });
+      send(ws, { type: 'welcome', character: s.char ? view(s.char) : null, gate: gateView(), players: presence(), devGate });
       if (s.char?.hunt) send(ws, { type: 'hunt.state', hunt: huntView(s.char) });
       else if (s.char?.rest) send(ws, { type: 'hunt.state', hunt: null, restUntil: s.char.rest.at });
       return;
@@ -331,7 +341,7 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
     /** Estado público (sem identidades) para o overlay do OBS. */
     overlay(since = 0) {
       return {
-        gate: gate.view(),
+        gate: gateView(),
         online: presence().map(({ name, classId, level, scene, appearance }) => ({ name, classId, level, scene, skin: appearance.skin })),
         feed: feed.filter((f) => f.id > since),
         top: db.top(10).map((r) => ({ name: r.name, classId: r.class_id, level: r.level, kills: r.kills })),
@@ -341,6 +351,14 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
     },
     announce,
     broadcastNotice(text: string) { broadcast({ type: 'notice', text }); },
+    /** Liga (minutos > 0) ou desliga (0) o evento de XP e ouro em dobro. */
+    setBoost(minutes: number) {
+      boostUntil = minutes > 0 ? now() + minutes * 60_000 : 0;
+      const text = minutes > 0 ? `⚡ Evento do Palco: XP e ouro em DOBRO por ${minutes} minutos!` : 'O evento de XP em dobro terminou.';
+      announce('info', text);
+      broadcast({ type: 'notice', text });
+      broadcast({ type: 'gate', gate: gateView() });
+    },
     connect(ws: WebSocket) {
       const s: Session = { ws, platform: null, pid: null, char: null, recent: [] };
       sessions.set(ws, s);
@@ -363,7 +381,7 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
       });
     },
     onGateChange() {
-      broadcast({ type: 'gate', gate: gate.view() });
+      broadcast({ type: 'gate', gate: gateView() });
       announce('live', gate.isActive() ? 'A live começou: o mundo acordou!' : 'A live acabou: o mundo dorme até a próxima.');
     },
     saveAll() { for (const c of chars.values()) persist(c); },

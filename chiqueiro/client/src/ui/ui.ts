@@ -88,6 +88,7 @@ function renderGate(box: HTMLElement, g: GateView, dev: boolean) {
   const chips = g.platforms.map((p) => `<span class="chip ${p.platform} ${p.status}" title="${esc(p.error ?? '')}">${PLATFORM_NAME[p.platform]}: ${p.status === 'online' ? 'ao vivo' : p.status === 'offline' ? 'offline' : 'sem resposta'}</span>`).join('');
   box.innerHTML = `<div class="gate-main ${g.active ? 'on' : 'off'}"><span class="gate-dot"></span>${g.active ? 'AO VIVO · mundo ativo' : 'Live offline · progresso pausado'}</div>
     <div class="gate-chips">${chips || '<span class="chip unknown">Nenhuma plataforma configurada</span>'}</div>
+    ${g.boostUntil ? `<div class="gate-chips"><span class="chip boost">⚡ XP em dobro até ${new Date(g.boostUntil).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</span></div>` : ''}
     ${dev ? '<div class="gate-chips"><span class="chip dev" title="LIVEGATE_DEV no servidor">modo desenvolvimento</span></div>' : ''}`;
 }
 

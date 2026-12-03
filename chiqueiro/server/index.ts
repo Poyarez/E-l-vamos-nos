@@ -95,6 +95,13 @@ export async function startServer(o: ServerOptions = {}) {
         await gate.poll();
         return json(res, 200, status());
       }
+      if (url.pathname === '/api/admin/boost' && req.method === 'POST') {
+        let minutes: unknown;
+        try { minutes = JSON.parse(await readBody(req)).minutes; } catch { return json(res, 400, { error: 'Corpo inválido.' }); }
+        if (!Number.isInteger(minutes) || (minutes as number) < 0 || (minutes as number) > 180) return json(res, 400, { error: 'Minutos de 0 a 180.' });
+        game.setBoost(minutes as number);
+        return json(res, 200, status());
+      }
       if (url.pathname === '/api/admin/announce' && req.method === 'POST') {
         let text: unknown;
         try { text = JSON.parse(await readBody(req)).text; } catch { return json(res, 400, { error: 'Corpo inválido.' }); }

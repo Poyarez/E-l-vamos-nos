@@ -173,3 +173,4 @@ input.name { width: 100%; font: inherit; font-size: 22px; font-family: var(--tit
 .recover summary { cursor: pointer; font-weight: 800; }
 .recover .row { display: flex; gap: 8px; flex-wrap: wrap; }
 .recover .code { width: 100%; margin-top: 8px; font: 13px monospace; padding: 6px; border: 2px solid var(--ink); border-radius: 4px; }
+.chip.boost { background: var(--gold, #E9B95E); color: var(--ink); }

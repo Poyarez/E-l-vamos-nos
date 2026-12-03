@@ -268,7 +268,10 @@ export class VillageScene extends Phaser.Scene {
         open: () => panel('Guilda dos Ofícios', npcBox(sp('guilda'), say(sp('guilda'))) + wip('Profissões: Mineração (coletar minérios nas Minas Esquecidas) e Ferraria.', 'Fase 5 (Profissões)')) },
       { id: 'palco', stamp: 'palco', tx: 12, ty: 19, npcAt: [15, 20.6], label: 'Palco dos Eventos', npc: 'Bardo Chouriço', kit: 'npc_bardo',
         lines: ['Quando a live pega fogo, este palco também pega!', 'Seguiu o canal? Aqui tem festa de boas-vindas.'],
-        open: () => panel('Palco dos Eventos', npcBox(sp('palco'), say(sp('palco'))) + wip('Eventos da comunidade ligados a seguidores, inscrições, presentes, bits e Kicks — sem vender poder.', 'Fases 6 e 7 (Integrações e Eventos)')) },
+        open: () => panel('Palco dos Eventos', npcBox(sp('palco'), say(sp('palco'))) + (net.gate.boostUntil
+          ? `<p class="wip" style="background:#ffe9a8">⚡ <b>XP e ouro em dobro</b> em todas as caçadas até ${new Date(net.gate.boostUntil).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}! Corra para o portal.</p>`
+          : '<p>Nenhum evento agora. Quando o Poyarex anunciar um <b>evento do Palco</b> na live, todas as caçadas rendem XP e ouro em dobro.</p>')
+          + wip('Eventos automáticos ligados a seguidores, inscrições, presentes, bits e Kicks — sem vender poder.', 'Fase 6 (Integrações)')) },
       { id: 'masmorra', stamp: 'masmorra', tx: 43, ty: 17, label: 'Caverna do Rei Javali', npc: 'Placa rabiscada', kit: '',
         lines: ['“Não entre. Assinado: o Rei.”'],
         open: () => panel('Caverna do Rei Javali', `<p>Um bafo quente sai da caverna. Ao fundo, algo enorme ronca.</p><p class="tag" style="display:inline-block">Requer nível 10 · masmorra em grupo</p>` + wip('Primeira masmorra com chefe de fases, recompensas coletivas e registro de participantes.', 'Fase 5 (Chefes)')) },

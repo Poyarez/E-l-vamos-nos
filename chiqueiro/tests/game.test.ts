@@ -65,3 +65,32 @@ test('nocaute: descansa e volta sozinho à mesma região, mesmo com a aba fechad
   assert.ok(!b.inbox.slice(n).some((m) => m.type === 'hunt.state' && m.hunt), 'não volta sozinho depois de parar');
   db.close();
 });
+
+test('evento do Palco: XP e ouro em dobro só durante o tempo marcado', async () => {
+  let t = 5_000_000;
+  const db = openDb(':memory:');
+  const gate = new LiveGate([{ platform: 'kick', check: async () => true }]);
+  await gate.poll();
+  // rng fixo: o mesmo combate com e sem evento
+  const run = (boost: boolean) => {
+    const g = createGame({ db, gate, rng: seededRng(5), now: () => t, log: () => {} });
+    const a = fakeWs();
+    g.connect(a.ws);
+    a.msg({ type: 'hello', token: `token-evento-${boost}-1234567890` });
+    a.msg({ type: 'create', name: boost ? 'ComEvento' : 'SemEvento', classId: 'guerreiro', appearance: { skin: 0, eyes: 0 } });
+    if (boost) g.setBoost(30);
+    a.msg({ type: 'hunt.start', regionId: 'bosque_lodos' });
+    const kills = () => a.inbox.flatMap((m) => (m.type === 'hunt.events' ? m.events : [])).filter((e) => e.t === 'kill');
+    for (let i = 0; i < 2000 && !kills().length; i++) { t += 200; g.tick(); }
+    return { g, a, kill: kills()[0] as Extract<import('../shared/hunt.ts').HuntEvent, { t: 'kill' }> };
+  };
+  const base = run(false).kill;
+  const t0 = t;
+  const { g, a, kill } = run(true);
+  assert.equal(kill.xp, base.xp * 2);
+  assert.ok(a.inbox.some((m) => m.type === 'gate' && m.gate.boostUntil));
+  t = t0 + 31 * 60_000; g.tick();
+  const last = a.inbox.filter((m) => m.type === 'gate').at(-1) as Extract<ServerMsg, { type: 'gate' }>;
+  assert.equal(last.gate.boostUntil, null, 'evento expira sozinho');
+  db.close();
+});

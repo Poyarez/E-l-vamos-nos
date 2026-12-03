@@ -46,6 +46,14 @@
       <p class="muted" id="manualInfo"></p>
     </section>
     <section>
+      <h2>⚡ Evento do Palco: XP e ouro em dobro</h2>
+      <p id="boost" class="muted"></p>
+      <div class="row">
+        <button data-boost="15">15 min</button><button data-boost="30">30 min</button><button data-boost="60">60 min</button>
+        <button data-boost="0" class="off">Encerrar evento</button>
+      </div>
+    </section>
+    <section>
       <h2>Aviso para todos os jogadores</h2>
       <form id="af" class="row"><input id="atext" maxlength="140" placeholder="Ex.: Evento de XP em 10 minutos!" style="flex:1" required><button>Enviar</button></form>
     </section>
@@ -90,6 +98,7 @@
     $('manualInfo').textContent = s.manualSince
       ? `Chave manual ligada às ${new Date(s.manualSince).toLocaleTimeString('pt-BR')}. Desliga sozinha após ${s.manualMaxHours} h.`
       : 'Chave manual desligada. Se a Twitch/Kick estiverem configuradas, elas ligam o mundo sozinhas.';
+    $('boost').textContent = s.gate.boostUntil ? `Ativo até ${new Date(s.gate.boostUntil).toLocaleTimeString('pt-BR')}. Também aparece no jogo e no overlay.` : 'Nenhum evento agora. Ótimo para recompensar o chat (meta de subs, raid, hype train).';
     $('on').disabled = !!s.manualSince; $('off').disabled = !s.manualSince;
     $('n').textContent = s.online.length; $('total').textContent = s.total;
     $('online').innerHTML = s.online.map((p) => `<li>${esc(p.name)} · Nv ${p.level} · ${p.scene === 'caca' ? 'caçando' : 'na vila'}</li>`).join('') || '<li class="muted">ninguém</li>';
@@ -105,6 +114,7 @@
   };
   $('on').onclick = async () => render(await api('live', { on: true }));
   $('off').onclick = async () => { if (confirm('Pausar o mundo para todos?')) render(await api('live', { on: false })); };
+  document.querySelectorAll('[data-boost]').forEach((b) => { b.onclick = async () => { try { render(await api('boost', { minutes: Number(b.dataset.boost) })); } catch (err) { alert(err.message); } }; });
   $('af').onsubmit = async (e) => { e.preventDefault(); try { render(await api('announce', { text: $('atext').value })); $('atext').value = ''; } catch (err) { alert(err.message); } };
 </script>
 </body>

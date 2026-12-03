@@ -24,7 +24,7 @@ export interface CharacterView {
 }
 
 export interface PlatformStatus { platform: 'twitch' | 'kick' | 'manual' | 'dev'; status: 'online' | 'offline' | 'unknown'; checkedAt: number | null; error?: string }
-export interface GateView { active: boolean; platforms: PlatformStatus[] }
+export interface GateView { active: boolean; platforms: PlatformStatus[]; /** fim do evento de XP em dobro */ boostUntil?: number | null }
 
 export interface PresenceView { id: number; name: string; classId: ClassId; appearance: Appearance; level: number; x: number; y: number; scene: 'vila' | 'caca' }
 
