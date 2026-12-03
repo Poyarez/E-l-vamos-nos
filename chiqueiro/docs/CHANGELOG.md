@@ -1,10 +1,17 @@
 # Changelog
 
+## 0.8.0 — 2026-12-03 (conteúdo para o mês)
+- **Progressão mais longa:** a curva de XP passou de `60·N^1,55` para `100·N^2,3`. Pela simulação: nível 5 na 1ª hora, nível 10 em ~2–4 h de live, nível 30 em ~20–30 h e nível 60 em ~100 h. As recompensas de XP das missões acompanham a curva. Ninguém perde nível.
+- **Fortaleza dos Porcos Sombrios** (nível 15+): Caveira Sombria, Olho Vigia, Alma Penada e o chefe **Ciclope Demônio**.
+- **Vulcão da Brasa Eterna** (nível 22+): Chama Viva, Dragãozinho, Lagarto Brasa e o chefe **Brasa Ancestral**.
+- **Templo dos Espíritos** (nível 30+): Serpente do Templo, Coruja Sábia, Fogo-Fátuo e o chefe **Espírito Ancestral**.
+- 23 itens novos, incluindo os primeiros **lendários** (Presa Dourada e Manto do Fundador), que exigem materiais de todos os chefes. 14 receitas e 9 contratos novos. Novo título: Mito Imortal do Chiqueiro (10 000 abates). 30 testes.
+
 ## 0.7.0 — 2026-12-03
 - **Caverna do Rei Javali** (nível 10+): Javali da Guarda, Urso Capanga e Fera das Presas. A cada 6 ondas o **Rei Javali** aparece sozinho; com metade da vida ele fica **furioso** (ataca 35% mais rápido e 25% mais forte). Derrubá-lo vai para o mural e o overlay.
 - 7 itens novos (Presa de Javali, Pele de Urso, Coroa Amassada, Elmo e Machado de Presas, Manto e Cetro do Rei) e 4 receitas na Ferraria.
 - 3 contratos novos no Quadro de Missões, incluindo "Abaixo o Rei!".
-- **Guilda dos Ofícios:** 6 títulos por total de abates (só honra, sem poder), anunciados no mural e no overlay, e ranking por abates. 29 testes.
+- **Guilda dos Ofícios:** 7 títulos por total de abates (só honra, sem poder), anunciados no mural e no overlay, e ranking por abates. 29 testes.
 
 ## 0.6.1 — 2026-12-03
 - **Evento do Palco:** o streamer liga XP e ouro em dobro por 15/30/60 min no painel; aparece no jogo, no Palco e no overlay.

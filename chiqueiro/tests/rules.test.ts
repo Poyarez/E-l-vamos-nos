@@ -10,7 +10,7 @@ test('exatamente as 10 classes definidas', () => {
 });
 
 test('curva de XP cresce e addXp sobe vários níveis de uma vez', () => {
-  assert.equal(xpToNext(1), 60);
+  assert.equal(xpToNext(1), 100);
   for (let l = 1; l < 59; l++) assert.ok(xpToNext(l + 1) > xpToNext(l));
   const r = addXp(1, 0, xpToNext(1) + xpToNext(2) + 5);
   assert.deepEqual(r, { level: 3, xp: 5, levelsGained: 2 });
@@ -74,5 +74,19 @@ test('títulos da Guilda seguem o total de abates', async () => {
   assert.equal(titleFor(0).name, 'Leitão Aprendiz');
   assert.equal(titleFor(49).name, 'Leitão Aprendiz');
   assert.equal(titleFor(50).name, 'Focinho Valente');
-  assert.equal(titleFor(99999).name, 'Lenda do Chiqueiro');
+  assert.equal(titleFor(5000).name, 'Lenda do Chiqueiro');
+  assert.equal(titleFor(99999).name, 'Mito Imortal do Chiqueiro');
+});
+
+test('dados do mundo consistentes: saques, receitas, missões e regiões apontam para coisas que existem', async () => {
+  const { MONSTERS, REGIONS } = await import('../shared/world.ts');
+  const { ITEMS, RECIPES } = await import('../shared/items.ts');
+  const { QUESTS } = await import('../shared/quests.ts');
+  for (const m of Object.values(MONSTERS)) for (const l of m.loot) assert.ok(ITEMS[l.itemId], `${m.id} → ${l.itemId}`);
+  for (const r of RECIPES) for (const id of [r.itemId, ...Object.keys(r.mats)]) assert.ok(ITEMS[id], `receita → ${id}`);
+  for (const q of QUESTS) { assert.ok(MONSTERS[q.monster], q.id); assert.ok(q.xp > 0); for (const id of Object.keys(q.items ?? {})) assert.ok(ITEMS[id], `${q.id} → ${id}`); }
+  for (const r of REGIONS.filter((x) => x.playable)) {
+    for (const m of r.monsters) assert.ok(MONSTERS[m.id], `${r.id} → ${m.id}`);
+    if (r.boss) assert.ok(MONSTERS[r.boss.id]?.boss, `${r.id} chefe`);
+  }
 });

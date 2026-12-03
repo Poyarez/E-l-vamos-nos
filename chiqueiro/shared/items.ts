@@ -71,6 +71,32 @@ const ITEM_LIST: ItemDef[] = [
     description: 'Pesado, real e um pouco babado.' },
   { id: 'cetro_rei', value: 240, name: 'Cetro do Rei Javali', kind: 'arma', rarity: 'epico', atk: 23,
     description: 'O Rei usava para coçar as costas. Você usa para outra coisa.' },
+  // Fortaleza
+  { id: 'essencia_sombria', value: 10, name: 'Essência Sombria', kind: 'material', rarity: 'comum', description: 'Fumaça escura que não sai do frasco.' },
+  { id: 'olho_vigia', value: 16, name: 'Olho Vigia', kind: 'material', rarity: 'incomum', description: 'Continua vigiando você. Mesmo dentro da mochila.' },
+  { id: 'chifre_demonio', value: 80, name: 'Chifre do Ciclope Demônio', kind: 'material', rarity: 'raro', description: 'Quente ao toque. Cheira a enxofre.' },
+  { id: 'espada_sombria', value: 110, name: 'Espada Sombria', kind: 'arma', rarity: 'raro', atk: 21, description: 'A lâmina engole a luz da tocha.' },
+  { id: 'armadura_sombria', value: 105, name: 'Armadura Sombria', kind: 'armadura', rarity: 'raro', def: 18, description: 'Placas negras da guarda caída.' },
+  { id: 'machado_demonio', value: 300, name: 'Machado do Demônio', kind: 'arma', rarity: 'epico', atk: 28, description: 'Feito com o chifre do Ciclope. Ainda resmunga.' },
+  { id: 'couraca_demonio', value: 290, name: 'Couraça do Demônio', kind: 'armadura', rarity: 'epico', def: 24, description: 'Pesada como a culpa de quem derrubou o Rei.' },
+  // Vulcão
+  { id: 'brasa_viva', value: 14, name: 'Brasa Viva', kind: 'material', rarity: 'comum', description: 'Nunca apaga. Nem na lavagem.' },
+  { id: 'escama_magma', value: 22, name: 'Escama de Magma', kind: 'material', rarity: 'incomum', description: 'Dura como pedra, quente como forno.' },
+  { id: 'nucleo_brasa', value: 120, name: 'Núcleo da Brasa', kind: 'material', rarity: 'raro', description: 'O coração da Brasa Ancestral. Pulsa em laranja.' },
+  { id: 'lamina_magma', value: 160, name: 'Lâmina de Magma', kind: 'arma', rarity: 'raro', atk: 27, description: 'Corta e cauteriza ao mesmo tempo.' },
+  { id: 'armadura_escamas', value: 150, name: 'Armadura de Escamas', kind: 'armadura', rarity: 'raro', def: 23, description: 'Escamas de dragãozinho costuradas a fogo.' },
+  { id: 'espada_ancestral', value: 420, name: 'Espada da Brasa Ancestral', kind: 'arma', rarity: 'epico', atk: 35, description: 'A lâmina ainda solta faíscas.' },
+  { id: 'manto_chamas', value: 400, name: 'Manto de Chamas', kind: 'armadura', rarity: 'epico', def: 30, description: 'Esquenta no inverno. E no verão também.' },
+  // Templo
+  { id: 'pena_sabia', value: 20, name: 'Pena Sábia', kind: 'material', rarity: 'comum', description: 'Dizem que escreve sozinha.' },
+  { id: 'escama_serpente', value: 30, name: 'Escama de Serpente', kind: 'material', rarity: 'incomum', description: 'Brilha em verde quando alguém mente.' },
+  { id: 'essencia_ancestral', value: 200, name: 'Essência Ancestral', kind: 'material', rarity: 'epico', description: 'Um pedacinho do espírito mais antigo do mundo.' },
+  { id: 'cajado_templo', value: 220, name: 'Cajado do Templo', kind: 'arma', rarity: 'raro', atk: 33, description: 'Esculpido na madeira das colunas do templo.' },
+  { id: 'tunica_templo', value: 210, name: 'Túnica do Templo', kind: 'armadura', rarity: 'raro', def: 28, description: 'Leve como pena, firme como pedra.' },
+  { id: 'lamina_espiritual', value: 560, name: 'Lâmina Espiritual', kind: 'arma', rarity: 'epico', atk: 42, description: 'Só aparece por inteiro quando acerta.' },
+  { id: 'veste_espiritual', value: 540, name: 'Veste Espiritual', kind: 'armadura', rarity: 'epico', def: 36, description: 'Os golpes passam através. Quase sempre.' },
+  { id: 'presa_fundador', value: 1500, name: 'Presa Dourada do Fundador', kind: 'arma', rarity: 'lendario', atk: 50, description: 'A arma da estátua da praça. Agora é sua.' },
+  { id: 'manto_fundador', value: 1500, name: 'Manto do Fundador', kind: 'armadura', rarity: 'lendario', def: 44, description: 'O manto de quem fundou o chiqueiro.' },
 ];
 
 /** O que a Lavagem & Cia. vende (preço em ouro). Comprar caro e vender barato drena ouro da economia. */
@@ -94,6 +120,21 @@ export const RECIPES: { itemId: string; gold: number; mats: Record<string, numbe
   { itemId: 'machado_presas', gold: 140, mats: { presa_javali: 15, minerio_ferro: 10 } },
   { itemId: 'manto_rei', gold: 300, mats: { coroa_javali: 3, pele_urso: 10 } },
   { itemId: 'cetro_rei', gold: 350, mats: { coroa_javali: 4, presa_javali: 20, olho_ciclope: 2 } },
+  { itemId: 'espada_sombria', gold: 250, mats: { essencia_sombria: 20, olho_vigia: 5 } },
+  { itemId: 'armadura_sombria', gold: 240, mats: { essencia_sombria: 18, pele_urso: 6 } },
+  { itemId: 'machado_demonio', gold: 600, mats: { chifre_demonio: 4, essencia_sombria: 25 } },
+  { itemId: 'couraca_demonio', gold: 580, mats: { chifre_demonio: 4, olho_vigia: 10 } },
+  { itemId: 'lamina_magma', gold: 400, mats: { brasa_viva: 25, escama_magma: 6 } },
+  { itemId: 'armadura_escamas', gold: 380, mats: { escama_magma: 12, brasa_viva: 10 } },
+  { itemId: 'espada_ancestral', gold: 900, mats: { nucleo_brasa: 5, escama_magma: 15 } },
+  { itemId: 'manto_chamas', gold: 850, mats: { nucleo_brasa: 5, brasa_viva: 30 } },
+  { itemId: 'cajado_templo', gold: 600, mats: { pena_sabia: 30, escama_serpente: 8 } },
+  { itemId: 'tunica_templo', gold: 580, mats: { escama_serpente: 14, pena_sabia: 15 } },
+  { itemId: 'lamina_espiritual', gold: 1400, mats: { essencia_ancestral: 5, escama_serpente: 20 } },
+  { itemId: 'veste_espiritual', gold: 1300, mats: { essencia_ancestral: 5, pena_sabia: 40 } },
+  // lendários: a meta de longo prazo, junta um pouco de cada chefe
+  { itemId: 'presa_fundador', gold: 5000, mats: { essencia_ancestral: 15, nucleo_brasa: 10, chifre_demonio: 10, coroa_javali: 10 } },
+  { itemId: 'manto_fundador', gold: 5000, mats: { essencia_ancestral: 15, nucleo_brasa: 10, chifre_demonio: 10, olho_ciclope: 10 } },
 ];
 
 export const ITEMS = Object.fromEntries(ITEM_LIST.map((i) => [i.id, i])) as Record<string, ItemDef>;

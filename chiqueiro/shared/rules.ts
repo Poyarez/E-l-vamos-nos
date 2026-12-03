@@ -21,7 +21,8 @@ export function seededRng(seed: number): Rng {
 
 /** XP necessária para sair do nível `level` para o seguinte. Nível 1→2 = 60 XP (~5 monstros). */
 export function xpToNext(level: number): number {
-  return Math.round(60 * Math.pow(level, 1.55));
+  // calibrado por simulação para ~1 mês de lives até o nível 30 (nível 5 na 1ª live, 10 na 2ª); veja docs/CHANGELOG 0.8.0
+  return Math.round(100 * Math.pow(level, 2.3));
 }
 
 /** Aplica XP e devolve o novo nível/xp e quantos níveis subiram. */

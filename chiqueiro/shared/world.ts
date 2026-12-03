@@ -49,6 +49,33 @@ export const MONSTERS: Record<string, MonsterDef> = {
     loot: [{ itemId: 'presa_javali', chance: 0.35 }, { itemId: 'pele_urso', chance: 0.2 }, { itemId: 'machado_presas', chance: 0.02 }] },
   rei_javali: { id: 'rei_javali', name: 'Rei Javali', hp: 950, atk: 21, def: 11, attackMs: 2300, xp: 650, gold: [80, 140], boss: true,
     loot: [{ itemId: 'coroa_javali', chance: 1 }, { itemId: 'machado_presas', chance: 0.25 }, { itemId: 'elmo_presas', chance: 0.25 }, { itemId: 'manto_rei', chance: 0.06 }] },
+  // Fortaleza dos Porcos Sombrios (15+)
+  caveira_sombria: { id: 'caveira_sombria', name: 'Caveira Sombria', hp: 230, atk: 20, def: 13, attackMs: 1900, xp: 120, gold: [12, 20],
+    loot: [{ itemId: 'essencia_sombria', chance: 0.5 }, { itemId: 'pocao_lavagem', chance: 0.1 }, { itemId: 'espada_sombria', chance: 0.015 }] },
+  olho_vigia: { id: 'olho_vigia', name: 'Olho Vigia', hp: 190, atk: 21, def: 11, attackMs: 1700, xp: 110, gold: [11, 19],
+    loot: [{ itemId: 'olho_vigia', chance: 0.35 }, { itemId: 'essencia_sombria', chance: 0.2 }, { itemId: 'pocao_lavagem', chance: 0.1 }] },
+  alma_penada: { id: 'alma_penada', name: 'Alma Penada', hp: 260, atk: 19, def: 14, attackMs: 2000, xp: 130, gold: [13, 22],
+    loot: [{ itemId: 'essencia_sombria', chance: 0.4 }, { itemId: 'armadura_sombria', chance: 0.015 }] },
+  ciclope_demonio: { id: 'ciclope_demonio', name: 'Ciclope Demônio', hp: 1700, atk: 24, def: 15, attackMs: 2300, xp: 1100, gold: [150, 240], boss: true,
+    loot: [{ itemId: 'chifre_demonio', chance: 1 }, { itemId: 'espada_sombria', chance: 0.2 }, { itemId: 'armadura_sombria', chance: 0.2 }, { itemId: 'machado_demonio', chance: 0.04 }] },
+  // Vulcão da Brasa Eterna (22+)
+  chama_viva: { id: 'chama_viva', name: 'Chama Viva', hp: 300, atk: 26, def: 15, attackMs: 1600, xp: 180, gold: [18, 28],
+    loot: [{ itemId: 'brasa_viva', chance: 0.5 }, { itemId: 'pocao_lavagem', chance: 0.12 }, { itemId: 'lamina_magma', chance: 0.015 }] },
+  dragaozinho: { id: 'dragaozinho', name: 'Dragãozinho', hp: 360, atk: 27, def: 18, attackMs: 1900, xp: 210, gold: [20, 32],
+    loot: [{ itemId: 'escama_magma', chance: 0.35 }, { itemId: 'brasa_viva', chance: 0.25 }, { itemId: 'armadura_escamas', chance: 0.015 }] },
+  lagarto_brasa: { id: 'lagarto_brasa', name: 'Lagarto Brasa', hp: 330, atk: 25, def: 17, attackMs: 1800, xp: 195, gold: [19, 30],
+    loot: [{ itemId: 'escama_magma', chance: 0.3 }, { itemId: 'pocao_lavagem', chance: 0.12 }] },
+  brasa_ancestral: { id: 'brasa_ancestral', name: 'Brasa Ancestral', hp: 2500, atk: 30, def: 19, attackMs: 2200, xp: 1800, gold: [240, 380], boss: true,
+    loot: [{ itemId: 'nucleo_brasa', chance: 1 }, { itemId: 'lamina_magma', chance: 0.2 }, { itemId: 'armadura_escamas', chance: 0.2 }, { itemId: 'espada_ancestral', chance: 0.04 }] },
+  // Templo dos Espíritos (30+)
+  serpente: { id: 'serpente', name: 'Serpente do Templo', hp: 430, atk: 33, def: 20, attackMs: 1700, xp: 270, gold: [26, 40],
+    loot: [{ itemId: 'escama_serpente', chance: 0.4 }, { itemId: 'pocao_lavagem', chance: 0.12 }, { itemId: 'cajado_templo', chance: 0.015 }] },
+  coruja: { id: 'coruja', name: 'Coruja Sábia', hp: 400, atk: 34, def: 19, attackMs: 1600, xp: 260, gold: [25, 38],
+    loot: [{ itemId: 'pena_sabia', chance: 0.5 }, { itemId: 'tunica_templo', chance: 0.015 }] },
+  fogo_fatuo: { id: 'fogo_fatuo', name: 'Fogo-Fátuo', hp: 470, atk: 32, def: 22, attackMs: 1900, xp: 290, gold: [28, 42],
+    loot: [{ itemId: 'pena_sabia', chance: 0.3 }, { itemId: 'escama_serpente', chance: 0.25 }, { itemId: 'pocao_lavagem', chance: 0.12 }] },
+  espirito_ancestral: { id: 'espirito_ancestral', name: 'Espírito Ancestral', hp: 3600, atk: 38, def: 24, attackMs: 2200, xp: 2800, gold: [360, 560], boss: true,
+    loot: [{ itemId: 'essencia_ancestral', chance: 1 }, { itemId: 'cajado_templo', chance: 0.2 }, { itemId: 'tunica_templo', chance: 0.2 }, { itemId: 'lamina_espiritual', chance: 0.04 }] },
 };
 
 export const REGIONS: RegionDef[] = [
@@ -61,8 +88,15 @@ export const REGIONS: RegionDef[] = [
   { id: 'caverna_rei_javali', name: 'Caverna do Rei Javali', minLevel: 10, playable: true, waveSize: [1, 3], boss: { id: 'rei_javali', every: 6 },
     description: 'A primeira masmorra. A cada 6 ondas o Rei Javali sai do trono, e com metade da vida ele fica furioso.',
     monsters: [{ id: 'javali', weight: 45 }, { id: 'urso', weight: 30 }, { id: 'fera', weight: 25 }] },
-  { id: 'fortaleza_porcos_sombrios', name: 'Fortaleza dos Porcos Sombrios', minLevel: 15, playable: false, waveSize: [1, 1],
-    description: 'Desafio coletivo: só um bando inteiro derruba esses portões.', monsters: [] },
+  { id: 'fortaleza_porcos_sombrios', name: 'Fortaleza dos Porcos Sombrios', minLevel: 15, playable: true, waveSize: [1, 3], boss: { id: 'ciclope_demonio', every: 7 },
+    description: 'A antiga fortaleza dos porcos caídos. Caveiras e almas guardam o Ciclope Demônio.',
+    monsters: [{ id: 'caveira_sombria', weight: 40 }, { id: 'olho_vigia', weight: 30 }, { id: 'alma_penada', weight: 30 }] },
+  { id: 'vulcao_brasa', name: 'Vulcão da Brasa Eterna', minLevel: 22, playable: true, waveSize: [1, 3], boss: { id: 'brasa_ancestral', every: 8 },
+    description: 'O chão queima o casco. No coração do vulcão dorme a Brasa Ancestral.',
+    monsters: [{ id: 'chama_viva', weight: 40 }, { id: 'dragaozinho', weight: 30 }, { id: 'lagarto_brasa', weight: 30 }] },
+  { id: 'templo_espiritos', name: 'Templo dos Espíritos', minLevel: 30, playable: true, waveSize: [1, 3], boss: { id: 'espirito_ancestral', every: 8 },
+    description: 'O lugar mais antigo do mundo. Só os maiores heróis do chiqueiro chegam ao Espírito Ancestral.',
+    monsters: [{ id: 'serpente', weight: 35 }, { id: 'coruja', weight: 35 }, { id: 'fogo_fatuo', weight: 30 }] },
 ];
 
 export const REGION_BY_ID = Object.fromEntries(REGIONS.map((r) => [r.id, r])) as Record<string, RegionDef>;

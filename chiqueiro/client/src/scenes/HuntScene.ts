@@ -15,7 +15,15 @@ import { esc, mount, mountHud, toast } from '../ui/ui.ts';
 const GROUND = 620;
 const PX = S;
 const SLOTS = [800, 980, 1150];
-const SIZE: Record<string, number> = { lodinho: 1.4, cogumelo_bravo: 1.4, lodo_anciao: 0.85, toupeira: 1.5, morcego: 1.4, caveira: 1.5, ciclope: 2.5, javali: 2.2, urso: 1.7, fera: 1.7, rei_javali: 5.2 };
+const SIZE: Record<string, number> = { lodinho: 1.4, cogumelo_bravo: 1.4, lodo_anciao: 0.85, toupeira: 1.5, morcego: 1.4, caveira: 1.5, ciclope: 2.5, javali: 2.2, urso: 1.7, fera: 1.7, rei_javali: 5.2,
+  caveira_sombria: 1.6, olho_vigia: 1.6, alma_penada: 1.6, chama_viva: 1.7, dragaozinho: 1.8, lagarto_brasa: 1.7, serpente: 1.7, coruja: 1.7, fogo_fatuo: 1.7,
+  ciclope_demonio: 1.5, brasa_ancestral: 1.6, espirito_ancestral: 1.6 };
+// cenário de cada região: base (bosque ou galeria), cor do chão e um véu de cor por cima
+const SCENERY: Record<string, { cave: boolean; floor?: number; veil?: number }> = {
+  bosque_lodos: { cave: false }, minas_esquecidas: { cave: true }, caverna_rei_javali: { cave: true, floor: 0xb08878 },
+  fortaleza_porcos_sombrios: { cave: true, floor: 0x8a7a9a, veil: 0x6a4a8a }, vulcao_brasa: { cave: true, floor: 0xc07050, veil: 0xff5a2a },
+  templo_espiritos: { cave: false, veil: 0x5a7aff },
+};
 const FLIP = new Set(['javali', 'rei_javali']); // folhas que olham para a direita
 
 interface Mon { uid: number; defId: string; hp: number; maxHp: number; sprite: Phaser.GameObjects.Sprite; bar: Phaser.GameObjects.Graphics; name: Phaser.GameObjects.Text; homeX: number; dead: boolean; enraged?: boolean }
@@ -39,9 +47,10 @@ export class HuntScene extends Phaser.Scene {
     const c = net.character;
     if (!h || !c) { this.scene.start('village'); return; }
 
-    const lair = h.regionId === 'caverna_rei_javali';
-    const mine = lair || h.regionId === 'minas_esquecidas';
-    if (mine) this.buildMine(lair); else this.buildForest();
+    const look = SCENERY[h.regionId] ?? SCENERY.bosque_lodos;
+    const mine = look.cave;
+    if (mine) this.buildMine(look.floor); else this.buildForest();
+    if (look.veil) this.add.rectangle(640, 360, 1280, 720, look.veil, 0.3).setBlendMode(Phaser.BlendModes.MULTIPLY).setDepth(980);
     playMusic(this, mine ? 'music-cave' : 'music-forest');
     this.add.particles(0, 0, 'fx-glow', {
       x: { min: 0, max: 1280 }, y: { min: 120, max: 640 }, lifespan: 4000, frequency: mine ? 260 : 180, speedX: { min: -20, max: 20 }, speedY: { min: -20, max: 10 },
@@ -155,7 +164,7 @@ export class HuntScene extends Phaser.Scene {
   }
 
   private drawBar(m: Mon) {
-    const w = m.defId === 'rei_javali' ? 220 : m.defId === 'lodo_anciao' || m.defId === 'ciclope' ? 150 : 100;
+    const w = MONSTERS[m.defId].boss ? 220 : m.defId === 'lodo_anciao' || m.defId === 'ciclope' ? 150 : 100;
     const top = m.sprite.y - m.sprite.displayHeight - 16;
     m.name.setPosition(m.homeX, top - 14);
     m.bar.clear();
@@ -215,8 +224,8 @@ export class HuntScene extends Phaser.Scene {
   }
 
   /** Galeria das Minas Esquecidas: chão de terra batida, paredão de rocha, cristais e lampiões. */
-  private buildMine(lair = false) {
-    const rnd = new Phaser.Math.RandomDataGenerator([lair ? 'caverna' : 'minas']);
+  private buildMine(floor = 0xb8a8a0) {
+    const rnd = new Phaser.Math.RandomDataGenerator(['minas']);
     const W = 20, H = 12;
     const trail = (x: number, y: number) => y >= 7 && y <= 10 && x >= -1 && x <= W;
     const data: number[][] = [];
@@ -229,7 +238,7 @@ export class HuntScene extends Phaser.Scene {
       data.push(row);
     }
     const map = this.make.tilemap({ data, tileWidth: 16, tileHeight: 16 });
-    map.createLayer(0, map.addTilesetImage('floor', 'floor', 16, 16, 0, 0)!, 0, 0)!.setScale(PX).setTint(lair ? 0xb08878 : 0xb8a8a0);
+    map.createLayer(0, map.addTilesetImage('floor', 'floor', 16, 16, 0, 0)!, 0, 0)!.setScale(PX).setTint(floor);
     // paredão: 3 fileiras de rocha da TilesetRelief (colunas 4-6, linhas 5-7)
     for (let x = 0; x < W; x++) for (let r = 0; r < 3; r++) {
       const col = 4 + (x % 3);
