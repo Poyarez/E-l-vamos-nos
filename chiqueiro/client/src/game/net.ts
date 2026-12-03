@@ -58,6 +58,15 @@ class Net extends Phaser.Events.EventEmitter {
       case 'character': this.character = m.character; break;
       case 'gate': this.gate = m.gate; break;
       case 'presence': this.players = m.players; break;
+      case 'presence.delta': {
+        const byId = new Map(this.players.map((p) => [p.id, p]));
+        for (const id of m.gone) byId.delete(id);
+        for (const p of m.add) byId.set(p.id, p);
+        for (const [id, x, y] of m.moves) { const p = byId.get(id); if (p) byId.set(id, { ...p, x, y }); }
+        this.players = [...byId.values()];
+        this.emit('presence', { type: 'presence', players: this.players });
+        return;
+      }
       case 'hunt.state':
         this.hunt = m.hunt;
         this.backlog = []; // o retrato do estado substitui os eventos anteriores

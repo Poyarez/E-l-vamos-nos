@@ -13,6 +13,7 @@ import type { LiveGate } from './livegate.ts';
 export const VILLAGE_WIDTH = 48 * 64; // tiles x tamanho do tile na tela
 export const VILLAGE_HEIGHT = 30 * 64;
 const RATE_WINDOW_MS = 1000;
+const PRESENCE_MS = 400; // presença em lotes: só as mudanças, no máximo 2,5x por segundo
 const RATE_MAX = 20;
 
 interface LiveChar {
@@ -38,7 +39,9 @@ export interface GameOptions { db: Db; gate: LiveGate; rng?: Rng; now?: () => nu
 export function createGame({ db, gate, rng = Math.random, now = Date.now, devGate = false, log = console.log }: GameOptions) {
   const sessions = new Map<WebSocket, Session>();
   const chars = new Map<number, LiveChar>();
-  let presenceDirty = false;
+  // Última presença enviada por personagem (posição + o resto como chave) para mandar só as diferenças.
+  const sentPresence = new Map<number, { x: number; y: number; key: string }>();
+  let lastPresenceAt = 0;
   // Mural de acontecimentos (overlay do OBS e painel admin). Só memória: some ao reiniciar.
   const feed: FeedEntry[] = [];
   let feedSeq = 0;
@@ -85,6 +88,29 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
     }));
   }
 
+  /** Manda a quem está na vila só o que mudou desde o último lote. Quem caça não recebe (não vê a vila). */
+  function flushPresence() {
+    const add: PresenceView[] = [];
+    const moves: [number, number, number][] = [];
+    const seen = new Set<number>();
+    for (const p of presence()) {
+      seen.add(p.id);
+      const key = `${p.name}|${p.classId}|${p.appearance.skin}|${p.appearance.eyes}|${p.level}|${p.scene}`;
+      const old = sentPresence.get(p.id);
+      if (!old || old.key !== key) add.push(p);
+      else if (old.x !== p.x || old.y !== p.y) moves.push([p.id, p.x, p.y]);
+      sentPresence.set(p.id, { x: p.x, y: p.y, key });
+    }
+    const gone = [...sentPresence.keys()].filter((id) => !seen.has(id));
+    for (const id of gone) sentPresence.delete(id);
+    if (!add.length && !moves.length && !gone.length) return;
+    const msg = JSON.stringify({ type: 'presence.delta', add, moves, gone } satisfies ServerMsg);
+    for (const s of sessions.values()) if (s.char && !s.char.hunt && s.ws.readyState === 1) s.ws.send(msg);
+  }
+
+  /** Lista completa para quem acabou de chegar à vila (perdeu os lotes enquanto caçava ou criava o personagem). */
+  const sendFullPresence = (c: LiveChar) => toChar(c, { type: 'presence', players: presence() });
+
   function load(row: CharacterRow): LiveChar {
     let c = chars.get(row.id);
     if (!c) {
@@ -97,8 +123,7 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
   function attach(s: Session, c: LiveChar) {
     s.char = c;
     c.sockets.add(s.ws);
-    presenceDirty = true;
-  }
+      }
 
   function persist(c: LiveChar) { db.saveCharacter({ id: c.row.id, level: c.row.level, xp: c.row.xp, gold: c.row.gold, kills: c.row.kills }); }
 
@@ -107,15 +132,14 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
     c.pausedAt = null;
     persist(c);
     toChar(c, { type: 'hunt.state', hunt: null, reason, restUntil: c.rest?.at });
-    presenceDirty = true;
-  }
+    sendFullPresence(c);
+      }
 
   function startHunt(c: LiveChar, regionId: string) {
     const stats = statsFor(c.row.class_id, c.row.level, equippedOf(c.row.id));
     c.rest = null;
     c.hunt = newHunt(regionId, c.row.class_id, stats, stats.maxHp, now());
-    presenceDirty = true;
-    toChar(c, { type: 'hunt.state', hunt: huntView(c) });
+        toChar(c, { type: 'hunt.state', hunt: huntView(c) });
   }
 
   /** Aplica recompensas dos eventos ao personagem e envia tudo ao dono. */
@@ -142,8 +166,7 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
         c.hunt.stats = s;
         toChar(c, { type: 'levelup', level: r.level });
         announce('level', `${r.name} chegou ao nível ${r.level}!`);
-        presenceDirty = true;
-      }
+              }
     }
     const h = c.hunt;
     toChar(c, { type: 'hunt.events', events, hp: h.hp, serverNow: now(), skillReadyAt: h.skillReadyAt });
@@ -175,7 +198,7 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
       }
       deliver(c, stepHunt(c.hunt, t, rng));
     }
-    if (presenceDirty) { presenceDirty = false; broadcast({ type: 'presence', players: presence() }); }
+    if (t - lastPresenceAt >= PRESENCE_MS) { lastPresenceAt = t; flushPresence(); }
   }
 
   const fail = (ws: WebSocket, message: string) => send(ws, { type: 'error', message });
@@ -210,6 +233,7 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
       db.createCharacter(s.platform!, s.pid, name, msg.classId, { skin: a.skin, eyes: a.eyes });
       const c = load(db.findByIdentity(s.platform!, s.pid)!);
       attach(s, c);
+      sendFullPresence(c);
       log(`[jogo] novo personagem: ${name} (${msg.classId})`);
       announce('join', `${name} chegou ao Chiqueiro!`);
       return send(ws, { type: 'character', character: view(c) });
@@ -223,8 +247,7 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
         if (typeof msg.x !== 'number' || !Number.isFinite(msg.x) || typeof msg.y !== 'number' || !Number.isFinite(msg.y)) return;
         c.x = Math.max(0, Math.min(VILLAGE_WIDTH, Math.round(msg.x)));
         c.y = Math.max(0, Math.min(VILLAGE_HEIGHT, Math.round(msg.y)));
-        presenceDirty = true;
-        return;
+                return;
       }
       case 'hunt.start': {
         if (c.hunt) return fail(ws, 'Você já está em uma caçada.');
@@ -335,8 +358,7 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
         const c = s.char;
         if (!c) return;
         c.sockets.delete(ws);
-        presenceDirty = true;
-        // A caçada continua com a aba fechada (idle); o personagem só sai da memória quando não caça.
+                // A caçada continua com a aba fechada (idle); o personagem só sai da memória quando não caça.
         if (!c.sockets.size && !c.hunt && !c.rest) { persist(c); chars.delete(c.row.id); }
       });
     },
