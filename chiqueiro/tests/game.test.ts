@@ -94,3 +94,33 @@ test('evento do Palco: XP e ouro em dobro só durante o tempo marcado', async ()
   assert.equal(last.gate.boostUntil, null, 'evento expira sozinho');
   db.close();
 });
+
+test('ferraria: forja com materiais e ouro; recusa sem material', () => {
+  const db = openDb(':memory:');
+  const gate = new LiveGate([]);
+  const game = createGame({ db, gate, rng: seededRng(1), log: () => {} });
+  const a = fakeWs();
+  game.connect(a.ws);
+  a.msg({ type: 'hello', token: 'token-da-ferraria-1234567890' });
+  a.msg({ type: 'create', name: 'Ferreirinho', classId: 'monge', appearance: { skin: 0, eyes: 0 } });
+  const last = () => a.inbox.at(-1)!;
+  a.msg({ type: 'forge', itemId: 'adaga_gosmenta' });
+  assert.match((last() as { message: string }).message, /Ouro insuficiente/);
+  a.close(); // sai da memória salvando; depois o banco ganha ouro
+  db.raw.exec('UPDATE characters SET gold = 50');
+  const b = fakeWs(); // recarrega do banco com o ouro novo
+  game.connect(b.ws);
+  b.msg({ type: 'hello', token: 'token-da-ferraria-1234567890' });
+  b.msg({ type: 'forge', itemId: 'adaga_gosmenta' });
+  assert.match((b.inbox.at(-1) as { message: string }).message, /Falta Gosma de Lodo \(0\/10\)/);
+  db.addItem(1, 'gosma_lodo', 12); db.addItem(1, 'esporo_brilhante', 2);
+  b.msg({ type: 'forge', itemId: 'adaga_gosmenta' });
+  const ch = (b.inbox.at(-1) as Extract<ServerMsg, { type: 'character' }>).character;
+  assert.equal(ch.gold, 30);
+  assert.ok(ch.inventory.some((i) => i.itemId === 'adaga_gosmenta'));
+  assert.equal(ch.inventory.find((i) => i.itemId === 'gosma_lodo')?.qty, 2);
+  assert.ok(!ch.inventory.some((i) => i.itemId === 'esporo_brilhante'));
+  b.msg({ type: 'forge', itemId: 'nada' });
+  assert.match((b.inbox.at(-1) as { message: string }).message, /receita/);
+  db.close();
+});

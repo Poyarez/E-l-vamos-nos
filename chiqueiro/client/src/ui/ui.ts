@@ -1,6 +1,6 @@
 // Interface em HTML/CSS sobre o canvas: texto sempre nítido e nunca coberto pela arte.
 import { CLASS_BY_ID } from '../../../shared/classes.ts';
-import { ITEMS, RARITY, SHOP, slotOf } from '../../../shared/items.ts';
+import { ITEMS, RARITY, RECIPES, SHOP, slotOf } from '../../../shared/items.ts';
 import type { CharacterView, GateView } from '../../../shared/protocol.ts';
 import { identityToken, net, useIdentity } from '../game/net.ts';
 
@@ -208,6 +208,33 @@ export function shopPanel(npcHtml: string) {
     if (!b || b.disabled) return;
     if (b.dataset.buy) net.send({ type: 'shop.buy', itemId: b.dataset.buy, qty: Number(b.dataset.q) });
     if (b.dataset.sell) net.send({ type: 'shop.sell', invId: Number(b.dataset.sell), qty: Number(b.dataset.q) });
+  });
+  const onChar = () => { if (body.isConnected) draw(); else net.off('character', onChar); };
+  net.on('character', onChar);
+  draw();
+}
+
+// ---------- ferraria ----------
+export function forgePanel(npcHtml: string) {
+  const body = panel('Ferraria da Brasa', '', 'Materiais das caçadas + ouro viram equipamento. Itens forjados vão para o inventário.');
+  const draw = () => {
+    const c = net.character;
+    if (!c) return;
+    const have = (id: string) => c.inventory.filter((i) => i.itemId === id && !i.equipped).reduce((n, i) => n + i.qty, 0);
+    const cards = RECIPES.map((r) => {
+      const d = ITEMS[r.itemId];
+      const ok = c.gold >= r.gold && Object.entries(r.mats).every(([id, n]) => have(id) >= n);
+      const mats = Object.entries(r.mats).map(([id, n]) => `<li class="${have(id) >= n ? 'ok' : 'no'}">${esc(ITEMS[id].name)} ${have(id)}/${n}</li>`).join('');
+      const bonus = d.atk ? `+${d.atk} ataque` : `+${d.def} defesa`;
+      return `<div class="item"><span class="n">${esc(d.name)}</span><span class="r rar" style="color:${RARITY[d.rarity].color}">${RARITY[d.rarity].name} · ${bonus}</span>
+        <ul class="mats">${mats}<li class="${c.gold >= r.gold ? 'ok' : 'no'}">🪙 ${c.gold}/${r.gold}</li></ul>
+        <button class="btn green" data-forge="${r.itemId}" ${ok ? '' : 'disabled'}>Forjar</button></div>`;
+    }).join('');
+    body.innerHTML = `${npcHtml}<div class="inv">${cards}</div>`;
+  };
+  body.addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest('button');
+    if (b?.dataset.forge && !b.disabled) net.send({ type: 'forge', itemId: b.dataset.forge });
   });
   const onChar = () => { if (body.isConnected) draw(); else net.off('character', onChar); };
   net.on('character', onChar);

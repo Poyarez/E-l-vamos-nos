@@ -7,7 +7,7 @@ import { HOUSE_STAMPS, S, type Dir } from '../pack/assets.ts';
 import { playMusic, toggleMute } from '../pack/music.ts';
 import { net } from '../game/net.ts';
 import { Pig } from '../game/Pig.ts';
-import { closePanel, esc, isPanelOpen, mount, mountHud, panel, shopPanel, toast } from '../ui/ui.ts';
+import { closePanel, esc, isPanelOpen, mount, mountHud, forgePanel, panel, shopPanel, toast } from '../ui/ui.ts';
 
 export const MAP_W = 48, MAP_H = 30;
 const T = 16 * S;                 // um tile na tela
@@ -253,8 +253,8 @@ export class VillageScene extends Phaser.Scene {
         lines: ['O Bosque dos Lodos está aberto. O resto... ainda tem andaime.', 'Volte inteiro. Ou pelo menos com o focinho.'],
         open: () => this.regionPanel() },
       { id: 'forja', stamp: 'forja', tx: 9, ty: 10, npcAt: [13.5, 13], label: 'Ferraria da Brasa', npc: 'Ferreira Brasa', kit: 'npc_ferreira',
-        lines: ['Traga Gosma de Lodo e Coração de Lodo. Logo isso vira lâmina!', 'Cuidado com a bigorna. Ela morde.'],
-        open: () => panel('Ferraria da Brasa', npcBox(sp('forja'), say(sp('forja'))) + wip('Forjar e aprimorar equipamentos com materiais das caçadas.', 'Fase 5 (Profissões: Ferraria)')) },
+        lines: ['Traga Gosma de Lodo e Coração de Lodo. Logo isso vira lâmina!', 'Minério e cristal das Minas? Agora sim, metal de verdade!', 'Cuidado com a bigorna. Ela morde.'],
+        open: () => forgePanel(npcBox(sp('forja'), say(sp('forja')))) },
       { id: 'loja', stamp: 'loja', tx: 15, ty: 10, npcAt: [18.5, 12.6], label: 'Lavagem & Cia.', npc: 'Seu Toicinho', kit: 'npc_mercador',
         lines: ['Poção de Lavagem fresquinha... ok, de ontem.', 'Compro gosma, esporo, coração... até graveto!', 'Ouro aqui volta pro chiqueiro, nada de inflação!'],
         open: () => shopPanel(npcBox(sp('loja'), say(sp('loja')))) },

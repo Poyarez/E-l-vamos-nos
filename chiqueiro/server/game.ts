@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import type { WebSocket } from 'ws';
 import { isClassId } from '../shared/classes.ts';
 import { castSkill, heal, newHunt, shiftHunt, stepHunt, type HuntEvent, type HuntState } from '../shared/hunt.ts';
-import { ITEMS, RARITY, SHOP, slotOf, type Slot } from '../shared/items.ts';
+import { ITEMS, RARITY, RECIPES, SHOP, slotOf, type Slot } from '../shared/items.ts';
 import { addXp, statsFor, validateName, xpToNext, type Rng } from '../shared/rules.ts';
 import { REGION_BY_ID } from '../shared/world.ts';
 import type { Appearance, CharacterView, ClientMsg, HuntView, PresenceView, ServerMsg } from '../shared/protocol.ts';
@@ -329,6 +329,25 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
             persist(c);
           });
         }
+        return toChar(c, { type: 'character', character: view(c) });
+      }
+      case 'forge': {
+        if (c.hunt) return fail(ws, 'Volte à vila para usar a forja.');
+        const rec = RECIPES.find((x) => x.itemId === msg.itemId);
+        if (!rec) return fail(ws, 'A Ferreira Brasa não conhece essa receita.');
+        const r = c.row;
+        if (r.gold < rec.gold) return fail(ws, `Ouro insuficiente: custa ${rec.gold}.`);
+        const inv = db.listInventory(r.id);
+        const stack = (id: string) => inv.find((i) => i.itemId === id && !i.equipped);
+        for (const [id, n] of Object.entries(rec.mats)) if ((stack(id)?.qty ?? 0) < n) return fail(ws, `Falta ${ITEMS[id].name} (${stack(id)?.qty ?? 0}/${n}).`);
+        db.tx(() => {
+          for (const [id, n] of Object.entries(rec.mats)) if (!db.consume(r.id, stack(id)!.id, n)) throw new Error('material');
+          r.gold -= rec.gold;
+          persist(c);
+          db.addItem(r.id, rec.itemId);
+        });
+        const it = ITEMS[rec.itemId];
+        if (it.rarity !== 'comum' && it.rarity !== 'incomum') announce('loot', `${r.name} forjou ${it.name} (${RARITY[it.rarity].name})!`);
         return toChar(c, { type: 'character', character: view(c) });
       }
       default:

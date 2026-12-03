@@ -66,6 +66,18 @@ export const SHOP: { itemId: string; price: number }[] = [
   { itemId: 'colete_sapo', price: 40 },
 ];
 
+/** Receitas da Ferraria da Brasa: materiais das caçadas + ouro viram equipamento. */
+export const RECIPES: { itemId: string; gold: number; mats: Record<string, number> }[] = [
+  { itemId: 'adaga_gosmenta', gold: 20, mats: { gosma_lodo: 10, esporo_brilhante: 2 } },
+  { itemId: 'capa_musgo', gold: 25, mats: { esporo_brilhante: 6, gosma_lodo: 6 } },
+  { itemId: 'cajado_brejo', gold: 60, mats: { coracao_lodo: 3, esporo_brilhante: 4 } },
+  { itemId: 'picareta_velha', gold: 30, mats: { minerio_ferro: 8 } },
+  { itemId: 'capacete_minerador', gold: 40, mats: { minerio_ferro: 10, cristal_azul: 2 } },
+  { itemId: 'machado_minerador', gold: 90, mats: { minerio_ferro: 15, cristal_azul: 4 } },
+  { itemId: 'cota_cristal', gold: 110, mats: { cristal_azul: 8, minerio_ferro: 10 } },
+  { itemId: 'lamina_ciclope', gold: 200, mats: { olho_ciclope: 3, cristal_azul: 6 } },
+];
+
 export const ITEMS = Object.fromEntries(ITEM_LIST.map((i) => [i.id, i])) as Record<string, ItemDef>;
 
 export function slotOf(item: ItemDef): Slot | null {
