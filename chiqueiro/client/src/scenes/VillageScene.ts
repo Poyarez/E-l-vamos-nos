@@ -7,7 +7,7 @@ import { HOUSE_STAMPS, S, type Dir } from '../pack/assets.ts';
 import { playMusic, toggleMute } from '../pack/music.ts';
 import { net } from '../game/net.ts';
 import { Pig } from '../game/Pig.ts';
-import { closePanel, esc, isPanelOpen, mount, mountHud, forgePanel, panel, questPanel, shopPanel, toast } from '../ui/ui.ts';
+import { closePanel, esc, isPanelOpen, mount, mountHud, forgePanel, panel, questPanel, guildPanel, shopPanel, toast } from '../ui/ui.ts';
 
 export const MAP_W = 48, MAP_H = 30;
 const T = 16 * S;                 // um tile na tela
@@ -264,8 +264,8 @@ export class VillageScene extends Phaser.Scene {
         lines: ['Meu netinho sumiu no bosque... brincadeira, ele só foi caçar lodos.', 'Missão de hoje: derrote lodos. Amanhã: derrote mais lodos.'],
         open: () => questPanel(npcBox(sp('quadro'), say(sp('quadro')))) },
       { id: 'guilda', stamp: 'guilda', tx: 36, ty: 8, npcAt: [40.5, 13], label: 'Guilda dos Ofícios', npc: 'Mestre Torresmo', kit: 'npc_mineiro',
-        lines: ['Mineração e Ferraria: o primeiro par de ofícios do chiqueiro.', 'Picareta afiada, focinho atento.'],
-        open: () => panel('Guilda dos Ofícios', npcBox(sp('guilda'), say(sp('guilda'))) + wip('Profissões: Mineração (coletar minérios nas Minas Esquecidas) e Ferraria.', 'Fase 5 (Profissões)')) },
+        lines: ['Cada abate conta. Um dia você ainda vira Lenda do Chiqueiro.', 'Picareta afiada, focinho atento.'],
+        open: () => guildPanel(npcBox(sp('guilda'), say(sp('guilda')))) },
       { id: 'palco', stamp: 'palco', tx: 12, ty: 19, npcAt: [15, 20.6], label: 'Palco dos Eventos', npc: 'Bardo Chouriço', kit: 'npc_bardo',
         lines: ['Quando a live pega fogo, este palco também pega!', 'Seguiu o canal? Aqui tem festa de boas-vindas.'],
         open: () => panel('Palco dos Eventos', npcBox(sp('palco'), say(sp('palco'))) + (net.gate.boostUntil

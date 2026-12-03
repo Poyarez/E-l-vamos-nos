@@ -7,6 +7,7 @@ import { ITEMS, RARITY, RECIPES, SHOP, slotOf, type Slot } from '../shared/items
 import { addXp, statsFor, validateName, xpToNext, type Rng } from '../shared/rules.ts';
 import { MONSTERS, REGION_BY_ID } from '../shared/world.ts';
 import { QUEST_BY_ID } from '../shared/quests.ts';
+import { TITLES } from '../shared/titles.ts';
 import type { Appearance, CharacterView, ClientMsg, HuntView, PresenceView, ServerMsg } from '../shared/protocol.ts';
 import type { Db, CharacterRow } from './db.ts';
 import type { LiveGate } from './livegate.ts';
@@ -163,6 +164,8 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
       changed = true;
       const r = c.row;
       r.kills++;
+      const title = TITLES.find((t) => t.kills === r.kills);
+      if (title) { announce('level', `${r.name} agora é ${title.name}!`); toChar(c, { type: 'notice', text: `Novo título da Guilda: ${title.name}!` }); }
       r.gold += e.gold;
       db.tx(() => { for (const it of e.loot) db.addItem(r.id, it); });
       for (const it of e.loot) {

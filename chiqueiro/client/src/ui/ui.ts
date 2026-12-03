@@ -3,6 +3,7 @@ import { CLASS_BY_ID } from '../../../shared/classes.ts';
 import { ITEMS, RARITY, RECIPES, SHOP, slotOf } from '../../../shared/items.ts';
 import type { CharacterView, GateView } from '../../../shared/protocol.ts';
 import { QUESTS, QUEST_BY_ID } from '../../../shared/quests.ts';
+import { TITLES, titleFor } from '../../../shared/titles.ts';
 import { MONSTERS } from '../../../shared/world.ts';
 import { identityToken, net, useIdentity } from '../game/net.ts';
 
@@ -274,4 +275,24 @@ export function questPanel(npcHtml: string) {
   const onChar = () => { if (body.isConnected) draw(); else net.off('character', onChar); };
   net.on('character', onChar);
   draw();
+}
+
+// ---------- guilda dos ofícios ----------
+export function guildPanel(npcHtml: string) {
+  const body = panel('Guilda dos Ofícios', '', 'Cada abate conta para o seu título. Títulos são honra: não dão poder.');
+  const draw = (top: { name: string; level: number; kills: number }[] | null) => {
+    const c = net.character;
+    if (!c) return;
+    const cur = titleFor(c.kills), next = TITLES.find((t) => t.kills > c.kills);
+    const list = TITLES.map((t) => `<div class="item${t === cur ? ' eq' : ''}"><span class="n">${c.kills >= t.kills ? '🏅' : '🔒'} ${esc(t.name)}</span><span class="d">${t.kills} abates</span></div>`).join('');
+    body.innerHTML = `${npcHtml}<h3>Seu título: ${esc(cur.name)}</h3>
+      ${next ? `<p>${c.kills}/${next.kills} abates para <b>${esc(next.name)}</b></p><div class="bar"><i style="width:${(c.kills / next.kills) * 100}%"></i></div>` : '<p>Você chegou ao topo da Guilda!</p>'}
+      <h3>Títulos</h3><div class="inv">${list}</div>
+      <h3>🏆 Heróis do Mural, por abates</h3>${top ? `<ol>${top.map((p) => `<li><b>${esc(p.name)}</b> · ${esc(titleFor(p.kills).name)} · ${p.kills} abates</li>`).join('')}</ol>` : '<p>Carregando…</p>'}`;
+  };
+  let top: { name: string; level: number; kills: number }[] | null = null;
+  void fetch('/api/overlay').then((r) => r.json()).then((s: { top: { name: string; level: number; kills: number }[] }) => { top = [...s.top].sort((a, b) => b.kills - a.kills); if (body.isConnected) draw(top); }).catch(() => {});
+  const onChar = () => { if (body.isConnected) draw(top); else net.off('character', onChar); };
+  net.on('character', onChar);
+  draw(top);
 }

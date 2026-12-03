@@ -68,3 +68,11 @@ test('Caverna do Rei Javali: chefe sozinho a cada 6 ondas e fúria com metade da
   const kill = ev.find((e) => e.t === 'kill' && e.defId === 'rei_javali');
   assert.ok(kill && kill.t === 'kill' && kill.loot.includes('coroa_javali'));
 });
+
+test('títulos da Guilda seguem o total de abates', async () => {
+  const { titleFor } = await import('../shared/titles.ts');
+  assert.equal(titleFor(0).name, 'Leitão Aprendiz');
+  assert.equal(titleFor(49).name, 'Leitão Aprendiz');
+  assert.equal(titleFor(50).name, 'Focinho Valente');
+  assert.equal(titleFor(99999).name, 'Lenda do Chiqueiro');
+});

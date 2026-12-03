@@ -2,10 +2,10 @@
 
 ## Atualização 0.7.0 — pronto para a primeira live (dez/2026)
 - Como rodar na live: [LIVE.md](LIVE.md).
-- Funcionando de verdade: LiveGate por Twitch/Kick (quando houver credenciais) ou chave manual do streamer; painel `/admin.html`; overlay do OBS; loja; Ferraria; Quadro de Missões; evento de XP em dobro no Palco; Minas Esquecidas; Caverna do Rei Javali com chefe de 2 fases; retorno automático após nocaute; código de recuperação; backups.
-- Testado: 28 testes automáticos (inclui APIs Twitch/Kick simuladas, painel, loja, nocaute, evento, ferraria, missões e o chefe), navegador 1280×720 e iPhone na horizontal, carga de 150 e 300 jogadores simulados sem erros.
+- Funcionando de verdade: LiveGate por Twitch/Kick (quando houver credenciais) ou chave manual do streamer; painel `/admin.html`; overlay do OBS; loja; Ferraria; Quadro de Missões; evento de XP em dobro no Palco; Minas Esquecidas; Caverna do Rei Javali com chefe de 2 fases; Guilda com títulos; retorno automático após nocaute; código de recuperação; backups.
+- Testado: 29 testes automáticos (inclui APIs Twitch/Kick simuladas, painel, loja, nocaute, evento, ferraria, missões e o chefe), navegador 1280×720 e iPhone na horizontal, carga de 150 e 300 jogadores simulados sem erros.
 - **Não testado com as APIs reais da Twitch e da Kick** (faltam as credenciais). Até lá, use a chave manual.
-- Ainda em construção: Guilda, eventos automáticos do Palco (seguidores/subs), Fortaleza, login Twitch/Kick e comandos de chat.
+- Ainda em construção: eventos automáticos do Palco (seguidores/subs), Fortaleza, login Twitch/Kick e comandos de chat.
 
 _Atualizado em 2026-12-02. Fases 1, 2 e 3, com a arte refeita em pixel art._
 
@@ -56,7 +56,7 @@ _Atualizado em 2026-12-02. Fases 1, 2 e 3, com a arte refeita em pixel art._
 ## Pendente / incompleto
 
 - **Twitch e Kick: nada integrado ainda (Fase 6).** Hoje a identidade é **local** (um token no navegador) e o LiveGate só tem a fonte de desenvolvimento `LIVEGATE_DEV`. Para integrar é preciso criar os aplicativos e obter credenciais nas duas plataformas.
-- A Guilda aparece na vila, mas avisa claramente que está "em construção". Não há botões falsos. (Loja, Ferraria, Missões e o evento do Palco já funcionam desde a 0.6.x.)
+- Todos os prédios da vila funcionam. No Palco, só os eventos automáticos (seguidores/subs) avisam que estão "em construção".
 - A Fortaleza dos Porcos Sombrios aparece bloqueada no portal (Minas abriu na 0.6.0, Caverna do Rei Javali na 0.7.0).
 - Ainda não existem: especializações das classes, equipamento restrito por classe, equipamento visível no personagem, chefes, grupos, missões, profissões, títulos, mascotes, montarias, overlay do OBS, painel administrativo e backups automáticos.
 - Música e sons ainda não existem.
