@@ -3,5 +3,3 @@ client/dist/
 data/
 *.db
 .env
-# Mana Seed (licença não permite redistribuir) — gerado por tools/build_manaseed.py
-client/public/ms/

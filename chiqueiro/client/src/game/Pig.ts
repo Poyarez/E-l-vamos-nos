@@ -1,4 +1,4 @@
-// Aventureiro suíno: sprite de 4 direções com andar, guarda, golpe, magia, tiro e caído (folhas Mana Seed ou LPC).
+// Aventureiro suíno: sprite de 4 direções com andar, guarda, golpe, magia, tiro e caído (folhas descritas pelo rig).
 import Phaser from 'phaser';
 import { CLASS_BY_ID, type ClassId } from '../../../shared/classes.ts';
 import type { Appearance } from '../../../shared/protocol.ts';

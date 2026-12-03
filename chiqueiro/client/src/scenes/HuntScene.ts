@@ -5,7 +5,7 @@ import { ITEMS, RARITY } from '../../../shared/items.ts';
 import type { HuntEvent } from '../../../shared/hunt.ts';
 import { MONSTERS, REGION_BY_ID } from '../../../shared/world.ts';
 import type { HuntView } from '../../../shared/protocol.ts';
-import { MS, S } from '../pack/assets.ts';
+import { S } from '../pack/assets.ts';
 import { playMusic } from '../pack/music.ts';
 import { basicFx, burst, castFx, damageNumber, floatText, wait } from '../game/fx.ts';
 import { net } from '../game/net.ts';
@@ -48,7 +48,7 @@ export class HuntScene extends Phaser.Scene {
       frame: 0, x: { min: 0, max: 1280 }, y: -10, lifespan: 9000, frequency: 700, speedY: { min: 30, max: 60 }, speedX: { min: -30, max: 30 }, scale: PX, rotate: { min: 0, max: 360 },
     }).setDepth(900);
 
-    this.hero = new Pig(this, 330, GROUND, { classId: c.classId, appearance: c.appearance }, MS ? 1 : 1.2).setDepth(GROUND);
+    this.hero = new Pig(this, 330, GROUND, { classId: c.classId, appearance: c.appearance }, 1.2).setDepth(GROUND);
     this.hero.combat = true;
     this.hero.setDir('right');
     this.add.text(330, GROUND - this.hero.tall - 18, c.name, { fontFamily: 'Pixelify Sans', fontStyle: '700', fontSize: '20px', color: '#E9B95E', stroke: '#211B2A', strokeThickness: 6 }).setOrigin(0.5).setResolution(2).setDepth(950);

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.1 — 2026-12-03
+- Removido o Mana Seed (licença proíbe uso em jogos feitos com IA). O jogo volta aos porquinhos LPC.
+- Cabeças de porquinho próprias (6 pelagens × 6 expressões) separadas em `tools/pig_heads.py`.
+
 ## 0.4.0 — 2026-12-02
 - Porquinhos sobre o Mana Seed Character Base (demo): cabeça de porco própria, pancinha, 6 pelagens, roupa/chapéu/arma/escudo por classe, guarda de combate, 2 golpes, estocada e quadro caído.
 - `tools/build_manaseed.py` gera as folhas em `client/public/ms/` (fora do git por licença); o jogo detecta e usa, senão volta ao LPC.

@@ -3,8 +3,7 @@ import Phaser from 'phaser';
 import { CLASSES } from '../../../shared/classes.ts';
 
 export const S = 4;            // escala dos tiles na tela
-// Personagens: folhas Mana Seed (tools/build_manaseed.py → public/ms, fora do git por licença) quando
-// instaladas; senão as LPC (tools/build_lpc.py → public/lpc). Cada "rig" descreve a grade da folha.
+// Personagens: folhas LPC (tools/build_lpc.py → public/lpc). O "rig" descreve a grade da folha, para trocar de arte sem mexer no Pig.
 export type Dir = 'up' | 'down' | 'left' | 'right';
 type AnimDef = { row: number; cols: number[]; rows?: number[]; fps?: number; ms?: number[]; loop?: boolean };
 export interface Rig {
@@ -23,34 +22,10 @@ const LPC: Rig = {
   trigger: { slash: 3, slash2: 3, cast: 4, shoot: 8 },
   idle: (d) => d * 13, ko: () => 16 * 13 + 5,
 };
-const MSR: Rig = {
-  dir: { down: 0, up: 1, right: 2, left: 3 }, cols: 8, frame: 64, scale: 4, foot: 44, tall: 31, hand: [9, 18], shadow: [15, 5],
-  anims: {
-    walk: { row: 4, cols: range(0, 6), fps: 9, loop: true }, guard: { row: 12, cols: range(0, 4), fps: 5, loop: true },
-    // linhas 24-27: expressões (parado piscando, parado feliz, guarda feliz)
-    idle: { row: 0, rows: [0, 24], cols: [0, 0], ms: [3200, 140], loop: true },
-    victory: { row: 24, cols: [1, 2, 1, 2], ms: [180, 180, 180, 360] },
-    slash: { row: 16, cols: range(0, 4), ms: [160, 65, 65, 200] }, slash2: { row: 16, cols: range(4, 4), ms: [180, 65, 65, 240] },
-    cast: { row: 20, cols: range(0, 4), ms: [220, 80, 80, 260] }, shoot: { row: 20, cols: range(0, 4), ms: [160, 65, 65, 220] },
-  },
-  trigger: { slash: 1, slash2: 1, cast: 1, shoot: 1 },
-  idle: (d) => d * 8, ko: (d) => (8 + d) * 8 + 7, hurt: (d) => (8 + d) * 8 + 5,
-};
-export let MS = false;
-export let rig: Rig = LPC;
-const MS_SKIN_COLORS = ['#F6A6B2', '#F6CE7E', '#D48D5F', '#FFF3E6', '#996F5D', '#706E76'];
-
-/** Usa as folhas Mana Seed se foram geradas nesta instalação (o servidor de dev devolve HTML para arquivo ausente). */
-export async function detectManaSeed() {
-  try {
-    const r = await fetch('ms/guerreiro_0.png', { method: 'HEAD' });
-    MS = r.ok && (r.headers.get('content-type') ?? '').startsWith('image/');
-  } catch { MS = false; }
-  if (MS) { rig = MSR; SKIN_COLORS = MS_SKIN_COLORS; }
-}
+export const rig: Rig = LPC;
 
 export const SKIN_NAMES = ['Rosado', 'Dourado', 'Caramelo', 'Malhado', 'Javali', 'Carvão'];
-export let SKIN_COLORS = ['#F9D5BA', '#FDD082', '#D38B59', '#BA8454', '#AE6B3F', '#9C663E'];
+export const SKIN_COLORS = ['#F9D5BA', '#FDD082', '#D38B59', '#BA8454', '#AE6B3F', '#9C663E'];
 export const NPC_IDS = ['npc_guarda', 'npc_ferreira', 'npc_mercador', 'npc_anciao', 'npc_mineiro', 'npc_bardo'];
 
 // efeitos: [arquivo, largura do quadro, altura, quadros]
@@ -65,7 +40,7 @@ export const charKey = (id: string, skin?: number) => (skin === undefined ? `ch-
 export function preloadPack(scene: Phaser.Scene) {
   const L = scene.load;
   L.setPath('pack/');
-  const dir = MS ? '../ms' : '../lpc', fr = { frameWidth: rig.frame, frameHeight: rig.frame };
+  const dir = '../lpc', fr = { frameWidth: rig.frame, frameHeight: rig.frame };
   for (const c of CLASSES) for (let s = 0; s < SKIN_NAMES.length; s++) L.spritesheet(charKey(c.id, s), `${dir}/${c.id}_${s}.png`, fr);
   for (const n of NPC_IDS) L.spritesheet(charKey(n), `${dir}/${n}.png`, fr);
   L.spritesheet('floor', 'tiles/floor.png', { frameWidth: 16, frameHeight: 16 });
