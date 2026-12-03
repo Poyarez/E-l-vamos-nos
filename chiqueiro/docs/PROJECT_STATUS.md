@@ -56,7 +56,7 @@ _Atualizado em 2026-12-02. Fases 1, 2 e 3, com a arte refeita em pixel art._
 ## Pendente / incompleto
 
 - **Twitch e Kick: nada integrado ainda (Fase 6).** Hoje a identidade é **local** (um token no navegador) e o LiveGate só tem a fonte de desenvolvimento `LIVEGATE_DEV`. Para integrar é preciso criar os aplicativos e obter credenciais nas duas plataformas.
-- A Guilda aparece na vila, mas avisam claramente que estão "em construção". Não há botões falsos. (Loja, Ferraria, Missões e o evento do Palco já funcionam desde a 0.6.x.)
+- A Guilda aparece na vila, mas avisa claramente que está "em construção". Não há botões falsos. (Loja, Ferraria, Missões e o evento do Palco já funcionam desde a 0.6.x.)
 - A Fortaleza dos Porcos Sombrios aparece bloqueada no portal (Minas abriu na 0.6.0, Caverna do Rei Javali na 0.7.0).
 - Ainda não existem: especializações das classes, equipamento restrito por classe, equipamento visível no personagem, chefes, grupos, missões, profissões, títulos, mascotes, montarias, overlay do OBS, painel administrativo e backups automáticos.
 - Música e sons ainda não existem.
