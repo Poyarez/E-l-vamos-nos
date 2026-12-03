@@ -219,7 +219,7 @@ SRC = {
     'slash2': ((7, 10, 13), 4, None),
     'cast': ((23, 24, 25), 5, None),
     'shoot': ((29, 30, 31), 6, None),
-    'victory': ((26, 27, 28), 6, 'feliz'),
+    'victory': ((0, 1, 2), 6, 'feliz'),        # parado feliz; o Pig já faz o pulinho
     'hurt': ((20, 21, 22), 1, 'dor'),
     'ko': ((15, 15, 15), 1, 'nocaute'),
 }
