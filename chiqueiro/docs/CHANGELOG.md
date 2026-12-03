@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.2 — 2026-12-03
+- Tela de **Créditos** no menu da vila: Kenmi (Cute Fantasy, quando presente), Ninja Adventure (CC0) e os artistas do LPC.
+- Vitória dos porquinhos CF: parado com cara feliz (o pulo do pacote quebrava ao esticar o corpo).
+
 ## 0.5.1 — 2026-12-03
 - Porquinhos do Cute Fantasy mais altos (tronco e pernas alongados, pancinha) com cabeça maior (olhos com brilho, focinho com narinas).
 - Iluminação: volume redondo com luz de cima-esquerda na cabeça, focinho e chapéus; luz e sombra nas bordas das roupas; sombra da cabeça no tronco.

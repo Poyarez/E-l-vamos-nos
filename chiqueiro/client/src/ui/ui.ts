@@ -55,11 +55,13 @@ export function mountHud(opts: { menu: boolean }) {
   const gate = mount('<div class="gate" aria-live="polite"></div>');
   const menu = opts.menu ? mount(`<div class="menu">
       <button class="btn paper" data-a="char">🐷 <span class="label">Personagem</span></button>
-      <button class="btn paper" data-a="inv">🎒 <span class="label">Inventário</span></button></div>`) : null;
+      <button class="btn paper" data-a="inv">🎒 <span class="label">Inventário</span></button>
+      <button class="btn paper" data-a="cred">📜 <span class="label">Créditos</span></button></div>`) : null;
   menu?.addEventListener('click', (e) => {
     const a = (e.target as HTMLElement).closest('button')?.dataset.a;
     if (a === 'char') characterPanel();
     if (a === 'inv') inventoryPanel();
+    if (a === 'cred') void creditsPanel();
   });
   const render = () => { renderCard(card, net.character); renderGate(gate, net.gate, net.devGate); };
   render();
@@ -135,4 +137,27 @@ export function inventoryPanel() {
   const onChar = () => { if (body.isConnected) draw(); else net.off('character', onChar); };
   net.on('character', onChar);
   draw();
+}
+
+// ---------- créditos ----------
+// Campos de uma linha CSV com aspas (o CREDITS.csv do gerador LPC).
+export function csvFields(line: string) {
+  return [...line.matchAll(/(?:^|,)(?:"((?:[^"]|"")*)"|([^,]*))/g)].map((m) => m[1]?.replace(/""/g, '"') ?? m[2] ?? '');
+}
+
+async function text(url: string) {
+  try { const r = await fetch(url); return r.ok ? await r.text() : ''; } catch { return ''; }
+}
+
+async function creditsPanel() {
+  const body = panel('Créditos', '<p>Carregando…</p>');
+  const [cf, lpc] = await Promise.all([text('cf/CREDITS.md'), text('lpc/CREDITS.csv')]);
+  const authors = new Map<string, string>(); // chave minúscula: o CSV repete nomes com caixa diferente
+  for (const line of lpc.split('\n').slice(1)) {
+    for (const a of (csvFields(line)[2] ?? '').split(',')) if (a.trim() && !authors.has(a.trim().toLowerCase())) authors.set(a.trim().toLowerCase(), a.trim());
+  }
+  body.innerHTML = `<p><b>Chiqueiro RPG Idle</b> — feito para a comunidade do Poyarex.</p>
+    ${cf ? `<h3>Porquinhos</h3><p><a href="https://kenmi-art.itch.io/" target="_blank" rel="noopener">Cute Fantasy RPG</a> — Kenmi. ${esc(cf.replace(/^.*?Licença/s, 'Licença'))}</p>` : ''}
+    <h3>Cenários, monstros, efeitos e músicas</h3><p><a href="https://pixel-boy.itch.io/ninja-adventure-asset-pack" target="_blank" rel="noopener">Ninja Adventure</a> — Pixel-boy e AAA (CC0).</p>
+    <h3>${cf ? 'Porquinhos alternativos (LPC)' : 'Porquinhos'}</h3><p><a href="https://liberatedpixelcup.github.io/Universal-LPC-Spritesheet-Character-Generator/" target="_blank" rel="noopener">Universal LPC Spritesheet Generator</a> (OGA-BY 3.0, CC-BY-SA 3.0, GPL). Artistas: ${[...authors.values()].sort((a, b) => a.localeCompare(b)).map(esc).join(', ')}.</p>`;
 }
