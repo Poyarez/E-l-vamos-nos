@@ -9,8 +9,10 @@ import { BootScene } from './scenes/BootScene.ts';
 import { CreateScene } from './scenes/CreateScene.ts';
 import { VillageScene } from './scenes/VillageScene.ts';
 import { HuntScene } from './scenes/HuntScene.ts';
+import { detectCuteFantasy } from './pack/assets.ts';
 
 await Promise.all(['700 20px "Pixelify Sans"', '400 20px "Pixelify Sans"', '800 20px "Alegreya Sans"'].map((f) => document.fonts.load(f))).catch(() => {});
+await detectCuteFantasy();
 net.connect();
 
 const game = new Phaser.Game({

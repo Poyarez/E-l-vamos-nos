@@ -3,7 +3,8 @@ import Phaser from 'phaser';
 import { CLASSES } from '../../../shared/classes.ts';
 
 export const S = 4;            // escala dos tiles na tela
-// Personagens: folhas LPC (tools/build_lpc.py → public/lpc). O "rig" descreve a grade da folha, para trocar de arte sem mexer no Pig.
+// Personagens: folhas Cute Fantasy (tools/build_cf_pigs.py → public/cf, fora do git: licença sem redistribuição) quando existem;
+// senão as folhas LPC (tools/build_lpc.py → public/lpc). O "rig" descreve a grade da folha, para trocar de arte sem mexer no Pig.
 export type Dir = 'up' | 'down' | 'left' | 'right';
 type AnimDef = { row: number; cols: number[]; rows?: number[]; fps?: number; ms?: number[]; loop?: boolean };
 export interface Rig {
@@ -22,10 +23,35 @@ const LPC: Rig = {
   trigger: { slash: 3, slash2: 3, cast: 4, shoot: 8 },
   idle: (d) => d * 13, ko: () => 16 * 13 + 5,
 };
-export const rig: Rig = LPC;
+// folha própria: 8 colunas; cada animação ocupa 4 linhas (baixo, cima, esquerda, direita)
+const CF: Rig = {
+  dir: { down: 0, up: 1, left: 2, right: 3 }, cols: 8, frame: 64, scale: 4, foot: 40, tall: 22, hand: [6, 9], shadow: [0, 0],
+  anims: {
+    // respira 2x e pisca (quadro 5 da vista de frente tem os olhos fechados)
+    idle: { row: 0, cols: [0, 1, 2, 3, 4, 0, 1, 2, 3, 4, 5], ms: [260, 260, 260, 260, 260, 260, 260, 260, 260, 260, 130], loop: true },
+    walk: { row: 4, cols: range(0, 6), fps: 10, loop: true },
+    slash: { row: 8, cols: range(0, 4), ms: [120, 80, 80, 180] }, slash2: { row: 12, cols: range(0, 4), ms: [140, 80, 80, 220] },
+    cast: { row: 16, cols: range(0, 5), fps: 12 }, shoot: { row: 20, cols: range(0, 6), fps: 12 },
+    victory: { row: 24, cols: range(0, 6), fps: 10 },
+  },
+  trigger: { slash: 1, slash2: 1, cast: 2, shoot: 3 },
+  idle: (d) => d * 8, hurt: (d) => (28 + d) * 8, ko: (d) => (32 + d) * 8,
+};
+export let rig: Rig = LPC;
+let sheetDir = '../lpc';
 
 export const SKIN_NAMES = ['Rosado', 'Dourado', 'Caramelo', 'Malhado', 'Javali', 'Carvão'];
-export const SKIN_COLORS = ['#F9D5BA', '#FDD082', '#D38B59', '#BA8454', '#AE6B3F', '#9C663E'];
+export let SKIN_COLORS = ['#F9D5BA', '#FDD082', '#D38B59', '#BA8454', '#AE6B3F', '#9C663E'];
+
+/** Usa as folhas Cute Fantasy se foram geradas (o servidor de dev devolve index.html para arquivo ausente, daí o JSON). */
+export async function detectCuteFantasy() {
+  try {
+    const r = await fetch('cf/manifest.json');
+    if (!r.ok || !(await r.json()).sheets) return;
+  } catch { return; }
+  rig = CF; sheetDir = '../cf';
+  SKIN_COLORS = ['#FAB8C4', '#F8CC70', '#DC965C', '#FAF0E2', '#966442', '#6E6678'];
+}
 export const NPC_IDS = ['npc_guarda', 'npc_ferreira', 'npc_mercador', 'npc_anciao', 'npc_mineiro', 'npc_bardo'];
 
 // efeitos: [arquivo, largura do quadro, altura, quadros]
@@ -40,7 +66,7 @@ export const charKey = (id: string, skin?: number) => (skin === undefined ? `ch-
 export function preloadPack(scene: Phaser.Scene) {
   const L = scene.load;
   L.setPath('pack/');
-  const dir = '../lpc', fr = { frameWidth: rig.frame, frameHeight: rig.frame };
+  const dir = sheetDir, fr = { frameWidth: rig.frame, frameHeight: rig.frame };
   for (const c of CLASSES) for (let s = 0; s < SKIN_NAMES.length; s++) L.spritesheet(charKey(c.id, s), `${dir}/${c.id}_${s}.png`, fr);
   for (const n of NPC_IDS) L.spritesheet(charKey(n), `${dir}/${n}.png`, fr);
   L.spritesheet('floor', 'tiles/floor.png', { frameWidth: 16, frameHeight: 16 });

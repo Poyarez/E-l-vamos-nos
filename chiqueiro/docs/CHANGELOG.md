@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.0 — 2026-12-03
+- Porquinhos sobre o **Cute Fantasy RPG** (Kenmi, licença comprada): corpo, roupas, espada, arco e animações do pacote, com cabeça de porquinho e chapéus próprios (estilo Ninja Adventure), 6 pelagens, piscar, feliz, dor e nocaute.
+- `tools/build_cf_pigs.py` gera as folhas em `client/public/cf/` a partir de `vendor/cute_fantasy/` (ambos fora do git: a licença proíbe redistribuir). O jogo detecta `cf/manifest.json`; sem ele, volta ao LPC.
+
 ## 0.4.1 — 2026-12-03
 - Removido o Mana Seed (licença proíbe uso em jogos feitos com IA). O jogo volta aos porquinhos LPC.
 - Cabeças de porquinho próprias (6 pelagens × 6 expressões) separadas em `tools/pig_heads.py`.

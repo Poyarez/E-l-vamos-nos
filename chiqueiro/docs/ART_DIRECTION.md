@@ -2,6 +2,11 @@
 
 **Estilo aprovado (dez/2026):** pixel art fofa e colorida de RPG visto de cima, na linha de Tiny RPG / Mystic Woods, com **personagens porquinhos** detalhados e animados.
 
+## Cute Fantasy RPG (Kenmi) — em uso (dez/2026)
+- Bundle comprado pelo Poyarex. Licença: uso comercial e modificação liberados; **proibido redistribuir**, mesmo modificado. Não há cláusula contra IA.
+- Os zips ficam em `vendor/cute_fantasy/` e as folhas geradas em `client/public/cf/`; os dois estão no `.gitignore` (o repositório é público). Para gerar: `python3 tools/build_cf_pigs.py`.
+- Crédito obrigatório: "Kenmi" (https://kenmi-art.itch.io/) — gravado em `client/public/cf/CREDITS.md`; falta a tela de créditos no jogo.
+
 ## Mana Seed: descartado (dez/2026)
 A licença do Mana Seed tem cláusula "No AI" e a autora declarou que não permite seu uso em jogos com código gerado por IA (inclusive Claude). Como o Chiqueiro é programado com IA, o pacote foi removido do projeto. Não usar arte com cláusula anti-IA.
 As cabeças de porquinho com 6 expressões são arte própria do projeto e ficaram em `tools/pig_heads.py`.

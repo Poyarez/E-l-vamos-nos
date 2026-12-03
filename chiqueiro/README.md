@@ -5,7 +5,7 @@ Os espectadores viram pequenos aventureiros suínos que caçam, sobem de nível 
 
 Feito com **Phaser 3 + TypeScript** no cliente e **Node.js + WebSocket + SQLite** no servidor.
 
-**Arte:** porquinhos do [Universal LPC Spritesheet Generator](https://liberatedpixelcup.github.io/Universal-LPC-Spritesheet-Character-Generator/) (créditos em `client/public/lpc/CREDITS.csv`) e cenários, monstros, efeitos e músicas do [Ninja Adventure](https://pixel-boy.itch.io/ninja-adventure-asset-pack) (CC0).
+**Arte:** corpo, roupas e animações dos porquinhos do [Cute Fantasy RPG](https://kenmi-art.itch.io/cute-fantasy-rpg) (Kenmi, licença paga: os arquivos não vão para o repositório; gere com `python3 tools/build_cf_pigs.py` a partir de `vendor/cute_fantasy/`), com cabeças próprias; sem o pacote, o jogo usa os porquinhos do [Universal LPC Spritesheet Generator](https://liberatedpixelcup.github.io/Universal-LPC-Spritesheet-Character-Generator/) (créditos em `client/public/lpc/CREDITS.csv`) e cenários, monstros, efeitos e músicas do [Ninja Adventure](https://pixel-boy.itch.io/ninja-adventure-asset-pack) (CC0).
 
 ![Vila do Chiqueiro](docs/screenshots/vila.png)
 
