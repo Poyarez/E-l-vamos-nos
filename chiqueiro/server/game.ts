@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import type { WebSocket } from 'ws';
 import { isClassId } from '../shared/classes.ts';
 import { castSkill, heal, newHunt, shiftHunt, stepHunt, type HuntEvent, type HuntState } from '../shared/hunt.ts';
-import { ITEMS, RARITY, slotOf, type Slot } from '../shared/items.ts';
+import { ITEMS, RARITY, SHOP, slotOf, type Slot } from '../shared/items.ts';
 import { addXp, statsFor, validateName, xpToNext, type Rng } from '../shared/rules.ts';
 import { REGION_BY_ID } from '../shared/world.ts';
 import type { Appearance, CharacterView, ClientMsg, HuntView, PresenceView, ServerMsg } from '../shared/protocol.ts';
@@ -254,6 +254,31 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
         } else {
           const it = inv.find((i) => i.equipped && slotOf(ITEMS[i.itemId]) === msg.slot);
           if (it) db.setEquipped(it.id, false);
+        }
+        return toChar(c, { type: 'character', character: view(c) });
+      }
+      case 'shop.buy':
+      case 'shop.sell': {
+        if (c.hunt) return fail(ws, 'Volte à vila para negociar com o Seu Toicinho.');
+        const qty = msg.qty;
+        if (!Number.isInteger(qty) || qty < 1 || qty > 99) return fail(ws, 'Quantidade inválida.');
+        const r = c.row;
+        if (msg.type === 'shop.buy') {
+          const offer = SHOP.find((o) => o.itemId === msg.itemId);
+          if (!offer) return fail(ws, 'A loja não vende isso.');
+          const cost = offer.price * qty;
+          if (r.gold < cost) return fail(ws, `Ouro insuficiente: custa ${cost}.`);
+          db.tx(() => { r.gold -= cost; persist(c); db.addItem(r.id, offer.itemId, qty); });
+        } else {
+          const it = db.listInventory(r.id).find((i) => i.id === msg.invId);
+          if (!it) return fail(ws, 'Item não encontrado.');
+          if (it.equipped) return fail(ws, 'Desequipe o item antes de vender.');
+          if (it.qty < qty) return fail(ws, 'Você não tem tudo isso.');
+          db.tx(() => {
+            if (!db.consume(r.id, it.id, qty)) throw new Error('quantidade');
+            r.gold += ITEMS[it.itemId].value * qty;
+            persist(c);
+          });
         }
         return toChar(c, { type: 'character', character: view(c) });
       }

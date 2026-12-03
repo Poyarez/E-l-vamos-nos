@@ -78,3 +78,36 @@ test('ciclo completo: criar, caçar com live online, ganhar XP, persistir; offli
     await srv.close();
   }
 });
+
+test('loja: vende saque, compra poção, recusa sem ouro e durante a caçada', async () => {
+  const srv = await startServer({ port: 0, dbPath: ':memory:', quiet: true, tickMs: 50, gatePollMs: 60_000,
+    rng: seededRng(3), sources: [{ platform: 'twitch', check: async () => true }] });
+  try {
+    await srv.gate.poll();
+    const a = client(srv.port); await a.open;
+    a.send({ type: 'hello', token: 'loja-teste-1234567890abc' }); await a.until('welcome');
+    a.send({ type: 'create', name: 'Pancetta', classId: 'guerreiro', appearance: { skin: 0, eyes: 0 } });
+    const c0 = (await a.until('character')).character;
+    const pot = c0.inventory.find((i) => i.itemId === 'pocao_lavagem')!;
+    a.send({ type: 'shop.buy', itemId: 'pocao_lavagem', qty: 1 });
+    assert.match((await a.until('error')).message, /Ouro insuficiente/);
+    a.send({ type: 'shop.sell', invId: pot.id, qty: 9 });
+    assert.match((await a.until('error')).message, /não tem/);
+    a.send({ type: 'shop.sell', invId: pot.id, qty: 3 });
+    const c1 = (await a.until('character')).character;
+    assert.equal(c1.gold, 12);
+    assert.equal(c1.inventory.length, 0);
+    a.send({ type: 'shop.buy', itemId: 'pocao_lavagem', qty: 1 });
+    const c2 = (await a.until('character')).character;
+    assert.equal(c2.gold, 0);
+    assert.equal(c2.inventory[0].qty, 1);
+    a.send({ type: 'shop.buy', itemId: 'cajado_brejo', qty: 1 });
+    assert.match((await a.until('error')).message, /não vende/);
+    a.send({ type: 'shop.buy', itemId: 'pocao_lavagem', qty: 1.5 });
+    assert.match((await a.until('error')).message, /Quantidade/);
+    a.send({ type: 'hunt.start', regionId: 'bosque_lodos' }); await a.until('hunt.state');
+    a.send({ type: 'shop.sell', invId: c2.inventory[0].id, qty: 1 });
+    assert.match((await a.until('error')).message, /vila/);
+    a.ws.close();
+  } finally { await srv.close(); }
+});

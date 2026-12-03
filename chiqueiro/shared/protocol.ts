@@ -48,7 +48,9 @@ export type ClientMsg =
   | { type: 'hunt.skill' }
   | { type: 'hunt.potion' }
   | { type: 'equip'; invId: number }
-  | { type: 'unequip'; slot: Slot };
+  | { type: 'unequip'; slot: Slot }
+  | { type: 'shop.buy'; itemId: string; qty: number }
+  | { type: 'shop.sell'; invId: number; qty: number };
 
 export type ServerMsg =
   | { type: 'welcome'; character: CharacterView | null; gate: GateView; players: PresenceView[]; devGate: boolean }

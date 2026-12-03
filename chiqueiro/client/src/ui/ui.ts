@@ -1,6 +1,6 @@
 // Interface em HTML/CSS sobre o canvas: texto sempre nítido e nunca coberto pela arte.
 import { CLASS_BY_ID } from '../../../shared/classes.ts';
-import { ITEMS, RARITY, slotOf } from '../../../shared/items.ts';
+import { ITEMS, RARITY, SHOP, slotOf } from '../../../shared/items.ts';
 import type { CharacterView, GateView } from '../../../shared/protocol.ts';
 import { net } from '../game/net.ts';
 
@@ -161,4 +161,36 @@ async function creditsPanel() {
     ${cf ? `<h3>Porquinhos</h3><p><a href="https://kenmi-art.itch.io/" target="_blank" rel="noopener">Cute Fantasy RPG</a> — Kenmi. ${esc(cf.replace(/^.*?Licença/s, 'Licença'))}</p>` : ''}
     <h3>Cenários, monstros, efeitos e músicas</h3><p><a href="https://pixel-boy.itch.io/ninja-adventure-asset-pack" target="_blank" rel="noopener">Ninja Adventure</a> — Pixel-boy e AAA (CC0).</p>
     <h3>${cf ? 'Porquinhos alternativos (LPC)' : 'Porquinhos'}</h3><p><a href="https://liberatedpixelcup.github.io/Universal-LPC-Spritesheet-Character-Generator/" target="_blank" rel="noopener">Universal LPC Spritesheet Generator</a> (OGA-BY 3.0, CC-BY-SA 3.0, GPL). Artistas: ${[...authors.values()].sort((a, b) => a.localeCompare(b)).map(esc).join(', ')}.</p>`;
+}
+
+// ---------- loja ----------
+export function shopPanel(npcHtml: string) {
+  const body = panel('Lavagem & Cia.', '', 'Compre poções e equipamentos básicos; venda o saque que sobrar.');
+  const draw = () => {
+    const c = net.character;
+    if (!c) return;
+    const buy = SHOP.map((o) => {
+      const d = ITEMS[o.itemId];
+      return `<div class="item"><span class="n">${esc(d.name)}</span><span class="r">🪙 ${o.price}</span><span class="d">${esc(d.description)}</span>
+        <span class="row">${[1, 5].map((q) => `<button class="btn green" data-buy="${o.itemId}" data-q="${q}" ${c.gold >= o.price * q ? '' : 'disabled'}>Comprar ${q > 1 ? `×${q}` : ''}</button>`).join(' ')}</span></div>`;
+    }).join('');
+    const sellable = c.inventory.filter((i) => !i.equipped);
+    const sell = sellable.map((i) => {
+      const d = ITEMS[i.itemId];
+      return `<div class="item"><span class="n">${esc(d.name)}${i.qty > 1 ? ` ×${i.qty}` : ''}</span><span class="r rar" style="color:${RARITY[d.rarity].color}">${RARITY[d.rarity].name} · 🪙 ${d.value} cada</span>
+        <span class="row"><button class="btn paper" data-sell="${i.id}" data-q="1">Vender 1</button>${i.qty > 1 ? ` <button class="btn paper" data-sell="${i.id}" data-q="${i.qty}">Vender todos (🪙 ${d.value * i.qty})</button>` : ''}</span></div>`;
+    }).join('');
+    body.innerHTML = `${npcHtml}<p class="shop-gold">Seu ouro: <b>🪙 ${c.gold}</b></p>
+      <h3>Comprar</h3><div class="inv">${buy}</div>
+      <h3>Vender</h3>${sell ? `<div class="inv">${sell}</div>` : '<p>Nada para vender. Itens equipados não aparecem aqui.</p>'}`;
+  };
+  body.addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest('button');
+    if (!b || b.disabled) return;
+    if (b.dataset.buy) net.send({ type: 'shop.buy', itemId: b.dataset.buy, qty: Number(b.dataset.q) });
+    if (b.dataset.sell) net.send({ type: 'shop.sell', invId: Number(b.dataset.sell), qty: Number(b.dataset.q) });
+  });
+  const onChar = () => { if (body.isConnected) draw(); else net.off('character', onChar); };
+  net.on('character', onChar);
+  draw();
 }

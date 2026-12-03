@@ -7,7 +7,7 @@ import { HOUSE_STAMPS, S, type Dir } from '../pack/assets.ts';
 import { playMusic, toggleMute } from '../pack/music.ts';
 import { net } from '../game/net.ts';
 import { Pig } from '../game/Pig.ts';
-import { closePanel, esc, isPanelOpen, mount, mountHud, panel, toast } from '../ui/ui.ts';
+import { closePanel, esc, isPanelOpen, mount, mountHud, panel, shopPanel, toast } from '../ui/ui.ts';
 
 export const MAP_W = 48, MAP_H = 30;
 const T = 16 * S;                 // um tile na tela
@@ -243,8 +243,8 @@ export class VillageScene extends Phaser.Scene {
         lines: ['Traga Gosma de Lodo e Coração de Lodo. Logo isso vira lâmina!', 'Cuidado com a bigorna. Ela morde.'],
         open: () => panel('Ferraria da Brasa', npcBox(sp('forja'), say(sp('forja'))) + wip('Forjar e aprimorar equipamentos com materiais das caçadas.', 'Fase 5 (Profissões: Ferraria)')) },
       { id: 'loja', stamp: 'loja', tx: 15, ty: 10, npcAt: [18.5, 12.6], label: 'Lavagem & Cia.', npc: 'Seu Toicinho', kit: 'npc_mercador',
-        lines: ['Poção de Lavagem fresquinha... ok, de ontem.', 'Ouro aqui volta pro chiqueiro, nada de inflação!'],
-        open: () => panel('Lavagem & Cia.', npcBox(sp('loja'), say(sp('loja'))) + wip('Comprar poções e vender materiais (o principal escoadouro de ouro da economia).', 'Fase 5 (Economia)')) },
+        lines: ['Poção de Lavagem fresquinha... ok, de ontem.', 'Compro gosma, esporo, coração... até graveto!', 'Ouro aqui volta pro chiqueiro, nada de inflação!'],
+        open: () => shopPanel(npcBox(sp('loja'), say(sp('loja')))) },
       { id: 'praca', stamp: 'estatua', tx: 25, ty: 11, label: 'Praça do Focinho Dourado', npc: 'Estátua do Fundador', kit: '',
         lines: ['Aqui se reúnem os aventureiros da live.'], open: () => this.plazaPanel() },
       { id: 'quadro', stamp: 'quadro', tx: 29, ty: 10, npcAt: [33.5, 13], label: 'Quadro de Missões', npc: 'Vovó Banha', kit: 'npc_anciao',
@@ -318,10 +318,15 @@ export class VillageScene extends Phaser.Scene {
 
   private plazaPanel() {
     const here = net.players;
-    panel('Praça do Focinho Dourado', `<p>A estátua do Fundador vigia a praça há 200 anos. Ninguém sabe quem a esculpiu.</p>
-      <p><b>Aventureiros conectados agora (${here.length}):</b></p>
+    const body = panel('Praça do Focinho Dourado', `<p>A estátua do Fundador vigia a praça há 200 anos. Ninguém sabe quem a esculpiu.</p>
+      <h3>🏆 Mural dos Heróis</h3><div class="rank">Carregando…</div>
+      <h3>Conectados agora (${here.length})</h3>
       <div class="inv">${here.map((p) => `<div class="item"><span class="n">${esc(p.name)}</span><span class="d">Nível ${p.level} · ${p.scene === 'caca' ? 'caçando' : 'na vila'}</span></div>`).join('')}</div>`,
     'Jogadores reais conectados ao servidor — nenhum é simulado.');
+    void fetch('/api/overlay').then((r) => r.json()).then((s: { top: { name: string; classId: string; level: number; kills: number }[] }) => {
+      const box = body.querySelector('.rank');
+      if (box) box.innerHTML = `<ol>${s.top.map((p) => `<li><b>${esc(p.name)}</b> · Nível ${p.level} · ${p.kills} abates</li>`).join('')}</ol>`;
+    }).catch(() => { const box = body.querySelector('.rank'); if (box) box.textContent = 'Mural indisponível agora.'; });
   }
 
   // ---------------- outros jogadores ----------------
