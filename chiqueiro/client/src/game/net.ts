@@ -3,8 +3,20 @@ import Phaser from 'phaser';
 import type { HuntEvent } from '../../../shared/hunt.ts';
 import type { CharacterView, ClientMsg, GateView, HuntView, PresenceView, ServerMsg } from '../../../shared/protocol.ts';
 
+const KEY = 'chiqueiro.identidade';
+
+/** Código de recuperação = a identidade local. Permite levar o personagem para outro aparelho. */
+export function identityToken() { return token(); }
+
+export function useIdentity(code: string) {
+  const t = code.trim();
+  if (!/^[\w-]{16,128}$/.test(t)) return 'Código inválido.';
+  try { localStorage.setItem(KEY, t); } catch { return 'Este navegador não permite salvar o código.'; }
+  location.reload();
+  return null;
+}
+
 function token() {
-  const KEY = 'chiqueiro.identidade';
   try {
     let t = localStorage.getItem(KEY);
     if (!t) { t = crypto.randomUUID() + crypto.randomUUID(); localStorage.setItem(KEY, t); }

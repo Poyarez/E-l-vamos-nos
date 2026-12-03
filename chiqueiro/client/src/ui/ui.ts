@@ -2,7 +2,7 @@
 import { CLASS_BY_ID } from '../../../shared/classes.ts';
 import { ITEMS, RARITY, SHOP, slotOf } from '../../../shared/items.ts';
 import type { CharacterView, GateView } from '../../../shared/protocol.ts';
-import { net } from '../game/net.ts';
+import { identityToken, net, useIdentity } from '../game/net.ts';
 
 export const root = document.getElementById('ui')!;
 
@@ -96,7 +96,7 @@ export function characterPanel() {
   const c = net.character;
   if (!c) return;
   const cls = CLASS_BY_ID[c.classId];
-  panel(c.name, `
+  const body = panel(c.name, `
     <div class="npc">${classEmblem(c.classId)}<div><b>${esc(cls.name)}</b> · ${esc(cls.role)}<br>${esc(cls.tagline)}</div></div>
     <div class="stats">
       <div class="stat"><span>Nível</span><b>${c.level}</b></div>
@@ -107,8 +107,26 @@ export function characterPanel() {
       <div class="stat"><span>Abates</span><b>${c.kills}</b></div>
     </div>
     <div class="skillbox"><b>${esc(cls.skill.name)}</b><br>${esc(cls.skill.description)} <small>(recarga ${cls.skill.cooldownMs / 1000}s)</small></div>
-    <p><b>Arma:</b> ${esc(c.equipped.arma ? ITEMS[c.equipped.arma].name : 'mãos limpas')} · <b>Armadura:</b> ${esc(c.equipped.armadura ? ITEMS[c.equipped.armadura].name : 'túnica de classe')}</p>`,
+    <p><b>Arma:</b> ${esc(c.equipped.arma ? ITEMS[c.equipped.arma].name : 'mãos limpas')} · <b>Armadura:</b> ${esc(c.equipped.armadura ? ITEMS[c.equipped.armadura].name : 'túnica de classe')}</p>
+    <details class="recover"><summary>📱 Jogar em outro aparelho</summary>
+      <p>Seu porquinho fica salvo neste navegador. Para continuar no celular ou em outro PC, copie o código e use “Já tenho um porquinho” na tela de criação.
+      <b>Não mostre este código na live:</b> quem tiver o código controla o seu personagem.</p>
+      <div class="row"><button class="btn paper" data-rec="show">Mostrar código</button><button class="btn paper" data-rec="copy">Copiar</button><button class="btn paper" data-rec="use">Usar outro código</button></div>
+      <input class="code" readonly hidden aria-label="Código de recuperação"></details>`,
   `Aventureiro registrado via ${c.platform === 'local' ? 'identidade local (login Twitch/Kick chega na Fase 6)' : c.platform}`);
+  body.addEventListener('click', async (e) => {
+    const a = (e.target as HTMLElement).closest<HTMLElement>('[data-rec]')?.dataset.rec;
+    const input = body.querySelector<HTMLInputElement>('.code')!;
+    if (a === 'show') { input.value = identityToken(); input.hidden = !input.hidden; }
+    if (a === 'copy') {
+      try { await navigator.clipboard.writeText(identityToken()); toast('Código copiado. Guarde em lugar seguro!', 'gold'); }
+      catch { input.value = identityToken(); input.hidden = false; input.select(); toast('Selecione e copie o código.', 'err'); }
+    }
+    if (a === 'use') {
+      const code = prompt('Cole o código do porquinho que você quer usar neste aparelho (o atual continua salvo no código dele):');
+      if (code) { const err = useIdentity(code); if (err) toast(err, 'err'); }
+    }
+  });
 }
 
 export function inventoryPanel() {

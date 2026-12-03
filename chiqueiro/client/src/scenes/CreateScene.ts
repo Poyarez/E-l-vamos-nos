@@ -4,7 +4,7 @@ import { CLASSES, CLASS_BY_ID, type ClassId } from '../../../shared/classes.ts';
 import { validateName } from '../../../shared/rules.ts';
 import { S, SKIN_COLORS, SKIN_NAMES } from '../pack/assets.ts';
 import { playMusic } from '../pack/music.ts';
-import { net } from '../game/net.ts';
+import { net, useIdentity } from '../game/net.ts';
 import { Pig } from '../game/Pig.ts';
 import { esc, mount, toast } from '../ui/ui.ts';
 import { castFx } from '../game/fx.ts';
@@ -49,6 +49,7 @@ export class CreateScene extends Phaser.Scene {
       <div class="skillbox" id="desc"></div>
       <label class="f">Cor do pelo</label><div class="swatches" role="group" aria-label="Cor">${SKIN_COLORS.map((s, i) => `<button class="sw" data-s="${i}" style="background:${s}" title="${SKIN_NAMES[i]}" aria-label="${SKIN_NAMES[i]}" aria-pressed="false"></button>`).join('')}</div>
       <button class="btn" id="go" style="width:100%;font-size:20px">Entrar na Vila do Chiqueiro</button>
+      <button class="linkbtn" id="rec">Já tenho um porquinho em outro aparelho</button>
     </div></div>`);
 
     const refresh = () => {
@@ -63,6 +64,10 @@ export class CreateScene extends Phaser.Scene {
       if (!b) return;
       if (b.dataset.c) { state.classId = b.dataset.c as ClassId; refresh(); showOff(); }
       if (b.dataset.s) { state.skin = Number(b.dataset.s); refresh(); }
+      if (b.id === 'rec') {
+        const code = prompt('Cole o código de recuperação (fica em Personagem → Jogar em outro aparelho):');
+        if (code) { const err = useIdentity(code); if (err) toast(err, 'err'); }
+      }
       if (b.id === 'go') {
         const name = (root.querySelector('#nm') as HTMLInputElement).value.trim();
         const err = validateName(name);
