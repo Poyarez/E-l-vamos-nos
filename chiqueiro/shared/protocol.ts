@@ -23,7 +23,7 @@ export interface CharacterView {
   inventory: InventoryItem[];
 }
 
-export interface PlatformStatus { platform: 'twitch' | 'kick' | 'dev'; status: 'online' | 'offline' | 'unknown'; checkedAt: number | null; error?: string }
+export interface PlatformStatus { platform: 'twitch' | 'kick' | 'manual' | 'dev'; status: 'online' | 'offline' | 'unknown'; checkedAt: number | null; error?: string }
 export interface GateView { active: boolean; platforms: PlatformStatus[] }
 
 export interface PresenceView { id: number; name: string; classId: ClassId; appearance: Appearance; level: number; x: number; y: number; scene: 'vila' | 'caca' }
@@ -58,4 +58,5 @@ export type ServerMsg =
   | { type: 'hunt.state'; hunt: HuntView | null; reason?: string }
   | { type: 'hunt.events'; events: HuntEvent[]; hp: number; serverNow: number; skillReadyAt: number }
   | { type: 'levelup'; level: number }
+  | { type: 'notice'; text: string }
   | { type: 'error'; message: string };

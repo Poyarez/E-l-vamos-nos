@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import type { WebSocket } from 'ws';
 import { isClassId } from '../shared/classes.ts';
 import { castSkill, heal, newHunt, shiftHunt, stepHunt, type HuntEvent, type HuntState } from '../shared/hunt.ts';
-import { ITEMS, slotOf, type Slot } from '../shared/items.ts';
+import { ITEMS, RARITY, slotOf, type Slot } from '../shared/items.ts';
 import { addXp, statsFor, validateName, xpToNext, type Rng } from '../shared/rules.ts';
 import { REGION_BY_ID } from '../shared/world.ts';
 import type { Appearance, CharacterView, ClientMsg, HuntView, PresenceView, ServerMsg } from '../shared/protocol.ts';
@@ -27,12 +27,21 @@ interface LiveChar {
 
 interface Session { ws: WebSocket; platform: string | null; pid: string | null; char: LiveChar | null; recent: number[] }
 
+export interface FeedEntry { id: number; at: number; kind: 'join' | 'level' | 'loot' | 'ko' | 'live' | 'info'; text: string }
+
 export interface GameOptions { db: Db; gate: LiveGate; rng?: Rng; now?: () => number; devGate?: boolean; log?: (...a: unknown[]) => void }
 
 export function createGame({ db, gate, rng = Math.random, now = Date.now, devGate = false, log = console.log }: GameOptions) {
   const sessions = new Map<WebSocket, Session>();
   const chars = new Map<number, LiveChar>();
   let presenceDirty = false;
+  // Mural de acontecimentos (overlay do OBS e painel admin). Só memória: some ao reiniciar.
+  const feed: FeedEntry[] = [];
+  let feedSeq = 0;
+  const announce = (kind: FeedEntry['kind'], text: string) => {
+    feed.push({ id: ++feedSeq, at: now(), kind, text });
+    if (feed.length > 50) feed.shift();
+  };
 
   const send = (ws: WebSocket, msg: ServerMsg) => { if (ws.readyState === 1) ws.send(JSON.stringify(msg)); };
   const toChar = (c: LiveChar, msg: ServerMsg) => { for (const ws of c.sockets) send(ws, msg); };
@@ -108,6 +117,10 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
       r.kills++;
       r.gold += e.gold;
       db.tx(() => { for (const it of e.loot) db.addItem(r.id, it); });
+      for (const it of e.loot) {
+        const rar = ITEMS[it].rarity;
+        if (rar !== 'comum' && rar !== 'incomum') announce('loot', `${r.name} encontrou ${ITEMS[it].name} (${RARITY[rar].name})!`);
+      }
       const res = addXp(r.level, r.xp, e.xp);
       r.xp = res.xp;
       if (res.levelsGained) {
@@ -116,6 +129,7 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
         c.hunt.hp += s.maxHp - c.hunt.stats.maxHp;
         c.hunt.stats = s;
         toChar(c, { type: 'levelup', level: r.level });
+        announce('level', `${r.name} chegou ao nível ${r.level}!`);
         presenceDirty = true;
       }
     }
@@ -125,6 +139,7 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
       persist(c);
       toChar(c, { type: 'character', character: view(c) });
     }
+    if (h.ended === 'derrota') announce('ko', `${c.row.name} foi nocauteado em ${REGION_BY_ID[h.regionId].name}.`);
     if (h.ended === 'derrota') endHunt(c, 'Você foi nocauteado e carregado de volta à vila. Seu progresso está salvo.');
   }
 
@@ -179,6 +194,7 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
       const c = load(db.findByIdentity(s.platform!, s.pid)!);
       attach(s, c);
       log(`[jogo] novo personagem: ${name} (${msg.classId})`);
+      announce('join', `${name} chegou ao Chiqueiro!`);
       return send(ws, { type: 'character', character: view(c) });
     }
 
@@ -248,6 +264,19 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
 
   return {
     tick,
+    /** Estado público (sem identidades) para o overlay do OBS. */
+    overlay(since = 0) {
+      return {
+        gate: gate.view(),
+        online: presence().map(({ name, classId, level, scene, appearance }) => ({ name, classId, level, scene, skin: appearance.skin })),
+        feed: feed.filter((f) => f.id > since),
+        top: db.top(10).map((r) => ({ name: r.name, classId: r.class_id, level: r.level, kills: r.kills })),
+        total: db.countCharacters(),
+        last: feedSeq,
+      };
+    },
+    announce,
+    broadcastNotice(text: string) { broadcast({ type: 'notice', text }); },
     connect(ws: WebSocket) {
       const s: Session = { ws, platform: null, pid: null, char: null, recent: [] };
       sessions.set(ws, s);
@@ -270,7 +299,10 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
         if (!c.sockets.size && !c.hunt) { persist(c); chars.delete(c.row.id); }
       });
     },
-    onGateChange() { broadcast({ type: 'gate', gate: gate.view() }); },
+    onGateChange() {
+      broadcast({ type: 'gate', gate: gate.view() });
+      announce('live', gate.isActive() ? 'A live começou: o mundo acordou!' : 'A live acabou: o mundo dorme até a próxima.');
+    },
     saveAll() { for (const c of chars.values()) persist(c); },
   };
 }

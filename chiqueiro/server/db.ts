@@ -43,6 +43,8 @@ const MIGRATIONS = [
      status TEXT NOT NULL,
      error TEXT
    );`,
+  `CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+   CREATE INDEX characters_rank ON characters(level DESC, xp DESC);`,
 ];
 
 export type Db = ReturnType<typeof openDb>;
@@ -71,6 +73,11 @@ export function openDb(path: string) {
     invInsert: db.prepare('INSERT INTO inventory (character_id, item_id, qty) VALUES (?, ?, ?)'),
     invDelete: db.prepare('DELETE FROM inventory WHERE id = ?'),
     invSetEquipped: db.prepare('UPDATE inventory SET equipped = ? WHERE id = ?'),
+    getSetting: db.prepare('SELECT value FROM settings WHERE key = ?'),
+    setSetting: db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value'),
+    delSetting: db.prepare('DELETE FROM settings WHERE key = ?'),
+    top: db.prepare('SELECT id, name, class_id, level, xp, kills FROM characters ORDER BY level DESC, xp DESC, id ASC LIMIT ?'),
+    count: db.prepare('SELECT COUNT(*) AS n FROM characters'),
     gateLog: db.prepare('INSERT INTO livegate_log (platform, status, error) VALUES (?, ?, ?)'),
   };
 
@@ -123,6 +130,10 @@ export function openDb(path: string) {
     },
     setEquipped: (invId: number, on: boolean) => q.invSetEquipped.run(on ? 1 : 0, invId),
     logGate: (platform: string, status: string, error: string | null) => q.gateLog.run(platform, status, error),
+    getSetting: (key: string) => (q.getSetting.get(key) as { value: string } | undefined)?.value ?? null,
+    setSetting: (key: string, value: string | null) => { if (value === null) q.delSetting.run(key); else q.setSetting.run(key, value); },
+    top: (n: number) => q.top.all(n) as { id: number; name: string; class_id: ClassId; level: number; xp: number; kills: number }[],
+    countCharacters: () => (q.count.get() as { n: number }).n,
     close: () => db.close(),
   };
 }

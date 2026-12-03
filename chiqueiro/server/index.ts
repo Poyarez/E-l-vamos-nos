@@ -1,5 +1,6 @@
 // Ponto de entrada: HTTP (arquivos do cliente) + WebSocket (/ws) + LiveGate + loop do jogo.
-import { createServer } from 'node:http';
+import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
+import { timingSafeEqual, createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -7,6 +8,8 @@ import { WebSocketServer } from 'ws';
 import { openDb } from './db.ts';
 import { createGame } from './game.ts';
 import { LiveGate, devSource, type LiveSource } from './livegate.ts';
+import { manualSource, sourcesFromEnv } from './platforms.ts';
+import { startBackups } from './backup.ts';
 import type { Rng } from '../shared/rules.ts';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
@@ -24,24 +27,83 @@ export interface ServerOptions {
   gatePollMs?: number;
   rng?: Rng;
   quiet?: boolean;
+  /** Senha do painel /admin (chave manual da live). Sem ela, o painel fica desligado. */
+  adminToken?: string;
+  backupDir?: string;
+}
+
+const MANUAL_MAX_MS = (Number(process.env.MANUAL_LIVE_MAX_HOURS) || 8) * 3600_000;
+
+const json = (res: ServerResponse, code: number, body: unknown) => {
+  res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
+  res.end(JSON.stringify(body));
+};
+
+async function readBody(req: IncomingMessage, max = 1024) {
+  let size = 0; const parts: Buffer[] = [];
+  for await (const chunk of req) { size += (chunk as Buffer).length; if (size > max) throw new Error('grande demais'); parts.push(chunk as Buffer); }
+  return Buffer.concat(parts).toString('utf8');
+}
+
+/** Compara em tempo constante (hash dos dois lados para igualar o tamanho). */
+function sameSecret(a: string, b: string) {
+  const h = (x: string) => createHash('sha256').update(x).digest();
+  return timingSafeEqual(h(a), h(b));
 }
 
 export async function startServer(o: ServerOptions = {}) {
   const log = o.quiet ? () => {} : console.log;
   const db = openDb(o.dbPath ?? join(ROOT, 'data', 'chiqueiro.db'));
   const devMode = process.env.LIVEGATE_DEV !== undefined;
-  // Fase 6 acrescenta as fontes oficiais Twitch e Kick aqui. Sem fontes, o jogo fica pausado.
-  const sources = o.sources ?? (devMode ? [devSource(() => process.env.LIVEGATE_DEV)] : []);
+  const adminToken = o.adminToken ?? process.env.ADMIN_TOKEN ?? '';
+  if (adminToken && adminToken.length < 12) throw new Error('ADMIN_TOKEN precisa ter pelo menos 12 caracteres.');
+  const manual = adminToken ? manualSource({
+    get: () => { const v = db.getSetting('manual_live_since'); return v === null ? null : Number(v); },
+    set: (v) => db.setSetting('manual_live_since', v === null ? null : String(v)),
+  }, MANUAL_MAX_MS) : null;
+  // Sem nenhuma fonte, o jogo fica pausado (regra do LiveGate).
+  const fromEnv = o.sources ? { sources: o.sources, missing: [] } : sourcesFromEnv(process.env);
+  const sources = [...fromEnv.sources, ...(manual ? [manual.source] : []), ...(devMode && !o.sources ? [devSource(() => process.env.LIVEGATE_DEV)] : [])];
+  for (const m of fromEnv.missing) log(`[livegate] ${m} não configurada.`);
   const gate = new LiveGate(sources, (p, s, e) => { db.logGate(p, s, e); log(`[livegate] ${p}: ${s}${e ? ` (${e})` : ''}`); });
   const game = createGame({ db, gate, rng: o.rng, devGate: sources.some((s) => s.platform === 'dev'), log });
   gate.onChange(() => game.onGateChange());
 
   const http = createServer(async (req, res) => {
     const url = new URL(req.url ?? '/', 'http://x');
-    if (url.pathname === '/health') { res.writeHead(200, { 'content-type': 'application/json' }); return res.end(JSON.stringify({ ok: true, gate: gate.view() })); }
-    const path = normalize(join(DIST, url.pathname === '/' ? 'index.html' : decodeURIComponent(url.pathname)));
-    if (!path.startsWith(DIST)) { res.writeHead(403); return res.end(); }
+    if (url.pathname === '/health') return json(res, 200, { ok: true, gate: gate.view() });
+    if (url.pathname === '/api/overlay') {
+      res.setHeader('access-control-allow-origin', '*');
+      return json(res, 200, game.overlay(Number(url.searchParams.get('since')) || 0));
+    }
+    if (url.pathname.startsWith('/api/admin/')) {
+      const auth = req.headers.authorization ?? '';
+      if (!manual) return json(res, 404, { error: 'Painel desligado: defina ADMIN_TOKEN no servidor.' });
+      if (!auth.startsWith('Bearer ') || !sameSecret(auth.slice(7), adminToken)) return json(res, 401, { error: 'Senha incorreta.' });
+      const status = () => ({ ...game.overlay(), manualSince: manual.since(), manualMaxHours: MANUAL_MAX_MS / 3600_000, missing: fromEnv.missing });
+      if (url.pathname === '/api/admin/status' && req.method === 'GET') return json(res, 200, status());
+      if (url.pathname === '/api/admin/live' && req.method === 'POST') {
+        let on: unknown;
+        try { on = JSON.parse(await readBody(req)).on; } catch { return json(res, 400, { error: 'Corpo inválido.' }); }
+        if (typeof on !== 'boolean') return json(res, 400, { error: 'Envie {"on": true|false}.' });
+        manual.set(on);
+        log(`[admin] chave manual da live: ${on ? 'LIGADA' : 'desligada'}`);
+        await gate.poll();
+        return json(res, 200, status());
+      }
+      if (url.pathname === '/api/admin/announce' && req.method === 'POST') {
+        let text: unknown;
+        try { text = JSON.parse(await readBody(req)).text; } catch { return json(res, 400, { error: 'Corpo inválido.' }); }
+        if (typeof text !== 'string' || !text.trim() || text.length > 140) return json(res, 400, { error: 'Aviso de 1 a 140 caracteres.' });
+        game.announce('info', text.trim());
+        game.broadcastNotice(text.trim());
+        return json(res, 200, status());
+      }
+      return json(res, 404, { error: 'Rota desconhecida.' });
+    }
     try {
+      const path = normalize(join(DIST, url.pathname === '/' ? 'index.html' : decodeURIComponent(url.pathname)));
+      if (!path.startsWith(DIST)) { res.writeHead(403); return res.end(); }
       const body = await readFile(path);
       res.writeHead(200, { 'content-type': TYPES[extname(path)] ?? 'application/octet-stream' });
       res.end(body);
@@ -57,15 +119,17 @@ export async function startServer(o: ServerOptions = {}) {
   gate.start(o.gatePollMs ?? 30_000);
   const loop = setInterval(game.tick, o.tickMs ?? 200);
   const autosave = setInterval(game.saveAll, 30_000);
+  const backups = o.dbPath === ':memory:' ? null : startBackups(db, o.backupDir ?? join(ROOT, 'data', 'backups'), log);
 
   await new Promise<void>((r) => http.listen(o.port ?? 8787, r));
   const port = (http.address() as { port: number }).port;
   log(`[servidor] Chiqueiro RPG Idle em http://localhost:${port}  (LiveGate: ${sources.map((s) => s.platform).join(', ') || 'sem fontes — jogo pausado'})`);
+  if (manual) log(`[servidor] painel do streamer: http://localhost:${port}/admin.html · overlay do OBS: http://localhost:${port}/overlay.html`);
 
   return {
     port, gate, db,
     async close() {
-      clearInterval(loop); clearInterval(autosave); gate.stop();
+      clearInterval(loop); clearInterval(autosave); gate.stop(); backups?.stop();
       game.saveAll();
       for (const c of wss.clients) c.terminate();
       await new Promise((r) => wss.close(r));

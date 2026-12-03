@@ -6,9 +6,10 @@
   "description": "Chiqueiro RPG Idle — MMORPG idle comunitário das lives do Poyarex",
   "scripts": {
     "dev:client": "vite",
-    "dev:server": "node --watch server/index.ts",
+    "dev:server": "node --env-file-if-exists=.env --watch server/index.ts",
     "build": "vite build",
-    "start": "node server/index.ts",
+    "start": "node --env-file-if-exists=.env server/index.ts",
+    "live": "npm run build && npm start",
     "typecheck": "tsc --noEmit",
     "test": "node --test --test-reporter=spec \"tests/*.test.ts\""
   },

@@ -29,6 +29,7 @@ export function toast(msg: string, kind: '' | 'err' | 'gold' = '') {
   setTimeout(() => t.remove(), 3200);
 }
 net.on('error', (m: { message: string }) => toast(m.message, 'err'));
+net.on('notice', (m: { text: string }) => toast(`📣 ${m.text}`, 'gold'));
 
 // ---------- painéis ----------
 let open: HTMLElement | null = null;
@@ -82,7 +83,7 @@ function renderCard(card: HTMLElement, c: CharacterView | null) {
     <div class="hud-gold">🪙 ${c.gold} ouro · ⚔ ${c.kills} abates</div></div>`;
 }
 
-const PLATFORM_NAME = { twitch: 'Twitch', kick: 'Kick', dev: 'Dev (servidor)' } as const;
+const PLATFORM_NAME = { twitch: 'Twitch', kick: 'Kick', manual: 'Chave do streamer', dev: 'Dev (servidor)' } as const;
 function renderGate(box: HTMLElement, g: GateView, dev: boolean) {
   const chips = g.platforms.map((p) => `<span class="chip ${p.platform} ${p.status}" title="${esc(p.error ?? '')}">${PLATFORM_NAME[p.platform]}: ${p.status === 'online' ? 'ao vivo' : p.status === 'offline' ? 'offline' : 'sem resposta'}</span>`).join('');
   box.innerHTML = `<div class="gate-main ${g.active ? 'on' : 'off'}"><span class="gate-dot"></span>${g.active ? 'AO VIVO · mundo ativo' : 'Live offline · progresso pausado'}</div>
