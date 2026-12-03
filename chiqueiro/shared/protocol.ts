@@ -57,7 +57,7 @@ export type ServerMsg =
   | { type: 'character'; character: CharacterView }
   | { type: 'gate'; gate: GateView }
   | { type: 'presence'; players: PresenceView[] }
-  | { type: 'hunt.state'; hunt: HuntView | null; reason?: string }
+  | { type: 'hunt.state'; hunt: HuntView | null; reason?: string; restUntil?: number }
   | { type: 'hunt.events'; events: HuntEvent[]; hp: number; serverNow: number; skillReadyAt: number }
   | { type: 'levelup'; level: number }
   | { type: 'notice'; text: string }

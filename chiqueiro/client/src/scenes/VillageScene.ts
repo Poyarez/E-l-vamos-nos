@@ -78,8 +78,21 @@ export class VillageScene extends Phaser.Scene {
     net.on('character', onChar);
     net.on('hunt.state', onHunt);
     this.syncOthers(net.players);
+    // Descanso após nocaute: contagem e opção de ficar na vila.
+    const rest = mount('<div class="rest" role="status" hidden></div>');
+    rest.addEventListener('click', (e) => { if ((e.target as HTMLElement).closest('button')) net.send({ type: 'hunt.stop' }); });
+    const drawRest = () => {
+      rest.hidden = !net.restUntil;
+      if (!net.restUntil) return;
+      const left = Math.ceil((net.restUntil - net.serverNow()) / 1000);
+      const msg = left > 0 ? `💤 Descansando… volta à caçada em ${left} s` : net.gate.active ? '⚔ Voltando à caçada…' : '💤 Volta à caçada quando a live voltar';
+      if (rest.dataset.msg !== msg) { rest.dataset.msg = msg; rest.innerHTML = `<span>${msg}</span><button class="btn paper">Ficar na vila</button>`; }
+    };
+    drawRest();
+    const restTimer = this.time.addEvent({ delay: 500, loop: true, callback: drawRest });
     this.events.once('shutdown', () => {
       net.off('presence', onPresence); net.off('character', onChar); net.off('hunt.state', onHunt);
+      restTimer.remove(); rest.remove();
       unHud(); this.prompt.remove(); mute.remove(); closePanel(); this.others.clear();
     });
   }
@@ -307,7 +320,7 @@ export class VillageScene extends Phaser.Scene {
       <div class="regions">${REGIONS.map((r) => {
         const locked = !r.playable || c.level < r.minLevel;
         const why = !r.playable ? 'Em construção' : c.level < r.minLevel ? `Nível ${r.minLevel}` : 'Aberta';
-        return `<div class="region ${locked ? 'locked' : ''}"><div class="grow"><h3>${esc(r.name)}</h3><p>${esc(r.description)}</p></div>
+        return `<div class="region ${locked ? 'locked' : ''}"><div class="grow"><h3>${esc(r.name)}</h3><p>${r.playable ? `<b>Nível ${r.minLevel}+</b> · ` : ''}${esc(r.description)}</p></div>
           ${locked ? `<span class="tag">${why}</span>` : `<button class="btn green" data-r="${r.id}" ${net.gate.active ? '' : 'disabled'}>Caçar</button>`}</div>`;
       }).join('')}</div>`, 'Escolha para onde o portal vai te levar.');
     body.addEventListener('click', (e) => {

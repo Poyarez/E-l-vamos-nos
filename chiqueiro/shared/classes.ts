@@ -66,7 +66,7 @@ export const CLASSES: ClassDef[] = [
     skill: { name: 'Totem do Trovão', description: 'Raios caem sobre todos os inimigos.', kind: 'area', power: 1.5, cooldownMs: 10000 } }),
   C({ id: 'mago', name: 'Mago', role: 'Dano', style: 'magia',
     tagline: 'Estudou nove anos para esquentar a lavagem com o olhar.',
-    base: { hp: 85, atk: 14, def: 3 }, perLevel: { hp: 9, atk: 2.8, def: 0.7 }, attackMs: 1500, critChance: 0.07,
+    base: { hp: 100, atk: 14, def: 4 }, perLevel: { hp: 12, atk: 2.8, def: 0.9 }, attackMs: 1500, critChance: 0.07,
     colors: { tunic: '#283653', trim: '#E9B95E', accent: '#5b7bd5' }, gear: { head: 'chapeu_pontudo', weapon: 'varinha' },
     skill: { name: 'Bola de Fogo Defumada', description: 'Uma explosão de fogo que causa dano enorme.', kind: 'golpe', power: 3.2, cooldownMs: 10000 } }),
   C({ id: 'bruxo', name: 'Bruxo', role: 'Dano', style: 'magia',

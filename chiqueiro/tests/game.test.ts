@@ -1,0 +1,67 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { openDb } from '../server/db.ts';
+import { createGame, REST_MS } from '../server/game.ts';
+import { LiveGate } from '../server/livegate.ts';
+import { seededRng } from '../shared/rules.ts';
+import type { ServerMsg } from '../shared/protocol.ts';
+import type { WebSocket } from 'ws';
+
+/** WebSocket falso: guarda o que o servidor envia e permite simular mensagens. */
+function fakeWs() {
+  const inbox: ServerMsg[] = [];
+  const on: Record<string, (d?: unknown) => void> = {};
+  const ws = { readyState: 1, send: (s: string) => inbox.push(JSON.parse(s)), on: (ev: string, fn: (d?: unknown) => void) => { on[ev] = fn; } };
+  return { ws: ws as unknown as WebSocket, inbox, msg: (m: object) => on.message(JSON.stringify(m)), close: () => on.close() };
+}
+
+test('nocaute: descansa e volta sozinho à mesma região, mesmo com a aba fechada; "ficar na vila" cancela', async () => {
+  let t = 1_000_000;
+  const db = openDb(':memory:');
+  const gate = new LiveGate([{ platform: 'twitch', check: async () => true }]);
+  await gate.poll();
+  const game = createGame({ db, gate, rng: seededRng(11), now: () => t, log: () => {} });
+  const a = fakeWs();
+  game.connect(a.ws);
+  // caçador nível 5 recém-chegado às Minas: cai em poucos minutos
+  db.createCharacter('local', createHash('sha256').update('token-do-teste-de-nocaute-123').digest('hex'), 'Frágil', 'cacador', { skin: 0, eyes: 0 });
+  db.raw.exec('UPDATE characters SET level = 5');
+  a.msg({ type: 'hello', token: 'token-do-teste-de-nocaute-123' });
+  a.msg({ type: 'hunt.start', regionId: 'minas_esquecidas' });
+  const restOf = () => a.inbox.find((m) => m.type === 'hunt.state' && !m.hunt && m.restUntil) as Extract<ServerMsg, { type: 'hunt.state' }> | undefined;
+  for (let i = 0; i < 30_000 && !restOf(); i++) { t += 200; game.tick(); }
+  const ko = restOf();
+  assert.ok(ko, 'deveria ser nocauteado em algum momento');
+  assert.equal(ko.restUntil, t + REST_MS);
+  const before = a.inbox.length;
+  for (let i = 0; i < REST_MS / 200 - 1; i++) { t += 200; game.tick(); }
+  assert.ok(!a.inbox.slice(before).some((m) => m.type === 'hunt.state' && m.hunt), 'ainda descansando');
+  t += 400; game.tick();
+  const back = a.inbox.slice(before).find((m) => m.type === 'hunt.state' && m.hunt) as Extract<ServerMsg, { type: 'hunt.state' }>;
+  assert.equal(back?.hunt?.regionId, 'minas_esquecidas');
+  assert.equal(back.hunt!.hp, back.hunt!.maxHp, 'volta com a vida cheia');
+
+  // aba fechada: o próximo nocaute também volta sozinho (o abate continua contando)
+  a.close();
+  const kos = () => game.overlay().feed.filter((f) => f.kind === 'ko').length;
+  const k0 = kos();
+  for (let i = 0; i < 30_000 && kos() === k0; i++) { t += 200; game.tick(); }
+  assert.equal(kos(), k0 + 1);
+  game.saveAll();
+  const kills0 = db.top(1)[0].kills;
+  for (let i = 0; i < (REST_MS + 60_000) / 200; i++) { t += 200; game.tick(); }
+  game.saveAll();
+  assert.ok(db.top(1)[0].kills > kills0, 'voltou a caçar sozinho');
+
+  // reconecta e pede para ficar na vila
+  const b = fakeWs();
+  game.connect(b.ws);
+  b.msg({ type: 'hello', token: 'token-do-teste-de-nocaute-123' });
+  b.msg({ type: 'hunt.stop' });
+  assert.ok(b.inbox.some((m) => m.type === 'hunt.state' && !m.hunt && !m.restUntil));
+  const n = b.inbox.length;
+  for (let i = 0; i < 1000; i++) { t += 200; game.tick(); }
+  assert.ok(!b.inbox.slice(n).some((m) => m.type === 'hunt.state' && m.hunt), 'não volta sozinho depois de parar');
+  db.close();
+});

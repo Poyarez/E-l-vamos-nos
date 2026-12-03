@@ -15,7 +15,7 @@ import { esc, mount, mountHud, toast } from '../ui/ui.ts';
 const GROUND = 620;
 const PX = S;
 const SLOTS = [800, 980, 1150];
-const SIZE: Record<string, number> = { lodinho: 1.4, cogumelo_bravo: 1.4, lodo_anciao: 0.85 };
+const SIZE: Record<string, number> = { lodinho: 1.4, cogumelo_bravo: 1.4, lodo_anciao: 0.85, toupeira: 1.5, morcego: 1.4, caveira: 1.5, ciclope: 2.5 };
 
 interface Mon { uid: number; defId: string; hp: number; maxHp: number; sprite: Phaser.GameObjects.Sprite; bar: Phaser.GameObjects.Graphics; name: Phaser.GameObjects.Text; homeX: number; dead: boolean }
 
@@ -38,13 +38,14 @@ export class HuntScene extends Phaser.Scene {
     const c = net.character;
     if (!h || !c) { this.scene.start('village'); return; }
 
-    this.buildForest();
-    playMusic(this, 'music-forest');
+    const mine = h.regionId === 'minas_esquecidas';
+    if (mine) this.buildMine(); else this.buildForest();
+    playMusic(this, mine ? 'music-cave' : 'music-forest');
     this.add.particles(0, 0, 'fx-glow', {
-      x: { min: 0, max: 1280 }, y: { min: 120, max: 640 }, lifespan: 4000, frequency: 180, speedX: { min: -20, max: 20 }, speedY: { min: -20, max: 10 },
-      scale: { start: 0.14, end: 0.04 }, alpha: { start: 0, end: 0.9 }, blendMode: 'ADD', tint: [0xd9ff9a, 0x9affe0],
+      x: { min: 0, max: 1280 }, y: { min: 120, max: 640 }, lifespan: 4000, frequency: mine ? 260 : 180, speedX: { min: -20, max: 20 }, speedY: { min: -20, max: 10 },
+      scale: { start: 0.14, end: 0.04 }, alpha: { start: 0, end: 0.9 }, blendMode: 'ADD', tint: mine ? [0x9ad8ff, 0xffd59a] : [0xd9ff9a, 0x9affe0],
     }).setDepth(900);
-    this.add.particles(0, 0, 'fx-leaf', {
+    if (!mine) this.add.particles(0, 0, 'fx-leaf', {
       frame: 0, x: { min: 0, max: 1280 }, y: -10, lifespan: 9000, frequency: 700, speedY: { min: 30, max: 60 }, speedX: { min: -30, max: 30 }, scale: PX, rotate: { min: 0, max: 360 },
     }).setDepth(900);
 
@@ -58,8 +59,10 @@ export class HuntScene extends Phaser.Scene {
     const unHud = mountHud({ menu: false });
     this.applyState(h);
 
+    this.queue.push(...net.backlog.splice(0));
+    void this.pump();
     const onEvents = (m: { events: HuntEvent[]; hp: number; skillReadyAt: number }) => {
-      this.queue.push(...m.events);
+      this.queue.push(...net.backlog.splice(0));
       this.skillReadyAt = m.skillReadyAt;
       void this.pump();
     };
@@ -150,7 +153,7 @@ export class HuntScene extends Phaser.Scene {
   }
 
   private drawBar(m: Mon) {
-    const w = m.defId === 'lodo_anciao' ? 150 : 100;
+    const w = m.defId === 'lodo_anciao' || m.defId === 'ciclope' ? 150 : 100;
     const top = m.sprite.y - m.sprite.displayHeight - 16;
     m.name.setPosition(m.homeX, top - 14);
     m.bar.clear();
@@ -206,6 +209,45 @@ export class HuntScene extends Phaser.Scene {
     for (const [x, y, c] of [[180, 420, 0x9affe0], [1090, 450, 0xc58bff], [640, 260, 0xd9ffb0]] as const) {
       const g = this.add.image(x, y, 'fx-glow').setScale(2.2).setTint(c).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0.25).setDepth(899);
       this.tweens.add({ targets: g, alpha: 0.12, duration: 1800 + x, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    }
+  }
+
+  /** Galeria das Minas Esquecidas: chão de terra batida, paredão de rocha, cristais e lampiões. */
+  private buildMine() {
+    const rnd = new Phaser.Math.RandomDataGenerator(['minas']);
+    const W = 20, H = 12;
+    const trail = (x: number, y: number) => y >= 7 && y <= 10 && x >= -1 && x <= W;
+    const data: number[][] = [];
+    for (let y = 0; y < H; y++) {
+      const row: number[] = [];
+      for (let x = 0; x < W; x++) {
+        if (!trail(x, y)) { row.push(rnd.pick([429, 429, 429, 430, 431])); continue; }
+        row.push(!trail(x, y - 1) ? 320 : !trail(x, y + 1) ? 364 : 342);
+      }
+      data.push(row);
+    }
+    const map = this.make.tilemap({ data, tileWidth: 16, tileHeight: 16 });
+    map.createLayer(0, map.addTilesetImage('floor', 'floor', 16, 16, 0, 0)!, 0, 0)!.setScale(PX).setTint(0xb8a8a0);
+    // paredão: 3 fileiras de rocha da TilesetRelief (colunas 4-6, linhas 5-7)
+    for (let x = 0; x < W; x++) for (let r = 0; r < 3; r++) {
+      const col = 4 + (x % 3);
+      for (const [ry, fy] of r === 0 ? [[0, 5], [1, 6]] : [[r + 1, 6]]) this.add.image(x * 16 * PX, ry * 16 * PX, 'relief', fy * 20 + col).setOrigin(0).setScale(PX).setTint(0x9a8a90).setDepth(1);
+    }
+    for (let x = 0; x < W; x++) this.add.image(x * 16 * PX, 4 * 16 * PX, 'relief', 7 * 20 + 4 + (x % 3)).setOrigin(0).setScale(PX).setTint(0x9a8a90).setDepth(1);
+    // cristais e caixotes encostados no paredão
+    for (const [x, f, c] of [[1.2, 28, 0x6fb2ff], [4.6, 29, 0xffffff], [9.3, 30, 0xff8a5a], [13.8, 28, 0x6fb2ff], [17.5, 31, 0xffd27a]] as const) {
+      this.add.image(x * 16 * PX, 5.6 * 16 * PX, 'dungeon', f).setOrigin(0.5, 1).setScale(PX).setDepth(2);
+      const g = this.add.image(x * 16 * PX, 5.1 * 16 * PX, 'fx-glow').setScale(1.6).setTint(c).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0.35).setDepth(899);
+      this.tweens.add({ targets: g, alpha: 0.15, duration: 1400 + x * 90, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    }
+    for (const x of [6.8, 15.6]) this.add.image(x * 16 * PX, 5.8 * 16 * PX, 'dungeon', 14).setOrigin(0.5, 1).setScale(PX).setDepth(2);
+    // escuridão nas bordas
+    const shade = this.add.graphics().setDepth(990);
+    for (let i = 0; i < 10; i++) {
+      shade.fillStyle(0x0a0710, 0.06);
+      shade.fillRect(0, 0, 1280, 40 + i * 8);
+      shade.fillRect(0, 0, 30 + i * 14, 720);
+      shade.fillRect(1280 - 30 - i * 14, 0, 30 + i * 14, 720);
     }
   }
 

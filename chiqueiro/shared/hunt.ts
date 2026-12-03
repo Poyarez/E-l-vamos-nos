@@ -6,7 +6,7 @@ import { pickWeighted, rollDamage, rollInt, rollLoot, type Rng, type Stats } fro
 
 export const WAVE_DELAY_MS = 1800;
 export const AUTO_SKILL_DELAY_MS = 6000; // sem interação, a habilidade dispara sozinha após esse atraso
-export const WAVE_REGEN = 0.12;
+export const WAVE_REGEN = 0.3;
 
 export interface HuntMonster { uid: number; defId: string; hp: number; maxHp: number; nextAt: number }
 

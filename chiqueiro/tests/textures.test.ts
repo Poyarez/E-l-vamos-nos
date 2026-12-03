@@ -29,5 +29,7 @@ test('monstros, tiles, efeitos e músicas usados pelo jogo existem', () => {
   assert.deepEqual(size('monsters/slime.png'), [64, 64]);
   assert.deepEqual(size('monsters/giantslime_idle.png'), [310, 52]);
   for (const f of ['tiles/floor.png', 'tiles/nature.png', 'tiles/house.png', 'fx/slash.png', 'fx/fireball.png', 'fx/thunder.png', 'items/potion.png', 'items/coin.png']) size(f);
-  for (const f of ['audio/village.ogg', 'audio/forest.ogg']) assert.ok(existsSync(new URL(f, PACK)), f);
+  for (const f of ['monsters/mole.png', 'monsters/bat.png', 'monsters/skull.png', 'monsters/cyclope.png']) assert.deepEqual(size(f), [64, 64], f);
+  for (const f of ['tiles/relief.png', 'tiles/dungeon.png']) size(f);
+  for (const f of ['audio/village.ogg', 'audio/forest.ogg', 'audio/cave.ogg']) assert.ok(existsSync(new URL(f, PACK)), f);
 });

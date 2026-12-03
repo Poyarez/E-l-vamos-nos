@@ -58,6 +58,12 @@ def main():
         'monsters/mushroom.png': 'Actor/Monster/Mushroom/mushroom.png',
         'monsters/giantslime_idle.png': 'Actor/Boss/GiantSlime/Idle.png',
         'monsters/giantslime_hit.png': 'Actor/Boss/GiantSlime/Hit.png',
+        'monsters/mole.png': 'Actor/Monster/Mole/Mole.png',
+        'monsters/bat.png': 'Actor/Monster/BlueBat/SpriteSheet.png',
+        'monsters/skull.png': 'Actor/Monster/Skull/SpriteSheet.png',
+        'monsters/cyclope.png': 'Actor/Monster/Cyclope/SpriteSheet.png',
+        'tiles/relief.png': 'Backgrounds/Tilesets/TilesetRelief.png',
+        'tiles/dungeon.png': 'Backgrounds/Tilesets/TilesetDungeon.png',
         'fx/slash.png': 'FX/Slash/SpriteSheetSlash01.png',
         'fx/arc.png': 'FX/Slash/SpriteSheetArc.png',
         'fx/fireball.png': 'FX/Projectile/Fireball.png',
@@ -75,6 +81,7 @@ def main():
         'items/coin.png': 'Items/Treasure/GoldCoin.png',
         'audio/village.ogg': 'Audio/Musics/36 - Village.ogg',
         'audio/forest.ogg': 'Audio/Musics/37 - Dark Forest.ogg',
+        'audio/cave.ogg': 'Audio/Musics/2 - The Cave.ogg',
     }
     for dst, src in copies.items():
         shutil.copy(pack / src, OUT / dst)

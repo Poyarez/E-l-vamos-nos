@@ -23,7 +23,11 @@ interface LiveChar {
   y: number;
   hunt: HuntState | null;
   pausedAt: number | null;
+  /** Depois de um nocaute: volta sozinho à mesma região quando `at` passar (jogo idle). */
+  rest: { regionId: string; at: number } | null;
 }
+
+export const REST_MS = 15_000;
 
 interface Session { ws: WebSocket; platform: string | null; pid: string | null; char: LiveChar | null; recent: number[] }
 
@@ -84,7 +88,7 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
   function load(row: CharacterRow): LiveChar {
     let c = chars.get(row.id);
     if (!c) {
-      c = { row, appearance: JSON.parse(row.appearance), sockets: new Set(), x: 1504, y: 1152, hunt: null, pausedAt: null };
+      c = { row, appearance: JSON.parse(row.appearance), sockets: new Set(), x: 1504, y: 1152, hunt: null, pausedAt: null, rest: null };
       chars.set(row.id, c);
     }
     return c;
@@ -102,8 +106,16 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
     c.hunt = null;
     c.pausedAt = null;
     persist(c);
-    toChar(c, { type: 'hunt.state', hunt: null, reason });
+    toChar(c, { type: 'hunt.state', hunt: null, reason, restUntil: c.rest?.at });
     presenceDirty = true;
+  }
+
+  function startHunt(c: LiveChar, regionId: string) {
+    const stats = statsFor(c.row.class_id, c.row.level, equippedOf(c.row.id));
+    c.rest = null;
+    c.hunt = newHunt(regionId, c.row.class_id, stats, stats.maxHp, now());
+    presenceDirty = true;
+    toChar(c, { type: 'hunt.state', hunt: huntView(c) });
   }
 
   /** Aplica recompensas dos eventos ao personagem e envia tudo ao dono. */
@@ -139,14 +151,18 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
       persist(c);
       toChar(c, { type: 'character', character: view(c) });
     }
-    if (h.ended === 'derrota') announce('ko', `${c.row.name} foi nocauteado em ${REGION_BY_ID[h.regionId].name}.`);
-    if (h.ended === 'derrota') endHunt(c, 'Você foi nocauteado e carregado de volta à vila. Seu progresso está salvo.');
+    if (h.ended === 'derrota') {
+      announce('ko', `${c.row.name} foi nocauteado em ${REGION_BY_ID[h.regionId].name}.`);
+      c.rest = { regionId: h.regionId, at: now() + REST_MS };
+      endHunt(c, `Nocaute! Você descansa ${REST_MS / 1000} s na vila e volta sozinho à caçada. O progresso está salvo.`);
+    }
   }
 
   function tick() {
     const t = now();
     const active = gate.isActive();
     for (const c of chars.values()) {
+      if (c.rest && t >= c.rest.at && active) startHunt(c, c.rest.regionId);
       if (!c.hunt) continue;
       if (!active) {
         if (c.pausedAt === null) { c.pausedAt = t; toChar(c, { type: 'hunt.state', hunt: huntView(c) }); }
@@ -176,6 +192,7 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
       if (row) attach(s, load(row));
       send(ws, { type: 'welcome', character: s.char ? view(s.char) : null, gate: gate.view(), players: presence(), devGate });
       if (s.char?.hunt) send(ws, { type: 'hunt.state', hunt: huntView(s.char) });
+      else if (s.char?.rest) send(ws, { type: 'hunt.state', hunt: null, restUntil: s.char.rest.at });
       return;
     }
     if (!s.pid) return fail(ws, 'Envie hello primeiro.');
@@ -216,13 +233,12 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
         if (!region.playable) return fail(ws, `${region.name} ainda está sendo construída.`);
         if (c.row.level < region.minLevel) return fail(ws, `Requer nível ${region.minLevel}.`);
         if (!gate.isActive()) return send(ws, { type: 'hunt.state', hunt: null, reason: 'O Poyarex está offline: as caçadas só acontecem durante a live.' });
-        const stats = statsFor(c.row.class_id, c.row.level, equippedOf(c.row.id));
-        c.hunt = newHunt(region.id, c.row.class_id, stats, stats.maxHp, now());
-        presenceDirty = true;
-        return toChar(c, { type: 'hunt.state', hunt: huntView(c) });
+        return startHunt(c, region.id);
       }
       case 'hunt.stop':
+        c.rest = null;
         if (c.hunt) endHunt(c);
+        else toChar(c, { type: 'hunt.state', hunt: null });
         return;
       case 'hunt.skill': {
         if (!c.hunt || c.pausedAt !== null) return;
@@ -321,7 +337,7 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
         c.sockets.delete(ws);
         presenceDirty = true;
         // A caçada continua com a aba fechada (idle); o personagem só sai da memória quando não caça.
-        if (!c.sockets.size && !c.hunt) { persist(c); chars.delete(c.row.id); }
+        if (!c.sockets.size && !c.hunt && !c.rest) { persist(c); chars.delete(c.row.id); }
       });
     },
     onGateChange() {

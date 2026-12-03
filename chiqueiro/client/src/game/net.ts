@@ -1,5 +1,6 @@
 // Conexão WebSocket com o servidor + estado compartilhado do cliente. O cliente nunca decide progresso.
 import Phaser from 'phaser';
+import type { HuntEvent } from '../../../shared/hunt.ts';
 import type { CharacterView, ClientMsg, GateView, HuntView, PresenceView, ServerMsg } from '../../../shared/protocol.ts';
 
 function token() {
@@ -19,6 +20,10 @@ class Net extends Phaser.Events.EventEmitter {
   devGate = false;
   players: PresenceView[] = [];
   hunt: HuntView | null = null;
+  /** Hora (do servidor) em que o personagem volta sozinho à caçada após um nocaute. */
+  restUntil: number | null = null;
+  /** Eventos de caçada ainda não animados: chegam antes da cena de caçada abrir (fade da vila). */
+  backlog: HuntEvent[] = [];
   connected = false;
   welcomed = false;
   /** diferença relógio do servidor − relógio local */
@@ -55,11 +60,15 @@ class Net extends Phaser.Events.EventEmitter {
       case 'presence': this.players = m.players; break;
       case 'hunt.state':
         this.hunt = m.hunt;
+        this.backlog = []; // o retrato do estado substitui os eventos anteriores
+        this.restUntil = m.hunt ? null : m.restUntil ?? null;
         if (m.hunt) this.clockSkew = m.hunt.serverNow - Date.now();
         break;
       case 'hunt.events':
         this.clockSkew = m.serverNow - Date.now();
         if (this.hunt) { this.hunt.hp = m.hp; this.hunt.skillReadyAt = m.skillReadyAt; }
+        this.backlog.push(...m.events);
+        if (this.backlog.length > 300) this.backlog.splice(0, this.backlog.length - 300);
         break;
     }
     this.emit(m.type, m);
