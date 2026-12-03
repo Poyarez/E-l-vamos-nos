@@ -2,6 +2,7 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { timingSafeEqual, createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
+import { gzipSync } from 'node:zlib';
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
@@ -16,7 +17,7 @@ const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const DIST = join(ROOT, 'client', 'dist');
 const TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml',
-  '.png': 'image/png', '.woff2': 'font/woff2', '.woff': 'font/woff', '.json': 'application/json', '.ico': 'image/x-icon',
+  '.png': 'image/png', '.ogg': 'audio/ogg', '.md': 'text/markdown; charset=utf-8', '.csv': 'text/csv; charset=utf-8', '.woff2': 'font/woff2', '.woff': 'font/woff', '.json': 'application/json', '.ico': 'image/x-icon',
 };
 
 export interface ServerOptions {
@@ -33,6 +34,9 @@ export interface ServerOptions {
 }
 
 const MANUAL_MAX_MS = (Number(process.env.MANUAL_LIVE_MAX_HOURS) || 8) * 3600_000;
+
+const GZIP = new Set(['.html', '.js', '.css', '.json', '.svg', '.md', '.csv']);
+const gzCache = new Map<string, Buffer>();
 
 const json = (res: ServerResponse, code: number, body: unknown) => {
   res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
@@ -104,8 +108,21 @@ export async function startServer(o: ServerOptions = {}) {
     try {
       const path = normalize(join(DIST, url.pathname === '/' ? 'index.html' : decodeURIComponent(url.pathname)));
       if (!path.startsWith(DIST)) { res.writeHead(403); return res.end(); }
-      const body = await readFile(path);
-      res.writeHead(200, { 'content-type': TYPES[extname(path)] ?? 'application/octet-stream' });
+      const ext = extname(path);
+      const headers: Record<string, string> = {
+        'content-type': TYPES[ext] ?? 'application/octet-stream',
+        // arquivos com hash do Vite nunca mudam; o resto (artes, páginas) revalida a cada hora
+        'cache-control': url.pathname.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : ext === '.html' ? 'no-cache' : 'public, max-age=3600',
+      };
+      let body: Buffer = await readFile(path);
+      if (GZIP.has(ext) && /\bgzip\b/.test(String(req.headers['accept-encoding'] ?? ''))) {
+        let gz = gzCache.get(path);
+        if (!gz) { gz = gzipSync(body); if (url.pathname.startsWith('/assets/')) gzCache.set(path, gz); }
+        body = gz;
+        headers['content-encoding'] = 'gzip';
+        headers.vary = 'accept-encoding';
+      }
+      res.writeHead(200, headers);
       res.end(body);
     } catch {
       res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' });
