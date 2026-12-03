@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.6.0 — 2026-12-03 (pronto para a live)
+- **LiveGate real:** Twitch (Helix) e Kick (API pública) pelo servidor, com credenciais no `.env`; **chave manual** do streamer no painel `/admin.html` (senha `ADMIN_TOKEN`, desliga sozinha após 8 h).
+- **Painel do streamer:** ligar/pausar o mundo, avisos para todos os jogadores, quem está online e mural de acontecimentos.
+- **Overlay do OBS** (`/overlay.html`): ranking com medalhas e mural (chegadas, níveis, itens raros, avisos).
+- **Loja Lavagem & Cia.:** comprar poções e equipamentos básicos, vender saque. **Mural dos Heróis** na praça.
+- **Minas Esquecidas** (nível 5+): Toupeira, Morcego, Caveira e o raro Ciclope, 8 itens novos, cenário e música próprios.
+- **Nocaute:** descansa 15 s e volta sozinho à caçada (também com a aba fechada); opção "Ficar na vila".
+- **Equilíbrio:** regeneração entre ondas 12% → 30%, mago mais resistente.
+- **Correção:** a primeira onda de monstros ficava invisível (eventos chegavam antes da cena abrir).
+- **Desempenho:** presença só com mudanças (150 jogadores: 12,7 MB/s → 0,22 MB/s), gzip e cache dos arquivos.
+- **Código de recuperação** para jogar o mesmo porquinho em outro aparelho.
+- Backups automáticos do banco, `iniciar-live.bat`/`.sh` e guia `docs/LIVE.md`. 25 testes.
+
 ## 0.5.2 — 2026-12-03
 - Tela de **Créditos** no menu da vila: Kenmi (Cute Fantasy, quando presente), Ninja Adventure (CC0) e os artistas do LPC.
 - Vitória dos porquinhos CF: parado com cara feliz (o pulo do pacote quebrava ao esticar o corpo).
