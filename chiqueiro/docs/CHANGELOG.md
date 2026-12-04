@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.16.0 — 2026-12-04
+
+- **Painel do streamer, moderação:** busca de jogador por nome (nível, ouro, abates, onde está, contas ligadas), presentes de ouro e item, banir e desbanir (o banido sai na hora e não entra nem pelo aparelho, nem pela Twitch/Kick, nem pelo !porco), e um registro das ações do painel.
+
 ## 0.15.0 — 2026-12-04
 
 - **Mascotes** (14º espaço do Inventário, 🐾): o bichinho fica ao lado do porquinho na vila (todo mundo vê) e na caçada, com bônus pequeno. Franguinha Caipira (+2% XP, 250 de ouro) e Galinha Pintadinha (+3% ouro, 600) na Lavagem & Cia.; Lodinho de Estimação (+3 de vida entre ondas, raro nos lodos do Bosque); Leitão Negro (+3% XP e ouro, cai do Rei Javali); Gato do Celeiro (+2% crítico, 30% de chance para quem deu mais dano no Chefe da Live).

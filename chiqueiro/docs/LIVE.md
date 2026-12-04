@@ -48,6 +48,8 @@ Se você já tem o **POY LIVE** no PC (`Desktop\POY LIVE\sistema\config.json` co
 - Só o mural: `overlay.html?w=feed`. Só o ranking: `overlay.html?w=rank`.
 - Posição: por padrão o ranking fica no **topo ao centro** e o mural no **meio à esquerda** (longe de minimapa, QR code e webcam). Para mudar: `overlay.html?rank=bc&feed=mr` (`tl tc tr ml mr bl bc br` = topo/meio/baixo + esquerda/centro/direita). Menor: `&zoom=0.8`.
 - Pelo painel você manda **avisos** que aparecem no jogo de todo mundo e no overlay.
+- **🔎 Jogadores:** busque um porquinho por parte do nome para ver nível, ouro, abates, onde ele está e as contas de chat ligadas. Dali você dá **ouro e/ou um item** de presente (chega na hora, ou na próxima vez que ele entrar) e pode **banir**: o porquinho sai do jogo na hora e não consegue voltar até você desbanir. O progresso dele fica guardado.
+- **📋 Registro do painel:** lista o que você fez no painel nesta sessão (presentes, banimentos, eventos, avisos). Some ao reiniciar o servidor; o terminal guarda tudo também.
 
 ## Twitch e Kick (opcional: liga o mundo sozinho)
 

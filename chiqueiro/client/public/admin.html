@@ -23,6 +23,10 @@
   ul { margin: 0; padding-left: 20px; } li { margin: 2px 0; }
   .err { color: var(--red); font-weight: 700; }
   code { background: #fff8; padding: 1px 5px; border-radius: 4px; }
+  .players { list-style: none; padding: 0; display: grid; gap: 10px; margin-top: 12px; }
+  .players li { background: #fff8; border: 2px solid var(--ink); border-radius: 10px; padding: 10px; }
+  .players .row input { width: auto; flex: 1; min-width: 110px; }
+  .players button { padding: 8px 12px; }
 </style>
 </head>
 <body>
@@ -72,6 +76,16 @@
       <ul id="online"></ul>
     </section>
     <section>
+      <h2>🔎 Jogadores</h2>
+      <form id="pf" class="row"><input id="pq" maxlength="20" placeholder="Parte do nome do porquinho" style="flex:1" required><button>Buscar</button></form>
+      <ul id="players" class="players"></ul>
+      <datalist id="itemlist"></datalist>
+    </section>
+    <section>
+      <h2>📋 Registro do painel</h2>
+      <ul id="alog"></ul>
+    </section>
+    <section>
       <h2>Acontecimentos</h2>
       <ul id="feed"></ul>
     </section>
@@ -117,6 +131,7 @@
     $('on').disabled = !!s.manualSince; $('off').disabled = !s.manualSince;
     $('n').textContent = s.online.length; $('total').textContent = s.total;
     $('online').innerHTML = s.online.map((p) => `<li>${esc(p.name)} · Nv ${p.level} · ${p.scene === 'caca' ? 'caçando' : 'na vila'}</li>`).join('') || '<li class="muted">ninguém</li>';
+    $('alog').innerHTML = s.adminLog.slice().reverse().map((f) => `<li><span class="muted">${new Date(f.at).toLocaleTimeString('pt-BR')}</span> ${esc(f.text)}</li>`).join('') || '<li class="muted">nada feito ainda nesta sessão</li>';
     $('feed').innerHTML = s.feed.slice().reverse().map((f) => `<li><span class="muted">${new Date(f.at).toLocaleTimeString('pt-BR')}</span> ${esc(f.text)}</li>`).join('') || '<li class="muted">nada ainda</li>';
   }
 
@@ -131,6 +146,39 @@
   $('off').onclick = async () => { if (confirm('Pausar o mundo para todos?')) render(await api('live', { on: false })); };
   document.querySelectorAll('[data-boost]').forEach((b) => { b.onclick = async () => { try { render(await api('boost', { minutes: Number(b.dataset.boost) })); } catch (err) { alert(err.message); } }; });
   $('raidgo').onclick = async () => { try { render(await api('raid', {})); } catch (err) { alert(err.message); } };
+  let items = [];
+  async function findPlayers() {
+    if (!items.length) { items = (await api('items')).items; $('itemlist').innerHTML = items.map((i) => `<option value="${esc(i.name)}">`).join(''); }
+    const { players } = await api('players?q=' + encodeURIComponent($('pq').value.trim()));
+    $('players').innerHTML = players.map((p) => `<li data-id="${p.id}">
+      <b>${esc(p.name)}</b> · ${esc(p.className)} Nv ${p.level} · 🪙 ${p.gold} · ⚔ ${p.kills} abates
+      · ${p.banned ? '<b style="color:var(--red)">BANIDO</b>' : p.online ? (p.hunting ? 'caçando em ' + esc(p.hunting) : 'na vila') : 'fora do jogo'}
+      <div class="muted">Contas: ${p.accounts.map(esc).join(', ') || 'nenhuma ligada'} · criado em ${esc(p.createdAt)}</div>
+      <div class="row" style="margin-top:8px">
+        <input type="number" min="0" max="1000000" placeholder="Ouro" data-k="gold">
+        <input list="itemlist" placeholder="Item (opcional)" data-k="item">
+        <button data-act="reward">🎁 Dar</button>
+        <button data-act="ban" class="${p.banned ? 'on' : 'off'}" data-on="${!p.banned}">${p.banned ? 'Desbanir' : 'Banir'}</button>
+      </div></li>`).join('') || '<li class="muted">Ninguém com esse nome.</li>';
+  }
+  $('pf').onsubmit = async (e) => { e.preventDefault(); try { await findPlayers(); } catch (err) { alert(err.message); } };
+  $('players').onclick = async (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    const li = b.closest('li'), id = Number(li.dataset.id), name = li.querySelector('b').textContent;
+    try {
+      if (b.dataset.act === 'ban') {
+        const on = b.dataset.on === 'true';
+        if (on && !confirm(`Banir ${name}? Ele sai do jogo agora e não consegue voltar até você desbanir.`)) return;
+        render(await api('ban', { id, on }));
+      } else {
+        const gold = Number(li.querySelector('[data-k=gold]').value) || 0, iname = li.querySelector('[data-k=item]').value.trim();
+        const item = iname ? items.find((i) => i.name === iname) : null;
+        if (iname && !item) return alert('Escolha um item da lista.');
+        render(await api('reward', { id, gold, itemId: item ? item.id : null }));
+      }
+      await findPlayers();
+    } catch (err) { alert(err.message); }
+  };
   $('af').onsubmit = async (e) => { e.preventDefault(); try { render(await api('announce', { text: $('atext').value })); $('atext').value = ''; } catch (err) { alert(err.message); } };
 </script>
 </body>

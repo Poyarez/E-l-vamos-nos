@@ -12,6 +12,8 @@ export interface CharacterRow {
   /** JSON { nodeId: pontos } */ talents: string; skill: string | null;
   /** JSON { profissão: XP } */ professions: string;
   /** JSON Feats (contadores e conquistas feitas) */ feats: string;
+  /** 1 = banido pelo streamer */ banned: number;
+  created_at: string;
 }
 
 const MIGRATIONS = [
@@ -74,6 +76,7 @@ const MIGRATIONS = [
   `ALTER TABLE characters ADD COLUMN feats TEXT NOT NULL DEFAULT '{}';`,
   `ALTER TABLE inventory ADD COLUMN plus INTEGER NOT NULL DEFAULT 0;
    ALTER TABLE auctions ADD COLUMN plus INTEGER NOT NULL DEFAULT 0;`,
+  `ALTER TABLE characters ADD COLUMN banned INTEGER NOT NULL DEFAULT 0;`,
 ];
 
 export type Db = ReturnType<typeof openDb>;
@@ -93,6 +96,8 @@ export function openDb(path: string) {
   const q = {
     byIdentity: db.prepare('SELECT * FROM characters WHERE platform = ? AND platform_user_id = ?'),
     byId: db.prepare('SELECT * FROM characters WHERE id = ?'),
+    search: db.prepare("SELECT * FROM characters WHERE name_key LIKE ? ESCAPE '\\' ORDER BY level DESC LIMIT 10"),
+    setBanned: db.prepare('UPDATE characters SET banned = ? WHERE id = ?'),
     saveTalents: db.prepare('UPDATE characters SET talents = ?, skill = ? WHERE id = ?'),
     saveProfessions: db.prepare('UPDATE characters SET professions = ? WHERE id = ?'),
     saveFeats: db.prepare('UPDATE characters SET feats = ? WHERE id = ?'),
@@ -157,6 +162,9 @@ export function openDb(path: string) {
     saveProfessions: (id: number, p: Record<string, number>) => q.saveProfessions.run(JSON.stringify(p), id),
     saveFeats: (id: number, f: object) => q.saveFeats.run(JSON.stringify(f), id),
     findById: (id: number) => q.byId.get(id) as CharacterRow | undefined,
+    /** Painel do streamer: busca por parte do nome. */
+    searchByName: (part: string) => q.search.all(`%${part.toLowerCase().replace(/[\\%_]/g, (m) => '\\' + m)}%`) as unknown as CharacterRow[],
+    setBanned: (id: number, on: boolean) => q.setBanned.run(on ? 1 : 0, id),
     /** Contas de chat ligadas ao porquinho, como "twitch/fulano". */
     accountsOf: (id: number) => (q.accounts.all(String(id)) as { key: string }[]).map((r) => r.key.slice(5).replace(':', '/')),
     nameTaken: (name: string) => !!q.nameTaken.get(name.toLowerCase()),

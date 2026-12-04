@@ -16,6 +16,7 @@ import { LiveGate, devSource, type LiveSource } from './livegate.ts';
 import { manualSource, sourcesFromEnv } from './platforms.ts';
 import { startBackups } from './backup.ts';
 import type { Rng } from '../shared/rules.ts';
+import { ITEMS } from '../shared/items.ts';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const DIST = join(ROOT, 'client', 'dist');
@@ -61,6 +62,9 @@ function sameSecret(a: string, b: string) {
 
 export async function startServer(o: ServerOptions = {}) {
   const log = o.quiet ? () => {} : console.log;
+  /** Registro do que o streamer fez no painel (só memória; o console guarda o resto). */
+  const adminLog: { at: number; text: string }[] = [];
+  const adminDid = (text: string) => { adminLog.push({ at: Date.now(), text }); if (adminLog.length > 50) adminLog.shift(); log(`[admin] ${text}`); };
   const db = openDb(o.dbPath ?? join(ROOT, 'data', 'chiqueiro.db'));
   // link público gravado pelo tools/tunel.mjs (janela "link público" do iniciar-live.bat)
   const readLink = () => { try { return readFileSync(join(ROOT, 'data', 'link-publico.txt'), 'utf8').trim() || null; } catch { return null; } };
@@ -116,14 +120,14 @@ export async function startServer(o: ServerOptions = {}) {
       const auth = req.headers.authorization ?? '';
       if (!manual) return json(res, 404, { error: 'Painel desligado: defina ADMIN_TOKEN no servidor.' });
       if (!auth.startsWith('Bearer ') || !sameSecret(auth.slice(7), adminToken)) return json(res, 401, { error: 'Senha incorreta.' });
-      const status = () => ({ ...game.overlay(), manualSince: manual.since(), manualMaxHours: MANUAL_MAX_MS / 3600_000, missing: fromEnv.missing, publicLink: readLink() });
+      const status = () => ({ ...game.overlay(), adminLog, manualSince: manual.since(), manualMaxHours: MANUAL_MAX_MS / 3600_000, missing: fromEnv.missing, publicLink: readLink() });
       if (url.pathname === '/api/admin/status' && req.method === 'GET') return json(res, 200, status());
       if (url.pathname === '/api/admin/live' && req.method === 'POST') {
         let on: unknown;
         try { on = JSON.parse(await readBody(req)).on; } catch { return json(res, 400, { error: 'Corpo inválido.' }); }
         if (typeof on !== 'boolean') return json(res, 400, { error: 'Envie {"on": true|false}.' });
         manual.set(on);
-        log(`[admin] chave manual da live: ${on ? 'LIGADA' : 'desligada'}`);
+        adminDid(`Chave manual da live ${on ? 'ligada' : 'desligada'}`);
         await gate.poll();
         return json(res, 200, status());
       }
@@ -132,10 +136,40 @@ export async function startServer(o: ServerOptions = {}) {
         try { minutes = JSON.parse(await readBody(req)).minutes; } catch { return json(res, 400, { error: 'Corpo inválido.' }); }
         if (!Number.isInteger(minutes) || (minutes as number) < 0 || (minutes as number) > 180) return json(res, 400, { error: 'Minutos de 0 a 180.' });
         game.setBoost(minutes as number);
+        adminDid(minutes ? `XP e ouro em dobro por ${minutes} min` : 'Encerrou o evento de XP em dobro');
         return json(res, 200, status());
       }
       if (url.pathname === '/api/admin/raid' && req.method === 'POST') {
         if (!game.startRaid()) return json(res, 400, { error: 'Já tem um chefe ativo.' });
+        adminDid('Chamou o Chefe da Live');
+        return json(res, 200, status());
+      }
+      const body = async () => { try { return JSON.parse(await readBody(req)) as Record<string, unknown>; } catch { return null; } };
+      if (url.pathname === '/api/admin/players' && req.method === 'GET') {
+        const q = (url.searchParams.get('q') ?? '').trim();
+        if (!q || q.length > 20) return json(res, 400, { error: 'Digite de 1 a 20 letras do nome.' });
+        return json(res, 200, { players: game.findPlayers(q) });
+      }
+      if (url.pathname === '/api/admin/items' && req.method === 'GET') {
+        return json(res, 200, { items: Object.values(ITEMS).map((i) => ({ id: i.id, name: i.name })).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')) });
+      }
+      if (url.pathname === '/api/admin/reward' && req.method === 'POST') {
+        const b = await body();
+        const gold = b?.gold ?? 0, itemId = b?.itemId || null;
+        if (!b || !Number.isInteger(b.id) || !Number.isInteger(gold) || (gold as number) < 0 || (gold as number) > 1_000_000) return json(res, 400, { error: 'Ouro de 0 a 1.000.000.' });
+        if (itemId !== null && (typeof itemId !== 'string' || !ITEMS[itemId])) return json(res, 400, { error: 'Item desconhecido.' });
+        if (!gold && !itemId) return json(res, 400, { error: 'Escolha ouro ou um item.' });
+        const name = game.reward(b.id as number, gold as number, itemId as string | null);
+        if (!name) return json(res, 404, { error: 'Porquinho não encontrado.' });
+        adminDid(`Presente para ${name}: ${[gold ? `${gold} de ouro` : '', itemId ? ITEMS[itemId as string].name : ''].filter(Boolean).join(' e ')}`);
+        return json(res, 200, status());
+      }
+      if (url.pathname === '/api/admin/ban' && req.method === 'POST') {
+        const b = await body();
+        if (!b || !Number.isInteger(b.id) || typeof b.on !== 'boolean') return json(res, 400, { error: 'Envie {"id", "on"}.' });
+        const name = game.ban(b.id as number, b.on);
+        if (!name) return json(res, 404, { error: 'Porquinho não encontrado.' });
+        adminDid(`${b.on ? 'Baniu' : 'Desbaniu'} ${name}`);
         return json(res, 200, status());
       }
       if (url.pathname === '/api/admin/announce' && req.method === 'POST') {
@@ -144,6 +178,7 @@ export async function startServer(o: ServerOptions = {}) {
         if (typeof text !== 'string' || !text.trim() || text.length > 140) return json(res, 400, { error: 'Aviso de 1 a 140 caracteres.' });
         game.announce('info', text.trim());
         game.broadcastNotice(text.trim());
+        adminDid(`Aviso: ${text.trim()}`);
         return json(res, 200, status());
       }
       return json(res, 404, { error: 'Rota desconhecida.' });

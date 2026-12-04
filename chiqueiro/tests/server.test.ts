@@ -111,3 +111,38 @@ test('loja: vende saque, compra poção, recusa sem ouro e durante a caçada', a
     a.ws.close();
   } finally { await srv.close(); }
 });
+
+test('painel: busca jogador, dá presente, bane (tira do jogo e barra a volta) e desbane', async () => {
+  const srv = await startServer({ port: 0, dbPath: ':memory:', quiet: true, gatePollMs: 60_000, sources: [], adminToken: 'senha-super-secreta' });
+  const base = `http://localhost:${srv.port}`;
+  const call = async (path: string, body?: object) => fetch(base + '/api/admin/' + path, {
+    method: body ? 'POST' : 'GET', headers: { authorization: 'Bearer senha-super-secreta', 'content-type': 'application/json' }, body: body && JSON.stringify(body),
+  });
+  const a = client(srv.port);
+  try {
+    await a.open;
+    a.send({ type: 'hello', token: 'token-do-painel-1234567890' });
+    await a.until('welcome');
+    a.send({ type: 'create', name: 'Banido', classId: 'monge', appearance: { skin: 0, eyes: 0 } });
+    await a.until('character');
+    const [p] = (await (await call('players?q=bani')).json()).players;
+    assert.equal(p.name, 'Banido'); assert.equal(p.online, true); assert.equal(p.className, 'Monge');
+    assert.equal((await call('reward', { id: p.id, gold: -5 })).status, 400);
+    assert.equal((await call('reward', { id: p.id, itemId: 'nao_existe' })).status, 400);
+    const st = await (await call('reward', { id: p.id, gold: 500, itemId: 'pet_gato' })).json();
+    assert.match(st.adminLog.at(-1).text, /Banido: 500 de ouro e Gato do Celeiro/);
+    const ch = await a.until('character', (m) => m.character.gold === 500);
+    assert.ok(ch.character.inventory.some((i) => i.itemId === 'pet_gato'));
+    await call('ban', { id: p.id, on: true });
+    await a.until('error', (m) => /banido/.test(m.message));
+    await new Promise((r) => a.ws.once('close', r));
+    const b = client(srv.port); await b.open;
+    b.send({ type: 'hello', token: 'token-do-painel-1234567890' });
+    await b.until('error', (m) => /banido/.test(m.message));
+    await call('ban', { id: p.id, on: false });
+    const c = client(srv.port); await c.open;
+    c.send({ type: 'hello', token: 'token-do-painel-1234567890' });
+    assert.equal((await c.until('welcome')).character?.gold, 500);
+    b.ws.close(); c.ws.close();
+  } finally { a.ws.close(); await srv.close(); }
+});

@@ -304,6 +304,7 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
     const key = `chat:${platform}:${user}`;
     const where = platform === 'kick' ? 'Kick' : 'Twitch';
     const row = db.findById(Number(db.getSetting(key)));
+    if (row?.banned) return fail(s.ws, 'Este porquinho foi banido pelo streamer.');
     if (row) { enter(s, row); return send(s.ws, { type: 'notice', text: `Bem-vindo, ${row.name}! Conectado pela ${where} (${user}).` }); }
     if (s.char) {
       db.setSetting(key, String(s.char.row.id));
@@ -496,6 +497,7 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
       const row = linked ? db.findById(linked) : undefined;
       const where = platform === 'kick' ? 'Kick' : 'Twitch';
       if (!row) return send(wait.s.ws, { type: 'error', message: `${user} ainda não tem porquinho ligado na ${where}. Crie um aqui e digite no chat o !porco do cartão dele.` });
+      if (row.banned) return fail(wait.s.ws, 'Este porquinho foi banido pelo streamer.');
       loginCodes.delete(link[1].toUpperCase());
       enter(wait.s, row);
       return send(wait.s.ws, { type: 'notice', text: `Bem-vindo de volta, ${row.name}! Entrou pela conta ${user} da ${where}.` });
@@ -548,6 +550,7 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
       // aparelho que entrou pela conta da Twitch/Kick (login pelo chat) aponta para o porquinho de lá
       const alias = Number(db.getSetting(`alias:${s.pid}`));
       const row = db.findByIdentity(s.platform, s.pid) ?? (alias ? db.findById(alias) : undefined);
+      if (row?.banned) return fail(ws, 'Este porquinho foi banido pelo streamer.');
       if (row) attach(s, load(row));
       send(ws, { type: 'welcome', character: s.char ? view(s.char) : null, gate: gateView(), players: presence(), devGate, login, channels });
       sendHuntOrRest(s);
@@ -920,5 +923,38 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
       announce('live', gate.isActive() ? 'A live começou: o mundo acordou!' : 'A live acabou: o mundo dorme até a próxima.');
     },
     saveAll() { for (const c of chars.values()) persist(c); },
+    /** Painel do streamer: procura porquinhos pelo nome. */
+    findPlayers(part: string) {
+      return db.searchByName(part).map((r) => {
+        const c = chars.get(r.id);
+        return { id: r.id, name: r.name, className: CLASS_BY_ID[r.class_id]?.name ?? r.class_id, level: c?.row.level ?? r.level, gold: c?.row.gold ?? r.gold, kills: c?.row.kills ?? r.kills,
+          banned: !!r.banned, online: !!c?.sockets.size, hunting: c?.hunt ? REGION_BY_ID[c.hunt.regionId].name : null, accounts: db.accountsOf(r.id), createdAt: r.created_at };
+      });
+    },
+    /** Painel do streamer: dá ouro e/ou um item. Retorna o nome do porquinho ou null. */
+    reward(id: number, gold: number, itemId: string | null) {
+      const row = db.findById(id);
+      if (!row) return null;
+      const c = chars.get(id);
+      if (c) { c.row.gold += gold; persist(c); } else if (gold) db.addGoldOffline(id, gold);
+      if (itemId) db.addItem(id, itemId);
+      if (c) {
+        toChar(c, { type: 'notice', text: `🎁 Presente do streamer: ${[gold ? `+${gold} de ouro` : '', itemId ? ITEMS[itemId].name : ''].filter(Boolean).join(' e ')}!` });
+        toChar(c, { type: 'character', character: view(c) });
+      }
+      return row.name;
+    },
+    /** Painel do streamer: banir tira o porquinho do jogo na hora e impede a volta. */
+    ban(id: number, on: boolean) {
+      const row = db.findById(id);
+      if (!row) return null;
+      db.setBanned(id, on);
+      const c = chars.get(id);
+      if (on && c) {
+        c.hunt = null; persist(c); leaveParty(id); invites.delete(id); chars.delete(id);
+        for (const s of sessions.values()) if (s.char === c) { s.char = null; fail(s.ws, 'Este porquinho foi banido pelo streamer.'); s.ws.close(); }
+      }
+      return row.name;
+    },
   };
 }
