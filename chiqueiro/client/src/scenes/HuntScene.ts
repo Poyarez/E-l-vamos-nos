@@ -48,6 +48,7 @@ export class HuntScene extends Phaser.Scene {
 
   constructor() { super('hunt'); }
 
+  private giant: Phaser.GameObjects.Sprite | null = null;
   create() {
     this.mons.clear(); this.queue = []; this.busy = false; this.leaving = false;
     const h = net.hunt;
@@ -96,7 +97,19 @@ export class HuntScene extends Phaser.Scene {
     net.on('levelup', onLevel);
     const onChat = (m: { id: number; text: string }) => { if (m.id === net.character?.id) this.hero.say(m.text); };
     net.on('chat', onChat);
+    // Chefe da Live: gigante ao fundo da caçada, recebendo os golpes de todo mundo
+    const onRaid = (m: { raid: { bossId: string } | null }) => {
+      if (!m.raid) { if (this.giant) this.tweens.add({ targets: this.giant, alpha: 0, y: this.giant.y + 60, duration: 900, onComplete: (_t, [g]) => g.destroy() }); this.giant = null; return; }
+      if (this.giant || !this.textures.exists(`mon-${m.raid.bossId}`)) return;
+      this.giant = this.add.sprite(930, 400, `mon-${m.raid.bossId}`).setOrigin(0.5, 1).setScale(PX * 3.6).setDepth(5).setAlpha(0).setTint(0xd08a8a);
+      this.giant.play(`mon-${m.raid.bossId}:idle`);
+      this.tweens.add({ targets: this.giant, alpha: 0.6, duration: 1200 });
+      this.cameras.main.shake(500, 0.006);
+    };
+    if (net.raid) onRaid({ raid: net.raid });
+    net.on('raid', onRaid);
     this.events.once('shutdown', () => {
+      net.off('raid', onRaid); this.giant = null;
       net.off('hunt.events', onEvents); net.off('hunt.state', onState); net.off('levelup', onLevel); net.off('chat', onChat);
       unHud(); this.ui.bar.remove(); this.ui.log.remove(); this.ui.wave.remove(); this.ui.pause?.remove();
       this.tweens.killAll();
@@ -384,6 +397,11 @@ export class HuntScene extends Phaser.Scene {
         break;
       }
       case 'hit': {
+        if (e.from === 'player' && this.giant) {
+          const g = this.giant;
+          g.setTintFill(0xffffff);
+          this.time.delayedCall(60, () => g.active && g.setTint(0xd08a8a));
+        }
         if (e.from === 'player') {
           const m = this.mons.get(e.to as number);
           if (!m) break;

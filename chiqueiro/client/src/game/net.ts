@@ -1,7 +1,7 @@
 // Conexão WebSocket com o servidor + estado compartilhado do cliente. O cliente nunca decide progresso.
 import Phaser from 'phaser';
 import type { HuntEvent } from '../../../shared/hunt.ts';
-import type { CharacterView, ClientMsg, GateView, HuntView, PresenceView, ServerMsg } from '../../../shared/protocol.ts';
+import type { CharacterView, ClientMsg, GateView, HuntView, PresenceView, RaidView, ServerMsg } from '../../../shared/protocol.ts';
 
 const KEY = 'chiqueiro.identidade';
 
@@ -37,6 +37,8 @@ class Net extends Phaser.Events.EventEmitter {
   account: { platform: string; user: string } | null = null;
   players: PresenceView[] = [];
   hunt: HuntView | null = null;
+  /** Chefe da Live ativo (o último estado recebido) */
+  raid: RaidView | null = null;
   /** Hora (do servidor) em que o personagem volta sozinho à caçada após um nocaute. */
   restUntil: number | null = null;
   /** Eventos de caçada ainda não animados: chegam antes da cena de caçada abrir (fade da vila). */
@@ -83,6 +85,7 @@ class Net extends Phaser.Events.EventEmitter {
       case 'character': this.character = m.character; break;
       case 'gate': this.gate = m.gate; break;
       case 'presence': this.players = m.players; break;
+      case 'raid': this.raid = m.raid; break;
       case 'presence.delta': {
         const byId = new Map(this.players.map((p) => [p.id, p]));
         for (const id of m.gone) byId.delete(id);

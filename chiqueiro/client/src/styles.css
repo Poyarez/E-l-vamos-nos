@@ -275,3 +275,14 @@ body.live-open #app { right: var(--live-w); }
 .sellform select, .sellform input { min-height: 36px; border: 2px solid var(--ink); border-radius: 6px; padding: 0 8px; font: 600 15px var(--body); }
 .sellform input[type=number] { width: 110px; }
 .sellform small { flex-basis: 100%; }
+
+/* Grupo e Chefe da Live */
+.invite { position: fixed; left: 50%; top: 90px; transform: translateX(-50%); z-index: 60; display: flex; color: var(--ink); gap: 12px; align-items: center; padding: 10px 14px; background: var(--paper); border: 3px solid var(--ink); border-radius: 8px; box-shadow: 0 4px 0 rgba(0,0,0,.35); font-size: 16px; pointer-events: auto; }
+.raidbar { position: fixed; left: 50%; top: 8px; transform: translateX(-50%); z-index: 40; width: min(460px, calc(100vw - 32px)); display: grid; gap: 3px; padding: 6px 12px 8px; text-align: left;
+  background: linear-gradient(#3a1d24, #24121a); color: var(--paper); border: 3px solid var(--gold); border-radius: 10px; box-shadow: 0 0 18px rgba(233,185,94,.45); font: 600 14px var(--body); cursor: pointer; pointer-events: auto; animation: raid-glow 2s ease-in-out infinite; }
+.raidbar b { color: var(--gold); font-size: 16px; } .raidbar span { float: right; } .raidbar small { opacity: .8; font-size: 11px; }
+.raidbar .hp { display: block; height: 12px; border: 2px solid var(--ink); border-radius: 6px; background: #1b1016; overflow: hidden; }
+.raidbar .hp i { display: block; height: 100%; background: linear-gradient(#ff7a52, #b8321c); transition: width .6s; }
+@keyframes raid-glow { 50% { box-shadow: 0 0 30px rgba(233,185,94,.8); } }
+@media (prefers-reduced-motion: reduce) { .raidbar { animation: none; } }
+.rank { margin: 0 0 8px 1.4em; } .rank b { float: right; }

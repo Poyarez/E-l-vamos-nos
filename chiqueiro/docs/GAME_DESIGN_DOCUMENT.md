@@ -30,7 +30,9 @@ Os números estão em `shared/classes.ts`. As especializações (2 por classe) f
 
 ## Combate idle
 - Ondas de 1 a 3 monstros. O herói ataca o primeiro da fila no seu intervalo; cada monstro ataca no seu próprio ritmo.
-- Dano: `ataque × (0,85 a 1,15) × (1,75 se crítico) − defesa × 0,5`, com mínimo de 1.
+- Dano: `ataque × (0,85 a 1,15) × (1,75 se crítico) × 60 / (60 + defesa)`, com mínimo de 1 (60 de defesa = metade do dano; ninguém fica imune).
+- Grupos de até 5: +15% de XP e ouro por companheiro caçando na mesma região.
+- Chefe da Live: chefe coletivo durante a live, vida compartilhada pela força de quem caça, 10 minutos; recompensa para todos, peça para os 3 maiores danos.
 - A habilidade é manual. Se ficar pronta e ninguém usar, dispara sozinha 6 s depois.
 - A poção de lavagem cura 40% da vida. Todo personagem começa com 3.
 

@@ -16,6 +16,9 @@
   #rank ol { margin: 0; padding-left: 0; list-style: none; font-size: 22px; font-weight: 700; }
   #rank li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #rank .lv { color: #8a5a12; }
+  #raid { margin: 6px 0 8px; font-weight: 800; color: #7a1f14; }
+  #raid .bar { height: 12px; border: 2px solid #211b2a; border-radius: 6px; background: #3b2a2a; overflow: hidden; margin-top: 4px; }
+  #raid .bar i { display: block; height: 100%; background: linear-gradient(#e0583f, #a8321f); }
   .live { font-size: 16px; padding: 3px 10px; border-radius: 999px; border: 3px solid var(--ink); color: #fff; background: #777; }
   .live.on { background: #4c9a52; }
   #feed { position: absolute; width: 640px; display: flex; flex-direction: column; gap: 10px; }
@@ -34,6 +37,7 @@
 <section id="rank" class="card" aria-label="Ranking">
   <h2><span>🏆 Chiqueiro</span><span id="live" class="live">offline</span></h2>
   <div id="online" style="font-size:18px;font-weight:700;margin-bottom:6px"></div>
+  <div id="raid" hidden></div>
   <ol id="top"></ol>
 </section>
 <div id="feed" aria-live="polite"></div>
@@ -58,6 +62,8 @@
       if (live) { live.textContent = s.gate.active ? 'ao vivo' : 'pausado'; live.classList.toggle('on', s.gate.active); }
       const on = document.getElementById('online');
       if (on) on.textContent = `${s.online.length} online · ${s.online.filter((p) => p.scene === 'caca').length} caçando${s.gate.boostUntil ? ' · ⚡ XP em dobro' : ''}`;
+      const raid = document.getElementById('raid');
+      if (raid) { raid.hidden = !s.raid; if (s.raid) raid.innerHTML = `👑 ${esc(s.raid.name)} · ${s.raid.participants} lutando<div class="bar"><i style="width:${(100 * s.raid.hp / s.raid.maxHp).toFixed(1)}%"></i></div>`; }
       const top = document.getElementById('top');
       if (top) top.innerHTML = s.top.slice(0, 5).map((p, i) => `<li>${['🥇', '🥈', '🥉', '4.', '5.'][i]} ${esc(p.name)} <span class="lv">Nv ${p.level}</span></li>`).join('') || '<li>Seja o primeiro!</li>';
       const feed = document.getElementById('feed');

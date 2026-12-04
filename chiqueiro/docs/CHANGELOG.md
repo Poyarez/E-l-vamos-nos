@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.15.0 — 2026-12-04
+
+- **Grupos** (botão 👥 Grupo): até 5 porquinhos. Convide quem está na vila; o convidado recebe um aviso com Entrar/Agora não. Caçando na mesma região, cada companheiro dá +15% de XP e ouro. Os grupos ficam só na memória do servidor (somem ao reiniciar).
+- **Chefe da Live (coletivo):** aparece sozinho depois de 20 minutos de live e a cada 40 minutos, ou pelo botão "Chamar o chefe agora" no painel do streamer. A vida é compartilhada e cresce com a força de quem está caçando; todo dano das caçadas, em qualquer região, acerta ele. Dura 10 minutos (o tempo para se a live cair).
+  - Faixa no topo da tela (vila e caçada) com vida, tempo, quantos estão lutando e o seu dano; tocar abre o ranking de dano e o histórico das últimas batalhas.
+  - Na caçada, o chefe aparece gigante ao fundo e pisca a cada golpe; a câmera treme quando ele chega.
+  - Vitória: todo mundo que lutou ganha XP e ouro pelo nível, os 3 maiores danos ganham uma peça de equipamento da sua faixa de nível e quem lutou junto com o grupo ganha +25%. Quem já saiu do jogo recebe o ouro.
+  - Histórico salvo no banco (chefe, data, vitória ou fuga, participantes e dano).
+  - Overlay do OBS mostra o chefe com a barra de vida; o painel mostra o estado.
+
 ## 0.14.0 — 2026-12-04
 
 - **Casa de Leilões** (botão ⚖️ Leilão): os jogadores vendem itens entre si. O preço é pelo lote inteiro, quem vende paga 5% de taxa (o ouro sai da economia), até 10 anúncios por porquinho e dá para cancelar e receber o item de volta. Quem vende recebe o ouro mesmo offline. A busca mostra quando um item serve para a sua classe.

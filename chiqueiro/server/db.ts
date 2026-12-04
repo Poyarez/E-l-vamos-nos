@@ -63,6 +63,13 @@ const MIGRATIONS = [
      price INTEGER NOT NULL,
      created_at TEXT NOT NULL DEFAULT (datetime('now'))
    );`,
+  `CREATE TABLE raids (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     boss TEXT NOT NULL,
+     at TEXT NOT NULL DEFAULT (datetime('now')),
+     won INTEGER NOT NULL,
+     participants TEXT NOT NULL
+   );`,
 ];
 
 export type Db = ReturnType<typeof openDb>;
@@ -110,6 +117,8 @@ export function openDb(path: string) {
     aucDel: db.prepare('DELETE FROM auctions WHERE id = ?'),
     aucCount: db.prepare('SELECT COUNT(*) AS n FROM auctions WHERE seller_id = ?'),
     addGold: db.prepare('UPDATE characters SET gold = gold + ? WHERE id = ?'),
+    raidAdd: db.prepare('INSERT INTO raids (boss, won, participants) VALUES (?, ?, ?)'),
+    raidList: db.prepare('SELECT boss, at, won, participants FROM raids ORDER BY id DESC LIMIT ?'),
   };
 
   function tx<T>(fn: () => T): T {
@@ -184,6 +193,9 @@ export function openDb(path: string) {
     countAuctions: (seller: number) => (q.aucCount.get(seller) as { n: number }).n,
     /** ouro para quem não está carregado na memória (vendedor offline) */
     addGoldOffline: (id: number, n: number) => q.addGold.run(n, id),
+    addRaid: (boss: string, won: boolean, participants: { name: string; dmg: number }[]) => q.raidAdd.run(boss, won ? 1 : 0, JSON.stringify(participants)),
+    raidHistory: (n: number) => (q.raidList.all(n) as { boss: string; at: string; won: number; participants: string }[])
+      .map((r) => ({ boss: r.boss, at: r.at, won: r.won === 1, participants: JSON.parse(r.participants) as { name: string; dmg: number }[] })),
     close: () => db.close(),
   };
 }

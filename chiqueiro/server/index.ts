@@ -132,6 +132,10 @@ export async function startServer(o: ServerOptions = {}) {
         game.setBoost(minutes as number);
         return json(res, 200, status());
       }
+      if (url.pathname === '/api/admin/raid' && req.method === 'POST') {
+        if (!game.startRaid()) return json(res, 400, { error: 'Já tem um chefe ativo.' });
+        return json(res, 200, status());
+      }
       if (url.pathname === '/api/admin/announce' && req.method === 'POST') {
         let text: unknown;
         try { text = JSON.parse(await readBody(req)).text; } catch { return json(res, 400, { error: 'Corpo inválido.' }); }
@@ -191,6 +195,8 @@ export async function startServer(o: ServerOptions = {}) {
   return {
     /** injeta uma mensagem de chat (testes e verificação manual) */
     chat: game.chat,
+    /** chama o Chefe da Live (testes e verificação manual) */
+    startRaid: game.startRaid,
     port, gate, db,
     async close() {
       clearInterval(loop); clearInterval(autosave); gate.stop(); backups?.stop();

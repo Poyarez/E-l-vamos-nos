@@ -409,3 +409,49 @@ test('profissões se completam: peças altas pedem componente de outra profissã
   assert.ok(Object.keys(RECIPES.find((x) => x.itemId === GEAR_BY_TIER[5][0])!.mats).includes('comp_alquimia_5'));
   assert.ok(!Object.keys(RECIPES.find((x) => x.itemId === GEAR_BY_TIER[1][0])!.mats).some((m) => m.startsWith('comp_')), 'começo continua sozinho');
 });
+
+test('grupo e Chefe da Live: convite, bônus caçando juntos, dano coletivo, recompensa e histórico', async () => {
+  let t = 5_000_000;
+  const db = openDb(':memory:');
+  const gate = new LiveGate([{ platform: 'twitch', check: async () => true }]);
+  await gate.poll();
+  const game = createGame({ db, gate, rng: seededRng(5), now: () => t, log: () => {} });
+  const join = (token: string, name: string) => {
+    const w = fakeWs(); game.connect(w.ws);
+    w.msg({ type: 'hello', token }); w.msg({ type: 'create', name, classId: 'guerreiro', appearance: { skin: 0, eyes: 0 } });
+    return w;
+  };
+  const chr = (w: ReturnType<typeof fakeWs>) => (w.inbox.filter((m) => m.type === 'character' || m.type === 'welcome').at(-1) as Extract<ServerMsg, { type: 'character' }>).character;
+  const a = join('token-do-grupo-a-1234567890', 'Lider'), b = join('token-do-grupo-b-1234567890', 'Amigo');
+  a.close(); b.close();
+  db.raw.exec('UPDATE characters SET level = 40');
+  const a2 = fakeWs(); game.connect(a2.ws); a2.msg({ type: 'hello', token: 'token-do-grupo-a-1234567890' });
+  const b2 = fakeWs(); game.connect(b2.ws); b2.msg({ type: 'hello', token: 'token-do-grupo-b-1234567890' });
+  b2.msg({ type: 'party.accept' });
+  assert.match((b2.inbox.at(-1) as { message: string }).message, /expirou/);
+  a2.msg({ type: 'party.invite', id: chr(b2).id });
+  assert.ok(b2.inbox.some((m) => m.type === 'party.invited' && m.from === 'Lider'));
+  b2.msg({ type: 'party.accept' });
+  assert.deepEqual(chr(a2).party?.map((p) => p.name), ['Lider', 'Amigo']);
+  // caçando juntos na mesma região: +15% no abate
+  for (const w of [a2, b2]) w.msg({ type: 'hunt.start', regionId: 'bosque_lodos' });
+  for (let i = 0; i < 40; i++) { t += 250; game.tick(); }
+  const kill = a2.inbox.flatMap((m) => (m.type === 'hunt.events' ? m.events : [])).find((e) => e.t === 'kill');
+  assert.ok(kill && kill.t === 'kill');
+  assert.ok(game.startRaid());
+  assert.ok(!game.startRaid(), 'só um chefe por vez');
+  const first = game.raidView()!;
+  assert.equal(first.maxHp, 80 * 700);
+  for (let i = 0; i < 4 * 60 * 10 && game.raidView(); i++) { t += 250; game.tick(); }
+  assert.equal(game.raidView(), null, 'chefe caiu antes do tempo');
+  const hist = db.raidHistory(5);
+  assert.equal(hist.length, 1);
+  assert.ok(hist[0].won);
+  assert.deepEqual(hist[0].participants.map((p) => p.name).sort(), ['Amigo', 'Lider']);
+  const reward = a2.inbox.find((m) => m.type === 'notice' && m.text.startsWith('👑 Recompensa')) as { text: string };
+  assert.match(reward.text, /bônus de grupo \+25%/);
+  assert.match(reward.text, /top \d de dano/);
+  b2.msg({ type: 'party.leave' });
+  assert.equal(chr(a2).party, null, 'grupo de 1 se desfaz');
+  db.close();
+});

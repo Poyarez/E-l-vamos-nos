@@ -3,7 +3,8 @@ import type Phaser from 'phaser';
 import { CLASS_BY_ID } from '../../../shared/classes.ts';
 import { ITEMS, RARITY, RECIPES, SHOP, SLOT_NAME, slotOf, type Slot } from '../../../shared/items.ts';
 import { ARMOR_NAME, canWear } from '../../../shared/gear.ts';
-import type { AuctionView, CharacterView, GateView } from '../../../shared/protocol.ts';
+import type { AuctionView, CharacterView, GateView, RaidRecord, RaidView } from '../../../shared/protocol.ts';
+import { REGION_BY_ID } from '../../../shared/world.ts';
 import { QUESTS, QUEST_BY_ID } from '../../../shared/quests.ts';
 import { TITLES, titleFor } from '../../../shared/titles.ts';
 import { respecCost, SKILL_RANK_BONUS, STAT_LABEL, TALENT_START, TALENTS, TIER_REQ, type TalentNode } from '../../../shared/talents.ts';
@@ -67,6 +68,7 @@ export function mountHud(opts: { menu: boolean }) {
       <button class="btn paper" data-a="inv">🎒 <span class="label">Inventário</span></button>
       <button class="btn paper" data-a="tal">🌳 <span class="label">Talentos</span></button>
       <button class="btn paper" data-a="auc">⚖️ <span class="label">Leilão</span></button>
+      <button class="btn paper" data-a="party">👥 <span class="label">Grupo</span></button>
       <button class="btn paper" data-a="cred">📜 <span class="label">Créditos</span></button></div>`) : null;
   menu?.addEventListener('click', (e) => {
     const a = (e.target as HTMLElement).closest('button')?.dataset.a;
@@ -74,6 +76,7 @@ export function mountHud(opts: { menu: boolean }) {
     if (a === 'inv') inventoryPanel();
     if (a === 'tal') talentsPanel();
     if (a === 'auc') auctionPanel();
+    if (a === 'party') partyPanel();
     if (a === 'cred') void creditsPanel();
   });
   const render = () => { renderCard(card, net.character); renderGate(gate, net.gate, net.devGate); };
@@ -285,6 +288,78 @@ export function shopPanel(npcHtml: string) {
   });
   const onChar = () => { if (body.isConnected) draw(); else net.off('character', onChar); };
   net.on('character', onChar);
+  draw();
+}
+
+// ---------- grupo ----------
+/** Grupo de até 5: caçar na mesma região dá +15% de XP e ouro por companheiro; no Chefe da Live, +25%. */
+export function partyPanel() {
+  const body = panel('Grupo', '', 'Até 5 porquinhos. Caçando na mesma região, cada companheiro dá +15% de XP e ouro para todos. No Chefe da Live, quem luta em grupo ganha +25% na recompensa.');
+  const draw = () => {
+    const c = net.character;
+    if (!c) return;
+    const mine = new Set(c.party?.map((p) => p.id) ?? []);
+    const members = c.party ? `<div class="inv">${c.party.map((p) => `<div class="item"><span class="n">${p.id === c.id ? '⭐ ' : ''}${esc(p.name)}</span>
+        <span class="d">${esc(CLASS_BY_ID[p.classId].name)} · nível ${p.level}</span><span class="r">${p.region ? `⚔️ ${esc(REGION_BY_ID[p.region].name)}` : '🏠 na vila'}</span></div>`).join('')}</div>
+        <button class="btn paper" data-leave="1">Sair do grupo</button>` : '<p class="hint">Você está sem grupo. Convide alguém da vila abaixo.</p>';
+    const others = net.players.filter((p) => p.id !== c.id && !mine.has(p.id));
+    const invite = others.length ? `<div class="inv">${others.map((p) => `<div class="item"><span class="n">${esc(p.name)}</span><span class="d">${esc(CLASS_BY_ID[p.classId].name)} · nível ${p.level}</span>
+        <button class="btn green sm" data-inv="${p.id}" ${(c.party?.length ?? 0) >= 5 ? 'disabled' : ''}>Convidar</button></div>`).join('')}</div>` : '<p class="hint">Ninguém mais na vila agora.</p>';
+    body.innerHTML = `<h3>Seu grupo ${c.party ? `<small>(${c.party.length}/5)</small>` : ''}</h3>${members}<h3>Na vila agora</h3>${invite}`;
+  };
+  body.addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest('button');
+    if (!b || b.disabled) return;
+    if (b.dataset.inv) { net.send({ type: 'party.invite', id: Number(b.dataset.inv) }); b.disabled = true; }
+    if (b.dataset.leave) net.send({ type: 'party.leave' });
+  });
+  const onChar = () => { if (body.isConnected) draw(); else { net.off('character', onChar); net.off('presence', onChar); } };
+  net.on('character', onChar);
+  net.on('presence', onChar);
+  draw();
+}
+
+/** Convite de grupo: aviso com botões, some sozinho em 30 s. */
+net.on('party.invited', (m: { from: string }) => {
+  const box = mount(`<div class="invite" role="alertdialog" aria-label="Convite de grupo"><b>👥 ${esc(m.from)}</b> chamou você para o grupo.
+    <span class="row"><button class="btn green sm" data-ok="1">Entrar</button><button class="btn paper sm">Agora não</button></span></div>`);
+  box.addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest('button');
+    if (!b) return;
+    if (b.dataset.ok) net.send({ type: 'party.accept' });
+    box.remove();
+  });
+  setTimeout(() => box.remove(), 30_000);
+});
+
+// ---------- Chefe da Live ----------
+/** Faixa no topo durante o chefe coletivo (vila e caçada). Toque abre o ranking e o histórico. */
+export function mountRaid() {
+  let bar: HTMLElement | null = null, cur: RaidView | null = null, skew = 0;
+  const draw = () => {
+    if (!cur) { bar?.remove(); bar = null; return; }
+    if (!bar || !bar.isConnected) bar = mount('<button class="raidbar" aria-live="polite"></button>');
+    const left = Math.max(0, Math.round((cur.endsAt - (Date.now() + skew)) / 1000));
+    bar.innerHTML = `<b>👑 ${esc(cur.name)}</b> <span>${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')} · ${cur.participants} lutando${cur.myDmg ? ` · seu dano ${cur.myDmg}` : ''}</span>
+      <i class="hp"><i style="width:${((100 * cur.hp) / cur.maxHp).toFixed(1)}%"></i></i><small>${cur.hp}/${cur.maxHp} · cace em qualquer região para acertar o chefe</small>`;
+  };
+  net.on('raid', (m: { raid: RaidView | null }) => { cur = m.raid; if (cur) skew = cur.serverNow - Date.now(); draw(); });
+  setInterval(() => cur && draw(), 1000);
+  root.addEventListener('click', (e) => { if ((e.target as HTMLElement).closest('.raidbar')) raidPanel(() => cur); });
+}
+
+function raidPanel(get: () => RaidView | null) {
+  const body = panel('Chefe da Live', '', 'Aparece durante a live (sozinho ou chamado pelo Poyarex). Tem vida compartilhada: todo dano das suas caçadas acerta ele. Se cair, todo mundo que lutou ganha XP e ouro; os 3 maiores danos ganham uma peça de equipamento.');
+  let hist: RaidRecord[] = [];
+  const draw = () => {
+    const r = get();
+    const top = r ? `<h3>Agora: ${esc(r.name)}</h3><ol class="rank">${r.top.map((p) => `<li>${esc(p.name)} <b>${p.dmg}</b></li>`).join('') || '<li>Ninguém acertou ainda.</li>'}</ol>` : '<p class="hint">Nenhum chefe agora.</p>';
+    body.innerHTML = `${top}<h3>Últimas batalhas</h3>${hist.length ? `<div class="inv">${hist.map((h) => `<div class="item"><span class="n">${h.won ? '🏆' : '💨'} ${esc(MONSTERS[h.boss]?.name ?? h.boss)} Colossal</span>
+      <span class="d">${esc(h.at)} UTC · ${h.won ? 'derrotado' : 'escapou'} · ${h.participants.length} participantes</span><span class="r">${h.participants.slice(0, 5).map((p) => `${esc(p.name)} (${p.dmg})`).join(', ')}</span></div>`).join('')}</div>` : '<p class="hint">Nenhuma batalha ainda.</p>'}`;
+  };
+  const onHist = (m: { list: RaidRecord[] }) => { if (!body.isConnected) return net.off('raid.history', onHist); hist = m.list; draw(); };
+  net.on('raid.history', onHist);
+  net.send({ type: 'raid.history' });
   draw();
 }
 

@@ -34,6 +34,8 @@ export interface CharacterView {
   chatCode: string;
   /** contas do chat ligadas, ex.: "twitch/fulano" */
   accounts: string[];
+  /** grupo atual (inclui você) */
+  party: PartyMember[] | null;
 }
 
 export interface PlatformStatus { platform: 'twitch' | 'kick' | 'manual' | 'dev'; status: 'online' | 'offline' | 'unknown'; checkedAt: number | null; error?: string }
@@ -69,6 +71,10 @@ export type ClientMsg =
   | { type: 'forge'; itemId: string }
   | { type: 'prof.learn'; prof: string }
   | { type: 'prof.drop'; prof: string }
+  | { type: 'party.invite'; id: number }
+  | { type: 'party.accept' }
+  | { type: 'party.leave' }
+  | { type: 'raid.history' }
   | { type: 'auction.list' }
   | { type: 'auction.sell'; invId: number; qty: number; price: number }
   | { type: 'auction.buy'; id: number }
@@ -94,7 +100,17 @@ export type ServerMsg =
   | { type: 'login.code'; code: string }
   | { type: 'login.account'; platform: string; user: string }
   | { type: 'auctions'; list: AuctionView[] }
+  | { type: 'party.invited'; from: string }
+  | { type: 'raid'; raid: RaidView | null }
+  | { type: 'raid.history'; list: RaidRecord[] }
   | { type: 'error'; message: string };
 
 /** Anúncio do Leilão: preço é pelo lote inteiro */
 export interface AuctionView { id: number; itemId: string; qty: number; price: number; seller: string; mine: boolean }
+
+/** Membro do grupo (até 5). Caçar na mesma região rende mais XP e ouro. */
+export interface PartyMember { id: number; name: string; classId: ClassId; level: number; region: string | null }
+
+/** Chefe da Live: vida compartilhada; todo dano das caçadas também acerta ele. */
+export interface RaidView { bossId: string; name: string; hp: number; maxHp: number; endsAt: number; serverNow: number; top: { name: string; dmg: number }[]; participants: number; myDmg?: number }
+export interface RaidRecord { boss: string; at: string; won: boolean; participants: { name: string; dmg: number }[] }

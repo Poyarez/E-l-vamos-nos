@@ -1,5 +1,11 @@
 # Situação do projeto
 
+## Atualização 0.15.0 (dez/2026)
+- **Pronto e testado (47 testes automáticos + navegador):** 10 classes com 3 ramos de talento cada (escolhas exclusivas e maestrias), 13 espaços de equipamento com tipos de armadura, conjunto por região, 8 profissões (só 2 por porquinho) que dependem umas das outras, Casa de Leilões entre jogadores, grupos de até 5, Chefe da Live coletivo com ranking, recompensa e histórico, live e chat da Twitch/Kick dentro do jogo, login Twitch/Kick, overlay do OBS e painel do streamer.
+- **Defesa em porcentagem:** o dano é `ataque × (0,85 a 1,15) × (1,75 se crítico) × 60 / (60 + defesa)`.
+- **Pendente:** eventos da live (seguidor, inscrição, presente, Bits, Kicks, Channel Points), comandos de chat além de !cacar/!vila/!pocao, conquistas, guildas, temporadas, mascotes, montarias, equipamento visível no porquinho, aprimorar itens, moderação e logs no painel, overlay personalizável.
+- **Não testado com as APIs reais da Twitch e da Kick** (faltam credenciais) nem com jogadores de verdade (o equilíbrio veio de simulação).
+
 ## Atualização 0.8.0 — pronto para a primeira live (dez/2026)
 - Como rodar na live: [LIVE.md](LIVE.md).
 - Funcionando de verdade: LiveGate por Twitch/Kick (quando houver credenciais) ou chave manual do streamer; painel `/admin.html`; overlay do OBS; loja; Ferraria; Quadro de Missões; evento de XP em dobro no Palco; Minas Esquecidas; Caverna do Rei Javali, Fortaleza, Vulcão e Templo, cada um com chefe de 2 fases; Guilda com títulos; retorno automático após nocaute; código de recuperação; backups.

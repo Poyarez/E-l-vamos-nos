@@ -59,6 +59,11 @@
       </div>
     </section>
     <section>
+      <h2>👑 Chefe da Live (coletivo)</h2>
+      <p id="raid" class="muted"></p>
+      <div class="row"><button id="raidgo">Chamar o chefe agora</button></div>
+    </section>
+    <section>
       <h2>Aviso para todos os jogadores</h2>
       <form id="af" class="row"><input id="atext" maxlength="140" placeholder="Ex.: Evento de XP em 10 minutos!" style="flex:1" required><button>Enviar</button></form>
     </section>
@@ -107,6 +112,8 @@
       ? `Chave manual ligada às ${new Date(s.manualSince).toLocaleTimeString('pt-BR')}. Desliga sozinha após ${s.manualMaxHours} h.`
       : 'Chave manual desligada. Se a Twitch/Kick estiverem configuradas, elas ligam o mundo sozinhas.';
     $('boost').textContent = s.gate.boostUntil ? `Ativo até ${new Date(s.gate.boostUntil).toLocaleTimeString('pt-BR')}. Também aparece no jogo e no overlay.` : 'Nenhum evento agora. Ótimo para recompensar o chat (meta de subs, raid, hype train).';
+    $('raid').textContent = s.raid ? `${s.raid.name}: ${s.raid.hp}/${s.raid.maxHp} de vida, ${s.raid.participants} lutando, termina às ${new Date(s.raid.endsAt).toLocaleTimeString('pt-BR')}.` : 'Nenhum chefe agora. Ele aparece sozinho depois de 20 min de live e a cada 40 min; todo mundo que estiver caçando acerta ele.';
+    $('raidgo').disabled = !!s.raid || !s.gate.active;
     $('on').disabled = !!s.manualSince; $('off').disabled = !s.manualSince;
     $('n').textContent = s.online.length; $('total').textContent = s.total;
     $('online').innerHTML = s.online.map((p) => `<li>${esc(p.name)} · Nv ${p.level} · ${p.scene === 'caca' ? 'caçando' : 'na vila'}</li>`).join('') || '<li class="muted">ninguém</li>';
@@ -123,6 +130,7 @@
   $('on').onclick = async () => render(await api('live', { on: true }));
   $('off').onclick = async () => { if (confirm('Pausar o mundo para todos?')) render(await api('live', { on: false })); };
   document.querySelectorAll('[data-boost]').forEach((b) => { b.onclick = async () => { try { render(await api('boost', { minutes: Number(b.dataset.boost) })); } catch (err) { alert(err.message); } }; });
+  $('raidgo').onclick = async () => { try { render(await api('raid', {})); } catch (err) { alert(err.message); } };
   $('af').onsubmit = async (e) => { e.preventDefault(); try { render(await api('announce', { text: $('atext').value })); $('atext').value = ''; } catch (err) { alert(err.message); } };
 </script>
 </body>

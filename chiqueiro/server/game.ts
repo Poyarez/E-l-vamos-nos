@@ -11,8 +11,9 @@ import { TITLES } from '../shared/titles.ts';
 import { activeSkill, canLearn, NODE_BY_ID, respecCost, spentPoints, talentPoints, type Talents } from '../shared/talents.ts';
 import { CLASS_BY_ID } from '../shared/classes.ts';
 import { GATHER, GATHER_XP, gatherChance, PROF_LIMIT, PROF_REQ, PROF_XP, PROFESSIONS, profLevel, profOf, type ProfId } from '../shared/professions.ts';
-import { ARMOR_NAME, canWear } from '../shared/gear.ts';
-import type { Appearance, AuctionView, CharacterView, ClientMsg, HuntView, PresenceView, ServerMsg } from '../shared/protocol.ts';
+import { ARMOR_NAME, canWear, GEAR_TIERS } from '../shared/gear.ts';
+import { gearDrop } from '../shared/hunt.ts';
+import type { Appearance, AuctionView, CharacterView, ClientMsg, HuntView, PartyMember, PresenceView, RaidView, ServerMsg } from '../shared/protocol.ts';
 import type { Db, CharacterRow } from './db.ts';
 
 export const AUCTION_MAX_LISTINGS = 10, AUCTION_MAX_PRICE = 1_000_000;
@@ -42,6 +43,10 @@ interface LiveChar {
 }
 
 export const REST_MS = 15_000;
+export const PARTY_MAX = 5, PARTY_BONUS = 0.15; // +15% de XP e ouro por companheiro caçando na mesma região
+/** Chefe da Live: aparece sozinho depois de 20 min de live e a cada 40 min; dura 10 min */
+export const RAID_FIRST_MS = 20 * 60_000, RAID_EVERY_MS = 40 * 60_000, RAID_MS = 10 * 60_000, RAID_HP_PER_LEVEL = 700;
+const RAID_BOSSES = ['rei_javali', 'ciclope_demonio', 'brasa_ancestral', 'espirito_ancestral'];
 
 interface Session { ws: WebSocket; platform: string | null; pid: string | null; char: LiveChar | null; recent: number[]; account?: { platform: string; user: string } }
 
@@ -49,9 +54,9 @@ const LOGIN_CODE_MS = 10 * 60_000;
 
 export interface FeedEntry { id: number; at: number; kind: 'join' | 'level' | 'loot' | 'ko' | 'live' | 'info'; text: string }
 
-export interface GameOptions { db: Db; gate: LiveGate; rng?: Rng; now?: () => number; devGate?: boolean; log?: (...a: unknown[]) => void; login?: { twitch: boolean; kick: boolean }; channels?: { twitch: string; kick: string } }
+export interface GameOptions { db: Db; gate: LiveGate; rng?: Rng; now?: () => number; devGate?: boolean; log?: (...a: unknown[]) => void; login?: { twitch: boolean; kick: boolean }; channels?: { twitch: string; kick: string }; raidEveryMs?: number }
 
-export function createGame({ db, gate, rng = Math.random, now = Date.now, devGate = false, log = console.log, login = { twitch: false, kick: false }, channels }: GameOptions) {
+export function createGame({ db, gate, rng = Math.random, now = Date.now, devGate = false, log = console.log, login = { twitch: false, kick: false }, channels, raidEveryMs = RAID_EVERY_MS }: GameOptions) {
   const sessions = new Map<WebSocket, Session>();
   const chars = new Map<number, LiveChar>();
   // Última presença enviada por personagem (posição + o resto como chave) para mandar só as diferenças.
@@ -68,6 +73,76 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
     feed.push({ id: ++feedSeq, at: now(), kind, text });
     if (feed.length > 50) feed.shift();
   };
+
+  // ---------- grupos (só memória: somem quando o servidor reinicia) ----------
+  const parties = new Map<number, Set<number>>();
+  const partyOf = new Map<number, number>();
+  const invites = new Map<number, number>(); // convidado → grupo
+  let partySeq = 0;
+  const partyIds = (charId: number) => { const p = partyOf.get(charId); return p ? [...parties.get(p)!] : []; };
+  const refresh = (ids: number[]) => { for (const id of ids) { const c = chars.get(id); if (c) toChar(c, { type: 'character', character: view(c) }); } };
+  function leaveParty(id: number) {
+    const p = partyOf.get(id);
+    if (!p) return;
+    const set = parties.get(p)!;
+    set.delete(id); partyOf.delete(id);
+    if (set.size <= 1) { for (const m of set) partyOf.delete(m); parties.delete(p); }
+    refresh([...set, id]);
+  }
+
+  // ---------- Chefe da Live (coletivo) ----------
+  interface Raid { bossId: string; name: string; hp: number; maxHp: number; endsAt: number; dmg: Map<number, { name: string; dmg: number }> }
+  let raid: Raid | null = null, liveMs = 0, lastTick = now(), nextRaidLive = RAID_FIRST_MS, raidSentAt = 0;
+  const raidView = (me?: number): RaidView | null => raid && {
+    bossId: raid.bossId, name: raid.name, hp: Math.max(0, Math.round(raid.hp)), maxHp: raid.maxHp, endsAt: raid.endsAt, serverNow: now(),
+    top: [...raid.dmg.values()].sort((a, b) => b.dmg - a.dmg).slice(0, 5).map((d) => ({ name: d.name, dmg: Math.round(d.dmg) })), participants: raid.dmg.size,
+    ...(me !== undefined ? { myDmg: Math.round(raid.dmg.get(me)?.dmg ?? 0) } : {}),
+  };
+  const sendRaid = () => { raidSentAt = now(); for (const s of sessions.values()) send(s.ws, { type: 'raid', raid: raidView(s.char?.row.id) }); };
+  function startRaid() {
+    if (raid) return false;
+    const levels = [...chars.values()].filter((c) => c.hunt).map((c) => c.row.level);
+    const bossId = RAID_BOSSES[Math.floor(rng() * RAID_BOSSES.length)];
+    // vida pela força de quem está caçando agora (no mínimo como se fossem 2 de nível 10)
+    const maxHp = Math.max(levels.reduce((a, b) => a + b, 0), 20) * RAID_HP_PER_LEVEL;
+    raid = { bossId, name: `${MONSTERS[bossId].name} Colossal`, hp: maxHp, maxHp, endsAt: now() + RAID_MS, dmg: new Map() };
+    const text = `👑 CHEFE DA LIVE: ${raid.name} apareceu! Todo dano das caçadas acerta ele. ${RAID_MS / 60_000} minutos!`;
+    announce('info', text); broadcast({ type: 'notice', text }); sendRaid();
+    return true;
+  }
+  function giveXp(c: LiveChar, xp: number) {
+    const r = c.row, res = addXp(r.level, r.xp, xp);
+    r.xp = res.xp;
+    if (!res.levelsGained) return;
+    r.level = res.level;
+    if (c.hunt) { const s = statsOf(c); c.hunt.hp += s.maxHp - c.hunt.stats.maxHp; c.hunt.stats = s; }
+    toChar(c, { type: 'levelup', level: r.level });
+    announce('level', `${r.name} chegou ao nível ${r.level}!`);
+  }
+  function finishRaid(won: boolean) {
+    const R = raid!;
+    raid = null;
+    const ranking = [...R.dmg.entries()].sort((a, b) => b[1].dmg - a[1].dmg);
+    db.addRaid(R.bossId, won, ranking.map(([, v]) => ({ name: v.name, dmg: Math.round(v.dmg) })));
+    const text = won ? `👑 ${R.name} caiu! ${ranking.length} aventureiros dividem a vitória. Maior dano: ${ranking[0]?.[1].name ?? '—'}.` : `👑 ${R.name} escapou. Fica para o próximo!`;
+    announce('level', text); broadcast({ type: 'notice', text });
+    if (won) ranking.forEach(([id], i) => {
+      const c = chars.get(id), lvl = c?.row.level ?? 1;
+      // grupo que lutou junto ganha 25% a mais
+      const mates = partyIds(id).filter((m) => m !== id && R.dmg.has(m)).length;
+      const mul = mates ? 1.25 : 1, gold = Math.round(25 * lvl * mul), xp = Math.round(xpToNext(lvl) * 0.2 * mul);
+      if (!c) { db.addGoldOffline(id, gold); return; }
+      const tier = GEAR_TIERS.reduce((best, g, t) => (REGION_BY_ID[g.region].minLevel <= lvl ? t : best), 0);
+      const item = i < 3 ? gearDrop({ regionId: GEAR_TIERS[tier].region, classId: c.row.class_id }, 1, rng) : null;
+      c.row.gold += gold;
+      giveXp(c, xp);
+      if (item) db.addItem(id, item);
+      persist(c);
+      toChar(c, { type: 'notice', text: `👑 Recompensa do chefe: +${xp} XP, +${gold} de ouro${item ? ` e ${ITEMS[item].name} (top ${i + 1} de dano)` : ''}${mates ? ' · bônus de grupo +25%' : ''}.` });
+      toChar(c, { type: 'character', character: view(c) });
+    });
+    sendRaid();
+  }
 
   // Código que o viewer digita no chat da live (!porco CODIGO) para ligar a conta do chat ao porquinho. Muda a cada reinício.
   const chatSalt = randomBytes(8).toString('hex');
@@ -114,6 +189,7 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
       level: r.level, xp: r.xp, xpToNext: xpToNext(r.level), gold: r.gold, kills: r.kills,
       stats: s,
       talents: c.talents, professions: c.professions, talentPoints: talentPoints(r.level) - spentPoints(c.talents), skill: c.row.skill, activeSkill: skillOf(c), equipped, inventory: db.listInventory(r.id), quest: db.getQuest(r.id), chatCode: chatCode(r.id), accounts: db.accountsOf(r.id),
+      party: partyOf.has(r.id) ? partyIds(r.id).map((id): PartyMember => { const m = chars.get(id)!; return { id, name: m.row.name, classId: m.row.class_id, level: m.row.level, region: m.hunt?.regionId ?? null }; }) : null,
     };
   }
 
@@ -232,6 +308,11 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
     if (!events.length || !c.hunt) return;
     let changed = false, profDirty = false;
     for (const e of events) {
+      if (raid && e.t === 'hit' && e.from === 'player') {
+        raid.hp -= e.dmg;
+        const d = raid.dmg.get(c.row.id) ?? { name: c.row.name, dmg: 0 };
+        d.dmg += e.dmg; raid.dmg.set(c.row.id, d);
+      }
       if (e.t !== 'kill') continue;
       const q = db.getQuest(c.row.id);
       if (q && QUEST_BY_ID[q.id]?.monster === e.defId && q.progress < QUEST_BY_ID[q.id].count) {
@@ -239,6 +320,8 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
         if (q.progress + 1 === QUEST_BY_ID[q.id].count) toChar(c, { type: 'notice', text: `Contrato “${QUEST_BY_ID[q.id].title}” cumprido! Volte ao Quadro de Missões para receber.` });
       }
       if (MONSTERS[e.defId].boss) announce('level', `${c.row.name} derrubou o ${MONSTERS[e.defId].name}!`);
+      const mates = partyIds(c.row.id).filter((id) => id !== c.row.id && chars.get(id)?.hunt?.regionId === c.hunt!.regionId).length;
+      if (mates) { e.xp = Math.round(e.xp * (1 + PARTY_BONUS * mates)); e.gold = Math.round(e.gold * (1 + PARTY_BONUS * mates)); }
       if (boostOn()) { e.xp *= 2; e.gold *= 2; } // muda o evento antes de enviar: o registro mostra o valor dobrado
       changed = true;
       const r = c.row;
@@ -262,16 +345,7 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
         const rar = ITEMS[it].rarity;
         if (rar !== 'comum' && rar !== 'incomum') announce('loot', `${r.name} encontrou ${ITEMS[it].name} (${RARITY[rar].name})!`);
       }
-      const res = addXp(r.level, r.xp, e.xp);
-      r.xp = res.xp;
-      if (res.levelsGained) {
-        r.level = res.level;
-        const s = statsOf(c);
-        c.hunt.hp += s.maxHp - c.hunt.stats.maxHp;
-        c.hunt.stats = s;
-        toChar(c, { type: 'levelup', level: r.level });
-        announce('level', `${r.name} chegou ao nível ${r.level}!`);
-              }
+      giveXp(c, e.xp);
     }
     const h = c.hunt;
     toChar(c, { type: 'hunt.events', events, hp: h.hp, serverNow: now(), skillReadyAt: h.skillReadyAt });
@@ -290,6 +364,11 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
   function tick() {
     const t = now();
     const active = gate.isActive();
+    const dt = t - lastTick;
+    lastTick = t;
+    if (active) liveMs += dt;
+    if (raid && !active) raid.endsAt += dt; // live caiu: o tempo do chefe para junto
+    if (!raid && active && liveMs >= nextRaidLive && [...chars.values()].some((c) => c.hunt)) { startRaid(); nextRaidLive = liveMs + raidEveryMs; }
     if (boostUntil && t >= boostUntil) {
       boostUntil = 0;
       announce('info', 'O evento de XP em dobro terminou.');
@@ -308,6 +387,11 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
         toChar(c, { type: 'hunt.state', hunt: huntView(c) });
       }
       deliver(c, stepHunt(c.hunt, t, rng));
+    }
+    if (raid) {
+      if (raid.hp <= 0) finishRaid(true);
+      else if (t >= raid.endsAt) finishRaid(false);
+      else if (t - raidSentAt >= 2000) sendRaid();
     }
     if (t - lastPresenceAt >= PRESENCE_MS) { lastPresenceAt = t; flushPresence(); }
   }
@@ -386,6 +470,7 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
       if (row) attach(s, load(row));
       send(ws, { type: 'welcome', character: s.char ? view(s.char) : null, gate: gateView(), players: presence(), devGate, login, channels });
       sendHuntOrRest(s);
+      if (raid) send(ws, { type: 'raid', raid: raidView(s.char?.row.id) });
       return;
     }
     if (!s.pid) return fail(ws, 'Envie hello primeiro.');
@@ -548,6 +633,33 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
         send(ws, { type: 'notice', text: msg.type === 'prof.learn' ? `${PROFESSIONS[p].icon} Você aprendeu ${PROFESSIONS[p].name}!` : `Você abandonou ${PROFESSIONS[p].name}. A prática se perdeu.` });
         return toChar(c, { type: 'character', character: view(c) });
       }
+      case 'party.invite': {
+        const t = chars.get(msg.id);
+        if (!t || !t.sockets.size) return fail(ws, 'Esse porquinho não está online.');
+        if (t === c) return fail(ws, 'Convide outra pessoa.');
+        let p = partyOf.get(c.row.id);
+        if (p && partyOf.get(t.row.id) === p) return fail(ws, `${t.row.name} já está no seu grupo.`);
+        if (p && parties.get(p)!.size >= PARTY_MAX) return fail(ws, `Grupo cheio (${PARTY_MAX}).`);
+        if (!p) { p = ++partySeq; parties.set(p, new Set([c.row.id])); partyOf.set(c.row.id, p); refresh([c.row.id]); }
+        invites.set(t.row.id, p);
+        toChar(t, { type: 'party.invited', from: c.row.name });
+        return send(ws, { type: 'notice', text: `Convite enviado para ${t.row.name}.` });
+      }
+      case 'party.accept': {
+        const p = invites.get(c.row.id);
+        invites.delete(c.row.id);
+        const set = p ? parties.get(p) : undefined;
+        if (!p || !set) return fail(ws, 'O convite expirou.');
+        if (set.size >= PARTY_MAX) return fail(ws, `Grupo cheio (${PARTY_MAX}).`);
+        leaveParty(c.row.id);
+        set.add(c.row.id); partyOf.set(c.row.id, p);
+        for (const id of set) { const m = chars.get(id); if (m && m !== c) toChar(m, { type: 'notice', text: `${c.row.name} entrou no grupo!` }); }
+        return refresh([...set]);
+      }
+      case 'party.leave':
+        return leaveParty(c.row.id);
+      case 'raid.history':
+        return send(ws, { type: 'raid.history', list: db.raidHistory(10) });
       case 'auction.list':
         return send(ws, { type: 'auctions', list: auctions(c.row.id) });
       case 'auction.sell': {
@@ -660,6 +772,7 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
         feed: feed.filter((f) => f.id > since),
         top: db.top(10).map((r) => ({ name: r.name, classId: r.class_id, level: r.level, kills: r.kills })),
         total: db.countCharacters(),
+        raid: raidView(),
         last: feedSeq,
       };
     },
@@ -673,6 +786,9 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
       return id;
     },
     broadcastNotice(text: string) { broadcast({ type: 'notice', text }); },
+    /** Painel do streamer: chama o Chefe da Live agora. */
+    startRaid,
+    raidView: () => raidView(),
     /** Liga (minutos > 0) ou desliga (0) o evento de XP e ouro em dobro. */
     setBoost(minutes: number) {
       boostUntil = minutes > 0 ? now() + minutes * 60_000 : 0;
@@ -699,7 +815,7 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
         if (!c) return;
         c.sockets.delete(ws);
                 // A caçada continua com a aba fechada (idle); o personagem só sai da memória quando não caça.
-        if (!c.sockets.size && !c.hunt && !c.rest) { persist(c); chars.delete(c.row.id); }
+        if (!c.sockets.size && !c.hunt && !c.rest) { leaveParty(c.row.id); invites.delete(c.row.id); persist(c); chars.delete(c.row.id); }
       });
     },
     onGateChange() {
