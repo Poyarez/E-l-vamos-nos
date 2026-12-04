@@ -48,6 +48,10 @@
   const q = new URLSearchParams(location.search), POS = ['tl', 'tc', 'tr', 'ml', 'mr', 'bl', 'bc', 'br'];
   const place = (id, def) => { const el = document.getElementById(id); if (el) el.classList.add(POS.includes(q.get(id)) ? q.get(id) : def); };
   place('rank', 'tc'); place('feed', 'ml');
+  // ?sem=raid,top,online esconde partes; ?top=3 a 10 nomes; ?cor=ff66aa troca o dourado
+  for (const id of (q.get('sem') || '').split(',')) document.getElementById(id.trim())?.remove();
+  const TOPN = Math.min(10, Math.max(1, Number(q.get('top')) || 5));
+  if (/^[0-9a-f]{6}$/i.test(q.get('cor') || '')) document.documentElement.style.setProperty('--gold', '#' + q.get('cor'));
   const zoom = Number(q.get('zoom')); if (zoom > 0.3 && zoom < 3) for (const el of document.querySelectorAll('#rank, #feed')) el.style.zoom = zoom;
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
   const ICON = { level: '⭐', loot: '💎', join: '🐷', ko: '💫', live: '📺', info: '📣' };
@@ -65,7 +69,7 @@
       const raid = document.getElementById('raid');
       if (raid) { raid.hidden = !s.raid; if (s.raid) raid.innerHTML = `👑 ${esc(s.raid.name)} · ${s.raid.participants} lutando<div class="bar"><i style="width:${(100 * s.raid.hp / s.raid.maxHp).toFixed(1)}%"></i></div>`; }
       const top = document.getElementById('top');
-      if (top) top.innerHTML = s.top.slice(0, 5).map((p, i) => `<li>${['🥇', '🥈', '🥉', '4.', '5.'][i]} ${esc(p.name)} <span class="lv">Nv ${p.level}</span></li>`).join('') || '<li>Seja o primeiro!</li>';
+      if (top) top.innerHTML = s.top.slice(0, TOPN).map((p, i) => `<li>${['🥇', '🥈', '🥉'][i] || (i + 1) + '.'} ${esc(p.name)} <span class="lv">Nv ${p.level}</span></li>`).join('') || '<li>Seja o primeiro!</li>';
       const feed = document.getElementById('feed');
       // Na primeira leitura não repete o histórico: só mostra o que acontecer daqui em diante.
       // nocautes ficam só no painel do streamer: com muita gente eles lotariam o mural
