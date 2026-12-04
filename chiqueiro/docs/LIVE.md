@@ -9,7 +9,7 @@ Guia para rodar o jogo **no seu PC** durante a live, com um link público para o
    - Com o Git: `git clone https://github.com/Poyarez/E-l-vamos-nos.git` e depois `git checkout claude/chiqueiro-rpg-idle-rebuild-vx6hwk`.
    - Sem o Git: no GitHub, abra esse branch e use **Code → Download ZIP**.
 3. **Link público (cloudflared):** no Windows, abra o PowerShell e rode `winget install --id Cloudflare.cloudflared`. No Mac, `brew install cloudflared`.
-4. **Porquinhos do Cute Fantasy:** extraia o `cf-porquinhos.zip` (enviado separado, não vai para o GitHub por causa da licença) dentro de `chiqueiro/client/public/`. O resultado deve ser `chiqueiro/client/public/cf/manifest.json`.
+4. **Porquinhos do Cute Fantasy:** coloque o `cf-porquinhos.zip` (enviado separado, não vai para o GitHub por causa da licença) na pasta Downloads ou na pasta do jogo; o `iniciar-live.bat` extrai sozinho para `client/public/cf/`. Sem ele o jogo abre com a arte antiga (LPC).
    - Sem esse zip, o jogo funciona com os porquinhos LPC.
    - Para gerar você mesmo: extraia o bundle em `chiqueiro/vendor/cute_fantasy/`, instale o Python e rode `pip install pillow numpy` e `python tools/build_cf_pigs.py`.
 

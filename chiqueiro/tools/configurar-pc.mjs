@@ -27,7 +27,7 @@ export function mergeEnv(text, values) {
 function findPoyConfig() {
   const home = os.homedir();
   const desks = [path.join(home, 'Desktop'), path.join(home, 'OneDrive', 'Desktop'), path.join(home, 'OneDrive', 'Área de Trabalho'), path.join(home, 'Área de Trabalho'), path.join(home, 'Documents')];
-  const cands = [process.argv[2], ...desks.map((d) => path.join(d, 'POY LIVE', 'sistema', 'config.json')), ...desks.map((d) => path.join(d, 'poy-live', 'sistema', 'config.json'))].filter(Boolean);
+  const cands = [process.argv[2] !== '--so-obs' && process.argv[2], ...desks.map((d) => path.join(d, 'POY LIVE', 'sistema', 'config.json')), ...desks.map((d) => path.join(d, 'poy-live', 'sistema', 'config.json'))].filter(Boolean);
   return cands.find((p) => fs.existsSync(p));
 }
 
@@ -69,13 +69,21 @@ function obs() {
       if (m.op !== 2) return;
       clearTimeout(timer);
       const scene = (await req('GetCurrentProgramScene')).responseData?.currentProgramSceneName;
-      const inputs = (await req('GetInputList')).responseData?.inputs ?? [];
-      if (inputs.some((i) => i.inputName === SOURCE)) {
-        await req('SetInputSettings', { inputName: SOURCE, inputSettings: { url: OVERLAY_URL, width: 1920, height: 1080 } });
-        console.log(`[ok] OBS: a fonte "${SOURCE}" já existia; endereço conferido.`);
-      } else {
+      const inputs = (await req('GetInputList', { inputKind: 'browser_source' })).responseData?.inputs ?? [];
+      // qualquer fonte que já aponte para o overlay do Chiqueiro (criada à mão, com outro nome) é recarregada
+      const mine = [];
+      for (const i of inputs) {
+        const url = (await req('GetInputSettings', { inputName: i.inputName })).responseData?.inputSettings?.url ?? '';
+        if (i.inputName === SOURCE || /localhost:8787\/overlay\.html|127\.0\.0\.1:8787\/overlay\.html/.test(url)) mine.push(i.inputName);
+      }
+      if (!mine.length) {
         const r = await req('CreateInput', { sceneName: scene, inputName: SOURCE, inputKind: 'browser_source', inputSettings: { url: OVERLAY_URL, width: 1920, height: 1080, fps: 30, reroute_audio: false, shutdown: false } });
         console.log(r.requestStatus?.result ? `[ok] OBS: fonte "${SOURCE}" criada na cena "${scene}".` : `[!] OBS recusou criar a fonte: ${r.requestStatus?.comment ?? ''}`);
+      }
+      for (const name of mine) {
+        if (name === SOURCE) await req('SetInputSettings', { inputName: name, inputSettings: { url: OVERLAY_URL, width: 1920, height: 1080 } });
+        await req('PressInputPropertiesButton', { inputName: name, propertyName: 'refreshnocache' });
+        console.log(`[ok] OBS: overlay "${name}" atualizado e recarregado.`);
       }
       ws.close(); done();
     };
@@ -83,6 +91,6 @@ function obs() {
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
-  creds();
+  if (process.argv[2] !== '--so-obs') creds();
   await obs();
 }

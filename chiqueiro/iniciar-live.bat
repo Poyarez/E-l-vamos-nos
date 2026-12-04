@@ -14,6 +14,23 @@ if not exist .env (
   exit /b 1
 )
 
+rem porquinhos novos (Cute Fantasy): o zip nao vai para o GitHub pela licenca; extrai sozinho se achar
+if not exist client\public\cf\manifest.json (
+  for %%Z in ("%~dp0cf-porquinhos.zip" "%~dp0..\cf-porquinhos.zip" "%USERPROFILE%\Downloads\cf-porquinhos.zip") do (
+    if exist %%Z if not exist client\public\cf\manifest.json (
+      echo Instalando os porquinhos novos de %%Z...
+      powershell -NoProfile -Command "Expand-Archive -Force -LiteralPath '%%~fZ' -DestinationPath 'client\public'"
+    )
+  )
+)
+if not exist client\public\cf\manifest.json (
+  echo.
+  echo [!] PORQUINHOS NOVOS NAO INSTALADOS: o jogo vai abrir com a arte antiga.
+  echo     Baixe o cf-porquinhos.zip e coloque na pasta Downloads ou nesta pasta, depois rode de novo.
+  echo.
+  pause
+)
+
 if not exist node_modules (echo Instalando dependencias... & call npm install || (pause & exit /b 1))
 echo Preparando o jogo...
 call npm run build || (pause & exit /b 1)
@@ -22,11 +39,8 @@ start "Chiqueiro - servidor (nao feche)" cmd /k npm start
 timeout /t 3 >nul
 start "" http://localhost:8787/admin.html
 
-where cloudflared >nul 2>nul && (
-  start "Chiqueiro - link publico (nao feche)" cmd /k cloudflared tunnel --url http://localhost:8787
-  echo O link publico aparece na janela "link publico" ^(termina em .trycloudflare.com^).
-) || (
-  echo [!] cloudflared nao instalado: o jogo so funciona nesta rede.
-  echo     Para criar o link publico, rode:  winget install --id Cloudflare.cloudflared
-)
+start "Chiqueiro - link publico (nao feche)" cmd /k node tools\tunel.mjs
+echo O LINK DO JOGO aparece em destaque na janela "link publico" e no Painel do Streamer.
+echo Atualizando o overlay no OBS (se o OBS estiver aberto com o WebSocket ligado)...
+node tools\configurar-pc.mjs --so-obs
 pause

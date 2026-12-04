@@ -119,7 +119,15 @@ test('painel admin: senha, chave manual liga o mundo, aviso vai ao mural; overla
 });
 
 test('configurar-pc: mergeEnv troca e acrescenta chaves sem apagar o resto', async () => {
+  // @ts-ignore: script .mjs sem tipos
   const { mergeEnv } = await import('../tools/configurar-pc.mjs');
   const out = mergeEnv('# senha\nADMIN_TOKEN=abc123456789\nTWITCH_CLIENT_ID=\nPORT=8787', { TWITCH_CLIENT_ID: 'id1', KICK_CLIENT_ID: 'k1', KICK_CHANNEL: undefined });
   assert.equal(out, '# senha\nADMIN_TOKEN=abc123456789\nTWITCH_CLIENT_ID=id1\nPORT=8787\nKICK_CLIENT_ID=k1');
+});
+
+test('tunel: acha o link do trycloudflare no log do cloudflared', async () => {
+  // @ts-ignore: script .mjs sem tipos
+  const { findLink } = await import('../tools/tunel.mjs');
+  assert.equal(findLink('2026-12-04T15:00:01Z INF |  https://lucky-pig-blue-cat.trycloudflare.com                    |'), 'https://lucky-pig-blue-cat.trycloudflare.com');
+  assert.equal(findLink('INF Requesting new quick Tunnel on trycloudflare.com...'), null);
 });

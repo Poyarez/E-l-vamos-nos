@@ -12,5 +12,4 @@ SERVER=$!
 trap 'kill $SERVER' EXIT
 sleep 3
 echo "Painel do streamer: http://localhost:8787/admin.html"
-if command -v cloudflared >/dev/null; then cloudflared tunnel --url http://localhost:8787
-else echo "[!] Instale o cloudflared para ter link público (brew install cloudflared)."; wait $SERVER; fi
+node tools/tunel.mjs || wait $SERVER

@@ -2,6 +2,7 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { timingSafeEqual, createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
+import { readFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -58,6 +59,8 @@ function sameSecret(a: string, b: string) {
 export async function startServer(o: ServerOptions = {}) {
   const log = o.quiet ? () => {} : console.log;
   const db = openDb(o.dbPath ?? join(ROOT, 'data', 'chiqueiro.db'));
+  // link público gravado pelo tools/tunel.mjs (janela "link público" do iniciar-live.bat)
+  const readLink = () => { try { return readFileSync(join(ROOT, 'data', 'link-publico.txt'), 'utf8').trim() || null; } catch { return null; } };
   const devMode = process.env.LIVEGATE_DEV !== undefined;
   const adminToken = o.adminToken ?? process.env.ADMIN_TOKEN ?? '';
   if (adminToken && adminToken.length < 12) throw new Error('ADMIN_TOKEN precisa ter pelo menos 12 caracteres.');
@@ -84,7 +87,7 @@ export async function startServer(o: ServerOptions = {}) {
       const auth = req.headers.authorization ?? '';
       if (!manual) return json(res, 404, { error: 'Painel desligado: defina ADMIN_TOKEN no servidor.' });
       if (!auth.startsWith('Bearer ') || !sameSecret(auth.slice(7), adminToken)) return json(res, 401, { error: 'Senha incorreta.' });
-      const status = () => ({ ...game.overlay(), manualSince: manual.since(), manualMaxHours: MANUAL_MAX_MS / 3600_000, missing: fromEnv.missing });
+      const status = () => ({ ...game.overlay(), manualSince: manual.since(), manualMaxHours: MANUAL_MAX_MS / 3600_000, missing: fromEnv.missing, publicLink: readLink() });
       if (url.pathname === '/api/admin/status' && req.method === 'GET') return json(res, 200, status());
       if (url.pathname === '/api/admin/live' && req.method === 'POST') {
         let on: unknown;

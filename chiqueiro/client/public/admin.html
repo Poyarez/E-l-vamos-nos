@@ -36,6 +36,11 @@
   </section>
   <div id="app" hidden style="display:grid;gap:14px">
     <section>
+      <h2>🔗 Link do jogo para o chat</h2>
+      <p class="big" id="link" style="word-break:break-all"></p>
+      <p class="muted" id="guiaLink"></p>
+    </section>
+    <section>
       <h2>Mundo</h2>
       <p class="big" id="state"></p>
       <div id="plats" class="muted"></div>
@@ -93,6 +98,8 @@
   }
 
   function render(s) {
+    $('link').textContent = s.publicLink || 'Ainda sem link público: veja a janela "link público" (leva uns 10 s para aparecer).';
+    $('guiaLink').textContent = s.publicLink ? 'Guia de como jogar: ' + s.publicLink + '/como-jogar.html' : '';
     $('state').innerHTML = `<span class="dot" style="background:${s.gate.active ? '#4c9a52' : '#c2513f'}"></span>${s.gate.active ? 'Mundo ATIVO — caçadas rodando' : 'Mundo PAUSADO'}`;
     $('plats').innerHTML = s.gate.platforms.map((p) => `${NAMES[p.platform] || p.platform}: <b>${STATUS[p.status]}</b>${p.error ? ' (' + esc(p.error) + ')' : ''}`).join(' · ')
       + (s.missing.length ? `<br>Não configuradas: ${s.missing.map(esc).join(', ')}` : '');
