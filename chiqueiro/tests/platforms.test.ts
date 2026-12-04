@@ -141,3 +141,24 @@ test('chat: lê linha IRC da Twitch e evento da Kick', async () => {
   assert.deepEqual(parseKickEvent(ev), { platform: 'kick', user: 'beltrano', text: 'salve' });
   assert.equal(parseKickEvent('{"event":"pusher:pong"}'), null);
 });
+
+test('login OAuth: Kick com PKCE, troca o código pelo nome e esquece o estado', async () => {
+  const { createAuth } = await import('../server/auth.ts');
+  const calls: { url: string; body?: string }[] = [];
+  const f = (async (url: string, init?: RequestInit) => {
+    calls.push({ url: String(url), body: init?.body ? String(init.body) : undefined });
+    if (String(url).includes('/oauth/token')) return new Response(JSON.stringify({ access_token: 'tok' }));
+    return new Response(JSON.stringify({ data: [{ user_id: 7, name: 'Beltrano' }] }));
+  }) as typeof fetch;
+  const a = createAuth({ domain: 'chiqueiro.ngrok-free.dev', kick: { id: 'cid', secret: 'sec' } }, f);
+  assert.equal(a.start('twitch'), null);
+  const url = new URL(a.start('kick')!);
+  assert.equal(url.searchParams.get('redirect_uri'), 'https://chiqueiro.ngrok-free.dev/auth/kick/retorno');
+  assert.equal(url.searchParams.get('code_challenge_method'), 'S256');
+  const state = url.searchParams.get('state')!;
+  assert.ok(a.owns(state));
+  assert.deepEqual(await a.finish('kick', 'abc', state), { platform: 'kick', user: 'beltrano' });
+  assert.match(calls[0].body!, /code_verifier=/);
+  assert.ok(!a.owns(state));
+  await assert.rejects(a.finish('kick', 'abc', state), /expirou/);
+});

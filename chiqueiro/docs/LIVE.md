@@ -83,3 +83,9 @@ O servidor lê o chat da Twitch e da Kick sozinho (canais `TWITCH_CHANNEL` e `KI
 - O viewer digita no chat `!porco` + o código de 6 letras do cartão do porquinho dele. Daí em diante as mensagens dele viram balão em cima do porquinho.
 - Comandos: `!cacar`, `!vila`, `!pocao`. Comandos de outros bots (qualquer coisa começando com `!`) não viram balão.
 - Se a Kick não achar a sala do chat, coloque `KICK_CHATROOM_ID=` no `.env`. Para desligar a leitura do chat: `CHAT_OFF=1`.
+
+### Entrar com a Twitch/Kick (sem código)
+
+- Usa o domínio fixo do ngrok e os apps da Twitch/Kick do POY LIVE (`login` do `config.json`). O `iniciar-live.bat` copia tudo para o `.env` sozinho (`LOGIN_DOMINIO`, chaves).
+- O link do jogo passa a ser `https://SEU-DOMINIO`. Se o ngrok do POY LIVE estiver aberto, o jogo fecha ele e assume o domínio. O site do POY (`/conta/`, login dele) continua funcionando por dentro do jogo, porque o jogo repassa o que não é dele para a porta 8091.
+- Se o POY LIVE for aberto depois, ele vê o ngrok rodando e não abre outro.

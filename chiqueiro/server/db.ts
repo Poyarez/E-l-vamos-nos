@@ -69,6 +69,7 @@ export function openDb(path: string) {
   const q = {
     byIdentity: db.prepare('SELECT * FROM characters WHERE platform = ? AND platform_user_id = ?'),
     byId: db.prepare('SELECT * FROM characters WHERE id = ?'),
+    accounts: db.prepare("SELECT key FROM settings WHERE key LIKE 'chat:%' AND value = ?"),
     nameTaken: db.prepare('SELECT 1 FROM characters WHERE name_key = ?'),
     insert: db.prepare(`INSERT INTO characters (platform, platform_user_id, name, name_key, class_id, appearance)
                         VALUES (?, ?, ?, ?, ?, ?)`),
@@ -117,6 +118,8 @@ export function openDb(path: string) {
     tx,
     findByIdentity: (platform: string, pid: string) => q.byIdentity.get(platform, pid) as CharacterRow | undefined,
     findById: (id: number) => q.byId.get(id) as CharacterRow | undefined,
+    /** Contas de chat ligadas ao porquinho, como "twitch/fulano". */
+    accountsOf: (id: number) => (q.accounts.all(String(id)) as { key: string }[]).map((r) => r.key.slice(5).replace(':', '/')),
     nameTaken: (name: string) => !!q.nameTaken.get(name.toLowerCase()),
     createCharacter(platform: string, pid: string, name: string, classId: ClassId, appearance: Appearance) {
       return tx(() => {

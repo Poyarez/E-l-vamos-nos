@@ -30,6 +30,8 @@ class Net extends Phaser.Events.EventEmitter {
   character: CharacterView | null = null;
   gate: GateView = { active: false, platforms: [] };
   devGate = false;
+  /** login "Conectar com a Twitch/Kick" ligado no servidor */
+  login = { twitch: false, kick: false };
   players: PresenceView[] = [];
   hunt: HuntView | null = null;
   /** Hora (do servidor) em que o personagem volta sozinho à caçada após um nocaute. */
@@ -66,6 +68,13 @@ class Net extends Phaser.Events.EventEmitter {
     switch (m.type) {
       case 'welcome':
         this.character = m.character; this.gate = m.gate; this.players = m.players; this.devGate = m.devGate; this.welcomed = true;
+        this.login = m.login ?? this.login;
+        { // volta do login da Twitch/Kick: ?entrar=BILHETE (uso único) ou ?erro=mensagem
+          const q = new URLSearchParams(location.search), t = q.get('entrar'), err = q.get('erro');
+          if (t || err) history.replaceState(null, '', location.pathname);
+          if (t) this.send({ type: 'login.ticket', ticket: t });
+          if (err) setTimeout(() => this.emit('error', { type: 'error', message: err }), 500);
+        }
         break;
       case 'character': this.character = m.character; break;
       case 'gate': this.gate = m.gate; break;

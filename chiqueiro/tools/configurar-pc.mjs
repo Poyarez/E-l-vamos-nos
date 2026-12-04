@@ -27,7 +27,7 @@ export function mergeEnv(text, values) {
 function findPoyConfig() {
   const home = os.homedir();
   const desks = [path.join(home, 'Desktop'), path.join(home, 'OneDrive', 'Desktop'), path.join(home, 'OneDrive', 'Área de Trabalho'), path.join(home, 'Área de Trabalho'), path.join(home, 'Documents')];
-  const cands = [process.argv[2] !== '--so-obs' && process.argv[2], ...desks.map((d) => path.join(d, 'POY LIVE', 'sistema', 'config.json')), ...desks.map((d) => path.join(d, 'poy-live', 'sistema', 'config.json'))].filter(Boolean);
+  const cands = [!process.argv[2]?.startsWith('--') && process.argv[2], ...desks.map((d) => path.join(d, 'POY LIVE', 'sistema', 'config.json')), ...desks.map((d) => path.join(d, 'poy-live', 'sistema', 'config.json'))].filter(Boolean);
   return cands.find((p) => fs.existsSync(p));
 }
 
@@ -39,10 +39,12 @@ function creds() {
   const values = {
     TWITCH_CLIENT_ID: tw.clientId, TWITCH_CLIENT_SECRET: tw.clientSecret, TWITCH_CHANNEL: cfg.direto?.donos?.twitch,
     KICK_CLIENT_ID: kk.clientId, KICK_CLIENT_SECRET: kk.clientSecret, KICK_CHANNEL: cfg.direto?.donos?.kick,
+    LOGIN_DOMINIO: String(cfg.login?.dominio ?? '').trim().replace(/^https?:\/\//i, '').replace(/\/.*$/, ''),
   };
   if (!fs.existsSync(ENV)) fs.copyFileSync(path.join(ROOT, '.env.example'), ENV);
   fs.writeFileSync(ENV, mergeEnv(fs.readFileSync(ENV, 'utf8'), values));
   console.log(`[ok] Lido de ${file}`);
+  console.log(`     Login "Conectar com a Twitch/Kick": ${values.LOGIN_DOMINIO ? 'domínio ' + values.LOGIN_DOMINIO : 'SEM domínio no POY LIVE (fica o !porco no chat)'}`);
   console.log(`     Twitch: ${tw.clientId && tw.clientSecret ? 'chaves copiadas' : 'SEM chaves no POY LIVE'} · Kick: ${kk.clientId && kk.clientSecret ? 'chaves copiadas' : 'SEM chaves no POY LIVE'}`);
 }
 
@@ -92,5 +94,5 @@ function obs() {
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
   if (process.argv[2] !== '--so-obs') creds();
-  await obs();
+  if (process.argv[2] !== '--so-chaves') await obs();
 }

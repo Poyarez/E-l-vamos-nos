@@ -32,6 +32,8 @@ if not exist client\public\cf\manifest.json (
 )
 
 if not exist node_modules (echo Instalando dependencias... & call npm install || (pause & exit /b 1))
+rem chaves da Twitch/Kick e dominio fixo do ngrok copiados do POY LIVE (login "Entrar com a Twitch/Kick")
+node tools\configurar-pc.mjs --so-chaves
 echo Preparando o jogo...
 call npm run build || (pause & exit /b 1)
 

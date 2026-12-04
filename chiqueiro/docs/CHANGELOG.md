@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.1 — 2026-12-04
+
+- "Entrar com a Twitch/Kick" (OAuth) sem código: usa os mesmos apps e endereços de retorno do POY LIVE (`https://DOMINIO/auth/{twitch,kick}/retorno`). O token da plataforma é usado uma vez e descartado; o jogo guarda só o nome da conta.
+- A conta entra direto no porquinho dela em qualquer aparelho, liga ao porquinho deste aparelho ou fica esperando a criação. O balão do chat funciona sem `!porco`.
+- Com `LOGIN_DOMINIO` no `.env` (copiado do `login.dominio` do POY LIVE pelo `iniciar-live.bat`), o link público é o ngrok nesse domínio fixo. O jogo repassa para o site do POY LIVE (porta 8091) tudo que não é dele, inclusive o retorno de login do POY, então `/conta/` continua funcionando.
+- Sem domínio ou sem ngrok: link do Cloudflare e o `!porco CODIGO` como antes.
+
 ## 0.9.0 — 2026-12-04
 
 - Chat da live dentro do jogo: o servidor lê o chat da Twitch (IRC anônimo) e da Kick (WebSocket público do site, chave consultada antes de cada conexão), sem nenhuma chave.

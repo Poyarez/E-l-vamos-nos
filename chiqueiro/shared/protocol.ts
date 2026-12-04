@@ -24,6 +24,8 @@ export interface CharacterView {
   quest: { id: string; progress: number } | null;
   /** digitado no chat da live como !porco CODIGO para ligar a conta do chat */
   chatCode: string;
+  /** contas do chat ligadas, ex.: "twitch/fulano" */
+  accounts: string[];
 }
 
 export interface PlatformStatus { platform: 'twitch' | 'kick' | 'manual' | 'dev'; status: 'online' | 'offline' | 'unknown'; checkedAt: number | null; error?: string }
@@ -45,6 +47,7 @@ export interface HuntView {
 export type ClientMsg =
   | { type: 'hello'; token: string }
   | { type: 'login.code' }
+  | { type: 'login.ticket'; ticket: string }
   | { type: 'create'; name: string; classId: ClassId; appearance: Appearance }
   | { type: 'move'; x: number; y: number }
   | { type: 'hunt.start'; regionId: string }
@@ -61,7 +64,7 @@ export type ClientMsg =
   | { type: 'quest.drop' };
 
 export type ServerMsg =
-  | { type: 'welcome'; character: CharacterView | null; gate: GateView; players: PresenceView[]; devGate: boolean }
+  | { type: 'welcome'; character: CharacterView | null; gate: GateView; players: PresenceView[]; devGate: boolean; login: { twitch: boolean; kick: boolean } }
   | { type: 'character'; character: CharacterView }
   | { type: 'gate'; gate: GateView }
   | { type: 'presence'; players: PresenceView[] }

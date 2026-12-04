@@ -74,6 +74,15 @@ export function mountHud(opts: { menu: boolean }) {
   return () => { for (const ev of evs) net.off(ev, render); card.remove(); gate.remove(); menu?.remove(); };
 }
 
+/** Conta do chat: já ligada, botões de conectar (se o servidor tem login) ou o código !porco. */
+function chatLine(c: CharacterView) {
+  if (c.accounts.length) return `<div class="hud-sub">💬 Chat ligado: <b>${c.accounts.map(esc).join(', ')}</b></div>`;
+  const btns = (['twitch', 'kick'] as const).filter((p) => net.login[p]).map((p) => `<a class="chip ${p}" href="/auth/${p}" style="pointer-events:auto">Conectar ${p === 'twitch' ? 'Twitch' : 'Kick'}</a>`).join(' ');
+  return btns
+    ? `<div class="hud-sub">💬 ${btns}</div>`
+    : `<div class="hud-sub" title="Digite isto no chat da live (Twitch ou Kick) e suas mensagens aparecem em cima do seu porquinho. Depois: !cacar, !vila, !pocao">💬 No chat da live: <b>!porco ${esc(c.chatCode)}</b></div>`;
+}
+
 function renderCard(card: HTMLElement, c: CharacterView | null) {
   if (!c) { card.style.display = 'none'; return; }
   card.style.display = '';
@@ -84,7 +93,7 @@ function renderCard(card: HTMLElement, c: CharacterView | null) {
     <div class="hud-sub">Nível ${c.level} · ${esc(cls.name)}</div>
     <div class="bar" title="Experiência"><i style="width:${pct}%"></i><span>${c.xp} / ${c.xpToNext} XP</span></div>
     <div class="hud-gold">🪙 ${c.gold} ouro · ⚔ ${c.kills} abates</div>
-    <div class="hud-sub" title="Digite isto no chat da live (Twitch ou Kick) e suas mensagens aparecem em cima do seu porquinho. Depois: !cacar, !vila, !pocao">💬 No chat da live: <b>!porco ${esc(c.chatCode)}</b></div></div>`;
+    ${chatLine(c)}</div>`;
 }
 
 const PLATFORM_NAME = { twitch: 'Twitch', kick: 'Kick', manual: 'Chave do streamer', dev: 'Dev (servidor)' } as const;

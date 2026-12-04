@@ -233,3 +233,38 @@ test('login pelo chat: outro aparelho pede código, !porco CODIGO na conta ligad
   game.chat({ platform: 'kick', user: 'ciclano', text: `!porco ${code}` });
   assert.ok(!intruso.inbox.some((m) => m.type === 'character'));
 });
+
+test('Conectar com a Twitch/Kick: bilhete do OAuth liga a conta, abre o porquinho em outro aparelho e liga na criação', async () => {
+  const db = openDb(':memory:');
+  const gate = new LiveGate([{ platform: 'twitch', check: async () => true }]);
+  await gate.poll();
+  const game = createGame({ db, gate, rng: seededRng(6), log: () => {}, login: { twitch: true, kick: true } });
+  const pc = fakeWs();
+  game.connect(pc.ws);
+  pc.msg({ type: 'hello', token: 'token-pc-oauth-viewer-0001' });
+  assert.deepEqual((pc.inbox[0] as Extract<ServerMsg, { type: 'welcome' }>).login, { twitch: true, kick: true });
+  pc.msg({ type: 'create', name: 'Bacon', classId: 'monge', appearance: { skin: 2, eyes: 0 } });
+  const last = (w: ReturnType<typeof fakeWs>) => ([...w.inbox].reverse().find((m) => m.type === 'character') as Extract<ServerMsg, { type: 'character' }> | undefined)?.character;
+  const t1 = game.ticket('twitch', 'fulano');
+  pc.msg({ type: 'login.ticket', ticket: t1 });
+  assert.deepEqual(last(pc)?.accounts, ['twitch/fulano']);
+  pc.msg({ type: 'login.ticket', ticket: t1 });
+  assert.equal(pc.inbox.at(-1)?.type, 'error', 'bilhete é de uso único');
+
+  game.chat({ platform: 'twitch', user: 'fulano', text: 'oi do chat' });
+  assert.ok(pc.inbox.some((m) => m.type === 'chat'), 'sem código: o balão já funciona');
+
+  const cel = fakeWs();
+  game.connect(cel.ws);
+  cel.msg({ type: 'hello', token: 'token-cel-oauth-viewer-0001' });
+  cel.msg({ type: 'login.ticket', ticket: game.ticket('twitch', 'fulano') });
+  assert.equal(last(cel)?.name, 'Bacon');
+
+  // conta nova, aparelho sem porquinho: liga na criação
+  const novo = fakeWs();
+  game.connect(novo.ws);
+  novo.msg({ type: 'hello', token: 'token-novo-oauth-viewer-01' });
+  novo.msg({ type: 'login.ticket', ticket: game.ticket('kick', 'beltrano') });
+  novo.msg({ type: 'create', name: 'Lombo', classId: 'xama', appearance: { skin: 0, eyes: 0 } });
+  assert.deepEqual(last(novo)?.accounts, ['kick/beltrano']);
+});

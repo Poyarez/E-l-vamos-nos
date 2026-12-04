@@ -33,15 +33,15 @@ interface LiveChar {
 
 export const REST_MS = 15_000;
 
-interface Session { ws: WebSocket; platform: string | null; pid: string | null; char: LiveChar | null; recent: number[] }
+interface Session { ws: WebSocket; platform: string | null; pid: string | null; char: LiveChar | null; recent: number[]; account?: { platform: string; user: string } }
 
 const LOGIN_CODE_MS = 10 * 60_000;
 
 export interface FeedEntry { id: number; at: number; kind: 'join' | 'level' | 'loot' | 'ko' | 'live' | 'info'; text: string }
 
-export interface GameOptions { db: Db; gate: LiveGate; rng?: Rng; now?: () => number; devGate?: boolean; log?: (...a: unknown[]) => void }
+export interface GameOptions { db: Db; gate: LiveGate; rng?: Rng; now?: () => number; devGate?: boolean; log?: (...a: unknown[]) => void; login?: { twitch: boolean; kick: boolean } }
 
-export function createGame({ db, gate, rng = Math.random, now = Date.now, devGate = false, log = console.log }: GameOptions) {
+export function createGame({ db, gate, rng = Math.random, now = Date.now, devGate = false, log = console.log, login = { twitch: false, kick: false } }: GameOptions) {
   const sessions = new Map<WebSocket, Session>();
   const chars = new Map<number, LiveChar>();
   // Última presença enviada por personagem (posição + o resto como chave) para mandar só as diferenças.
@@ -63,6 +63,8 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
   const chatSalt = randomBytes(8).toString('hex');
   /** Login pelo chat: código de 6 letras mostrado num aparelho sem porquinho → sessão que espera. */
   const loginCodes = new Map<string, { s: Session; at: number }>();
+  /** Login "Conectar com a Twitch/Kick": o retorno do OAuth vira um bilhete de uso único que a aba manda pelo WebSocket. */
+  const tickets = new Map<string, { platform: string; user: string; at: number }>();
   // troca depois de cada uso: o código fica visível no chat, ninguém pode reaproveitar
   const codeTurn = new Map<number, number>();
   const chatCode = (id: number) => createHash('sha256').update(`${chatSalt}:${id}:${codeTurn.get(id) ?? 0}`).digest('hex').slice(0, 6).toUpperCase();
@@ -84,7 +86,7 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
     return {
       id: r.id, name: r.name, classId: r.class_id, appearance: c.appearance, platform: r.platform,
       level: r.level, xp: r.xp, xpToNext: xpToNext(r.level), gold: r.gold, kills: r.kills,
-      stats: { maxHp: s.maxHp, atk: s.atk, def: s.def }, equipped, inventory: db.listInventory(r.id), quest: db.getQuest(r.id), chatCode: chatCode(r.id),
+      stats: { maxHp: s.maxHp, atk: s.atk, def: s.def }, equipped, inventory: db.listInventory(r.id), quest: db.getQuest(r.id), chatCode: chatCode(r.id), accounts: db.accountsOf(r.id),
     };
   }
 
@@ -141,6 +143,33 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
     s.char = c;
     c.sockets.add(s.ws);
       }
+
+  /** Este aparelho passa a abrir o porquinho `row` (lembrado pelo token do aparelho). */
+  function enter(s: Session, row: CharacterRow) {
+    if (s.char?.row.id === row.id) return;
+    if (s.char) { s.char.sockets.delete(s.ws); s.char = null; }
+    db.setSetting(`alias:${s.pid}`, String(row.id));
+    const c = load(row);
+    attach(s, c);
+    sendFullPresence(c);
+    send(s.ws, { type: 'character', character: view(c) });
+    sendHuntOrRest(s);
+  }
+
+  /** Conta da Twitch/Kick confirmada (OAuth): abre o porquinho dela, ou liga a conta ao porquinho deste aparelho, ou espera a criação. */
+  function useAccount(s: Session, platform: string, user: string) {
+    const key = `chat:${platform}:${user}`;
+    const where = platform === 'kick' ? 'Kick' : 'Twitch';
+    const row = db.findById(Number(db.getSetting(key)));
+    if (row) { enter(s, row); return send(s.ws, { type: 'notice', text: `Bem-vindo, ${row.name}! Conectado pela ${where} (${user}).` }); }
+    if (s.char) {
+      db.setSetting(key, String(s.char.row.id));
+      toChar(s.char, { type: 'character', character: view(s.char) });
+      return send(s.ws, { type: 'notice', text: `${where} conectada! O que ${user} escrever no chat aparece em cima do seu porquinho.` });
+    }
+    s.account = { platform, user };
+    send(s.ws, { type: 'notice', text: `${where} conectada (${user}). Agora crie seu porquinho.` });
+  }
 
   function sendHuntOrRest(s: Session) {
     if (s.char?.hunt) send(s.ws, { type: 'hunt.state', hunt: huntView(s.char) });
@@ -263,12 +292,7 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
       const where = platform === 'kick' ? 'Kick' : 'Twitch';
       if (!row) return send(wait.s.ws, { type: 'error', message: `${user} ainda não tem porquinho ligado na ${where}. Crie um aqui e digite no chat o !porco do cartão dele.` });
       loginCodes.delete(link[1].toUpperCase());
-      db.setSetting(`alias:${wait.s.pid}`, String(row.id));
-      const c = load(row);
-      attach(wait.s, c);
-      sendFullPresence(c);
-      send(wait.s.ws, { type: 'character', character: view(c) });
-      sendHuntOrRest(wait.s);
+      enter(wait.s, row);
       return send(wait.s.ws, { type: 'notice', text: `Bem-vindo de volta, ${row.name}! Entrou pela conta ${user} da ${where}.` });
     }
     if (link) {
@@ -311,11 +335,18 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
       const alias = Number(db.getSetting(`alias:${s.pid}`));
       const row = db.findByIdentity(s.platform, s.pid) ?? (alias ? db.findById(alias) : undefined);
       if (row) attach(s, load(row));
-      send(ws, { type: 'welcome', character: s.char ? view(s.char) : null, gate: gateView(), players: presence(), devGate });
+      send(ws, { type: 'welcome', character: s.char ? view(s.char) : null, gate: gateView(), players: presence(), devGate, login });
       sendHuntOrRest(s);
       return;
     }
     if (!s.pid) return fail(ws, 'Envie hello primeiro.');
+
+    if (msg.type === 'login.ticket') {
+      const t = typeof msg.ticket === 'string' ? tickets.get(msg.ticket) : undefined;
+      if (!t || now() - t.at > LOGIN_CODE_MS) return fail(ws, 'Login expirou. Tente conectar de novo.');
+      tickets.delete(msg.ticket);
+      return useAccount(s, t.platform, t.user);
+    }
 
     if (msg.type === 'login.code') {
       if (s.char) return;
@@ -339,6 +370,7 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
       db.createCharacter(s.platform!, s.pid, name, msg.classId, { skin: a.skin, eyes: a.eyes });
       const c = load(db.findByIdentity(s.platform!, s.pid)!);
       attach(s, c);
+      if (s.account) db.setSetting(`chat:${s.account.platform}:${s.account.user}`, String(c.row.id));
       sendFullPresence(c);
       log(`[jogo] novo personagem: ${name} (${msg.classId})`);
       announce('join', `${name} chegou ao Chiqueiro!`);
@@ -487,6 +519,13 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
     },
     announce,
     chat,
+    /** Bilhete de uso único para a aba que voltou do OAuth. */
+    ticket(platform: string, user: string) {
+      for (const [k, v] of tickets) if (now() - v.at > LOGIN_CODE_MS) tickets.delete(k);
+      const id = randomBytes(18).toString('base64url');
+      tickets.set(id, { platform, user, at: now() });
+      return id;
+    },
     broadcastNotice(text: string) { broadcast({ type: 'notice', text }); },
     /** Liga (minutos > 0) ou desliga (0) o evento de XP e ouro em dobro. */
     setBoost(minutes: number) {

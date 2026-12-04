@@ -10,6 +10,8 @@ import { WebSocketServer } from 'ws';
 import { openDb } from './db.ts';
 import { createGame } from './game.ts';
 import { kickChat, twitchChat } from './chat.ts';
+import { authFromEnv, createAuth, type Plat } from './auth.ts';
+import { request as httpRequest } from 'node:http';
 import { LiveGate, devSource, type LiveSource } from './livegate.ts';
 import { manualSource, sourcesFromEnv } from './platforms.ts';
 import { startBackups } from './backup.ts';
@@ -74,7 +76,11 @@ export async function startServer(o: ServerOptions = {}) {
   const sources = [...fromEnv.sources, ...(manual ? [manual.source] : []), ...(devMode && !o.sources ? [devSource(() => process.env.LIVEGATE_DEV)] : [])];
   for (const m of fromEnv.missing) log(`[livegate] ${m} não configurada.`);
   const gate = new LiveGate(sources, (p, s, e) => { db.logGate(p, s, e); log(`[livegate] ${p}: ${s}${e ? ` (${e})` : ''}`); });
-  const game = createGame({ db, gate, rng: o.rng, devGate: sources.some((s) => s.platform === 'dev'), log });
+  const authCfg = o.sources ? null : authFromEnv(process.env);
+  const auth = authCfg ? createAuth(authCfg) : null;
+  // O POY LIVE usa o mesmo domínio do ngrok: o que não é do jogo segue para o site dele (porta 8091).
+  const poy = authCfg ? (process.env.POY_SITE || 'http://127.0.0.1:8091') : null;
+  const game = createGame({ db, gate, rng: o.rng, devGate: sources.some((s) => s.platform === 'dev'), log, login: auth?.enabled });
   gate.onChange(() => game.onGateChange());
   // Chat da live (só leitura, não precisa de chave). Testes passam `sources` e não abrem conexão.
   if (!o.sources && process.env.CHAT_OFF === undefined) {
@@ -88,6 +94,20 @@ export async function startServer(o: ServerOptions = {}) {
     if (url.pathname === '/api/overlay') {
       res.setHeader('access-control-allow-origin', '*');
       return json(res, 200, game.overlay(Number(url.searchParams.get('since')) || 0));
+    }
+    const authM = /^\/auth\/(twitch|kick)(\/retorno)?$/.exec(url.pathname);
+    if (authM && !(authM[2] && !auth?.owns(url.searchParams.get('state')) && poy)) {
+      const plat = authM[1] as Plat;
+      const go = (to: string) => { res.writeHead(302, { location: to, 'cache-control': 'no-store' }); res.end(); };
+      if (!auth) return go('/?erro=' + encodeURIComponent('Login pela Twitch/Kick não está ligado neste servidor.'));
+      if (!authM[2]) { const to = auth.start(plat); return go(to ?? '/?erro=' + encodeURIComponent('Login por essa plataforma não está configurado.')); }
+      const code = url.searchParams.get('code'), state = url.searchParams.get('state');
+      if (!code || !state) return go('/?erro=' + encodeURIComponent('Login cancelado.'));
+      try {
+        const who = await auth.finish(plat, code, state);
+        log(`[login] ${who.platform}/${who.user} entrou`);
+        return go('/?entrar=' + game.ticket(who.platform, who.user));
+      } catch (e) { return go('/?erro=' + encodeURIComponent((e as Error).message)); }
     }
     if (url.pathname.startsWith('/api/admin/')) {
       const auth = req.headers.authorization ?? '';
@@ -141,10 +161,18 @@ export async function startServer(o: ServerOptions = {}) {
       res.writeHead(200, headers);
       res.end(body);
     } catch {
+      if (poy) return proxy(req, res, poy);
       res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' });
       res.end('Não encontrado. Rode "npm run build" para gerar o cliente.');
     }
   });
+
+  /** Repassa o pedido ao site do POY LIVE (página /conta/ e o retorno do login dele). */
+  function proxy(req: import('node:http').IncomingMessage, res: import('node:http').ServerResponse, base: string) {
+    const up = httpRequest(new URL(req.url ?? '/', base), { method: req.method, headers: req.headers }, (r) => { res.writeHead(r.statusCode ?? 502, r.headers); r.pipe(res); });
+    up.on('error', () => { if (!res.headersSent) res.writeHead(502, { 'content-type': 'text/plain; charset=utf-8' }); res.end('O site do POY LIVE não está ligado.'); });
+    req.pipe(up);
+  }
 
   const wss = new WebSocketServer({ server: http, path: '/ws', maxPayload: 4096 });
   wss.on('connection', (ws) => game.connect(ws));

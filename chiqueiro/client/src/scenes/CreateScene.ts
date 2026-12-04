@@ -49,7 +49,9 @@ export class CreateScene extends Phaser.Scene {
       <div class="skillbox" id="desc"></div>
       <label class="f">Cor do pelo</label><div class="swatches" role="group" aria-label="Cor">${SKIN_COLORS.map((s, i) => `<button class="sw" data-s="${i}" style="background:${s}" title="${SKIN_NAMES[i]}" aria-label="${SKIN_NAMES[i]}" aria-pressed="false"></button>`).join('')}</div>
       <button class="btn" id="go" style="width:100%;font-size:20px">Entrar na Vila do Chiqueiro</button>
-      <button class="btn paper" id="chatlogin" style="width:100%;margin-top:10px">💬 Já joguei: entrar pela conta da Twitch ou Kick</button>
+      ${net.login.twitch || net.login.kick
+        ? `<div style="display:flex;gap:8px;margin-top:10px">${net.login.twitch ? '<a class="btn paper" href="/auth/twitch" style="flex:1;text-align:center;text-decoration:none">Entrar com a Twitch</a>' : ''}${net.login.kick ? '<a class="btn paper" href="/auth/kick" style="flex:1;text-align:center;text-decoration:none">Entrar com a Kick</a>' : ''}</div>`
+        : '<button class="btn paper" id="chatlogin" style="width:100%;margin-top:10px">💬 Já joguei: entrar pela conta da Twitch ou Kick</button>'}
       <div class="skillbox" id="chatcode" hidden></div>
       <button class="linkbtn" id="rec">Tenho o código de recuperação</button>
     </div></div>`);
