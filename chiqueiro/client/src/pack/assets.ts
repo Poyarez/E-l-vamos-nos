@@ -52,6 +52,12 @@ export async function detectCuteFantasy() {
   rig = CF; sheetDir = '../cf';
   SKIN_COLORS = ['#FAB8C4', '#F8CC70', '#DC965C', '#FAF0E2', '#966442', '#6E6678'];
 }
+/** Retrato do porquinho (quadro parado, de frente) como imagem, para os painéis em HTML. */
+export function portrait(game: Phaser.Game, classId: string, skin: number) {
+  const key = charKey(classId, skin);
+  // foot: onde ficam os pés no quadro (0..1), para alinhar o retrato ao chão
+  return game.textures.exists(key) ? { src: game.textures.getBase64(key, rig.idle(rig.dir.down)), foot: rig.foot / rig.frame, tall: rig.tall / rig.frame } : null;
+}
 export const NPC_IDS = ['npc_guarda', 'npc_ferreira', 'npc_mercador', 'npc_anciao', 'npc_mineiro', 'npc_bardo'];
 
 // efeitos: [arquivo, largura do quadro, altura, quadros]

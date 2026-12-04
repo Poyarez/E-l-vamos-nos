@@ -105,7 +105,7 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
     return {
       id: r.id, name: r.name, classId: r.class_id, appearance: c.appearance, platform: r.platform,
       level: r.level, xp: r.xp, xpToNext: xpToNext(r.level), gold: r.gold, kills: r.kills,
-      stats: { maxHp: s.maxHp, atk: s.atk, def: s.def },
+      stats: s,
       talents: c.talents, talentPoints: talentPoints(r.level) - spentPoints(c.talents), skill: c.row.skill, activeSkill: skillOf(c), equipped, inventory: db.listInventory(r.id), quest: db.getQuest(r.id), chatCode: chatCode(r.id), accounts: db.accountsOf(r.id),
     };
   }

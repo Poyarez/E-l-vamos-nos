@@ -1,3 +1,4 @@
+import type { Stats } from './rules.ts';
 // Mensagens trocadas via WebSocket. O servidor valida tudo que chega; estes tipos só documentam o formato.
 import type { ClassId, Skill } from './classes.ts';
 import type { EliteId, HuntEvent } from './hunt.ts';
@@ -18,7 +19,7 @@ export interface CharacterView {
   xpToNext: number;
   gold: number;
   kills: number;
-  stats: { maxHp: number; atk: number; def: number };
+  stats: Stats;
   /** pontos por talento, pontos livres, habilidade de ramo escolhida (null = a da classe) e a habilidade ativa já calculada */
   talents: Record<string, number>;
   talentPoints: number;
