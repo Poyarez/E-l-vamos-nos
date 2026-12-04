@@ -265,6 +265,7 @@ test('Conectar com a Twitch/Kick: bilhete do OAuth liga a conta, abre o porquinh
   game.connect(novo.ws);
   novo.msg({ type: 'hello', token: 'token-novo-oauth-viewer-01' });
   novo.msg({ type: 'login.ticket', ticket: game.ticket('kick', 'beltrano') });
+  assert.deepEqual(novo.inbox.at(-1), { type: 'login.account', platform: 'kick', user: 'beltrano' });
   novo.msg({ type: 'create', name: 'Lombo', classId: 'xama', appearance: { skin: 0, eyes: 0 } });
   assert.deepEqual(last(novo)?.accounts, ['kick/beltrano']);
 });

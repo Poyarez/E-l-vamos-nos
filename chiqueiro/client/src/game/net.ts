@@ -32,6 +32,8 @@ class Net extends Phaser.Events.EventEmitter {
   devGate = false;
   /** login "Conectar com a Twitch/Kick" ligado no servidor */
   login = { twitch: false, kick: false };
+  /** conta da Twitch/Kick já conectada, esperando a criação do porquinho */
+  account: { platform: string; user: string } | null = null;
   players: PresenceView[] = [];
   hunt: HuntView | null = null;
   /** Hora (do servidor) em que o personagem volta sozinho à caçada após um nocaute. */
@@ -94,6 +96,7 @@ class Net extends Phaser.Events.EventEmitter {
         this.restUntil = m.hunt ? null : m.restUntil ?? null;
         if (m.hunt) this.clockSkew = m.hunt.serverNow - Date.now();
         break;
+      case 'login.account': this.account = { platform: m.platform, user: m.user }; break;
       case 'hunt.events':
         this.clockSkew = m.serverNow - Date.now();
         if (this.hunt) { this.hunt.hp = m.hp; this.hunt.skillReadyAt = m.skillReadyAt; }

@@ -188,7 +188,7 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
       return send(s.ws, { type: 'notice', text: `${where} conectada! O que ${user} escrever no chat aparece em cima do seu porquinho.` });
     }
     s.account = { platform, user };
-    send(s.ws, { type: 'notice', text: `${where} conectada (${user}). Agora crie seu porquinho.` });
+    send(s.ws, { type: 'login.account', platform, user });
   }
 
   function sendHuntOrRest(s: Session) {

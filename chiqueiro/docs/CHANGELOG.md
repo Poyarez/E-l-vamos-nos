@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.1 — 2026-12-04
+
+- Login pela Twitch/Kick de quem ainda não tem porquinho: a tela de criação agora mostra "Conectado pela Twitch/Kick como fulano", some com os botões de login e já preenche o nome. Antes parecia que o login tinha falhado e voltado para o começo.
+
 ## 0.11.0 — 2026-12-04
 
 - Builds: novo espaço de **amuleto**. 30 Relíquias (uma por ramo de talento, só da classe, com os atributos do ramo e +8% de poder da habilidade), 10 armas de classe e 7 amuletos para qualquer classe (caem dos monstros; a Ferradura é vendida na loja). Os bônus de itens somam com os de talentos (vida, ataque, defesa, crítico, velocidade, roubo de vida, esquiva, regeneração, ouro, XP, poder e recarga).

@@ -50,7 +50,7 @@ export class CreateScene extends Phaser.Scene {
       <label class="f">Cor do pelo</label><div class="swatches" role="group" aria-label="Cor">${SKIN_COLORS.map((s, i) => `<button class="sw" data-s="${i}" style="background:${s}" title="${SKIN_NAMES[i]}" aria-label="${SKIN_NAMES[i]}" aria-pressed="false"></button>`).join('')}</div>
       <button class="btn" id="go" style="width:100%;font-size:20px">Entrar na Vila do Chiqueiro</button>
       ${net.login.twitch || net.login.kick
-        ? `<div style="display:flex;gap:8px;margin-top:10px">${net.login.twitch ? '<a class="btn paper" href="/auth/twitch" style="flex:1;text-align:center;text-decoration:none">Entrar com a Twitch</a>' : ''}${net.login.kick ? '<a class="btn paper" href="/auth/kick" style="flex:1;text-align:center;text-decoration:none">Entrar com a Kick</a>' : ''}</div>`
+        ? `<div id="oauth" style="display:flex;gap:8px;margin-top:10px">${net.login.twitch ? '<a class="btn paper" href="/auth/twitch" style="flex:1;text-align:center;text-decoration:none">Entrar com a Twitch</a>' : ''}${net.login.kick ? '<a class="btn paper" href="/auth/kick" style="flex:1;text-align:center;text-decoration:none">Entrar com a Kick</a>' : ''}</div>`
         : '<button class="btn paper" id="chatlogin" style="width:100%;margin-top:10px">💬 Já joguei: entrar pela conta da Twitch ou Kick</button>'}
       <div class="skillbox" id="chatcode" hidden></div>
       <button class="linkbtn" id="rec">Tenho o código de recuperação</button>
@@ -90,8 +90,22 @@ export class CreateScene extends Phaser.Scene {
       box.innerHTML = `Digite no chat da live, com a conta onde seu porquinho está ligado:<br><b style="font-size:24px;user-select:all">!porco ${esc(m.code)}</b><br><small>Vale por 10 minutos. Assim que você mandar, o jogo abre sozinho.</small>`;
       box.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     };
+    // conta nova voltando da Twitch/Kick: já está conectada, só falta criar o porquinho
+    const onAccount = (m: { platform: string; user: string }) => {
+      const where = m.platform === 'kick' ? 'Kick' : 'Twitch';
+      const box = root.querySelector<HTMLElement>('#chatcode')!;
+      box.hidden = false;
+      box.innerHTML = `✅ Conectado pela <b>${where}</b> como <b>${esc(m.user)}</b>.<br>Agora escolha nome, classe e cor e toque em <b>Entrar na Vila do Chiqueiro</b>.`;
+      root.querySelector('#oauth')?.remove();
+      root.querySelector('#chatlogin')?.remove();
+      const nm = root.querySelector('#nm') as HTMLInputElement;
+      if (!nm.value && !validateName(m.user)) nm.value = m.user;
+      nm.focus();
+    };
     net.on('character', onChar);
     net.on('login.code', onCode);
-    this.events.once('shutdown', () => { net.off('character', onChar); net.off('login.code', onCode); root.remove(); });
+    net.on('login.account', onAccount);
+    if (net.account) onAccount(net.account); // chegou antes desta tela abrir
+    this.events.once('shutdown', () => { net.off('character', onChar); net.off('login.code', onCode); net.off('login.account', onAccount); root.remove(); });
   }
 }

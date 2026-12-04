@@ -83,4 +83,5 @@ export type ServerMsg =
   | { type: 'notice'; text: string }
   | { type: 'chat'; id: number; text: string }
   | { type: 'login.code'; code: string }
+  | { type: 'login.account'; platform: string; user: string }
   | { type: 'error'; message: string };
