@@ -3,6 +3,7 @@
 ## 0.12.0 — 2026-12-04
 
 - Live e chat dentro do jogo: janela ao lado do jogo (embaixo no celular) com o vídeo e o chat oficiais da Twitch ou da Kick, trocando por abas. O jogo encolhe para caber ao lado. Não recarrega ao ir da vila para a caçada; fechar tira o vídeo (sem som de fundo). Aberta por padrão no computador, fechada no celular; o jogo lembra a escolha.
+- Botão ↗ abre o chat numa janela própria da Twitch/Kick, para quando o navegador não deixa entrar na conta pelo chat dentro do jogo.
 - Os canais vêm de `TWITCH_CHANNEL` e `KICK_CHANNEL` no `.env` (padrão: poyarex).
 
 ## 0.11.1 — 2026-12-04

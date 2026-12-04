@@ -30,6 +30,7 @@ export function mountLive() {
         <button role="tab" data-p="twitch" class="live-tab twitch">Twitch</button>
         <button role="tab" data-p="kick" class="live-tab kick">Kick</button>
       </div>
+      <button class="live-x" data-a="pop" title="Abrir o chat numa janela própria (se o chat aqui não deixar entrar na conta)" aria-label="Abrir o chat numa janela própria">↗</button>
       <button class="live-x" data-a="close" aria-label="Fechar a live">✕</button>
     </div>
     <div class="live-video"></div>
@@ -62,6 +63,12 @@ export function mountLive() {
     if (!b) return;
     if (b.dataset.p) st.plat = b.dataset.p as Plat;
     if (b.dataset.a === 'close') st.open = false;
+    if (b.dataset.a === 'pop') {
+      // janela própria da plataforma: o login funciona mesmo com o navegador bloqueando cookies dentro do jogo
+      const c = encodeURIComponent(ch[st.plat]);
+      window.open(st.plat === 'twitch' ? `https://www.twitch.tv/popout/${c}/chat?popout=` : `https://kick.com/popout/${c}/chat`, 'chiqueiro-chat', 'width=400,height=700');
+      return;
+    }
     render();
   });
   toggle.addEventListener('click', () => { st.open = true; render(); });
