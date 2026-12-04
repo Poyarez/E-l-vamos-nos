@@ -174,7 +174,7 @@ test('chat da live: !porco CODIGO liga a conta, mensagens viram balão, !cacar e
   a.msg({ type: 'hello', token: 'token-do-teste-de-chat-0001' });
   a.msg({ type: 'create', name: 'Linguiça', classId: 'guerreiro', appearance: { skin: 0, eyes: 0 } });
   const me = ([...a.inbox].reverse().find((m) => m.type === 'character') as Extract<ServerMsg, { type: 'character' }>).character;
-  assert.match(me.chatCode, /^[0-9A-F]{4}$/);
+  assert.match(me.chatCode, /^[0-9A-F]{6}$/);
   const balloons = () => a.inbox.filter((m) => m.type === 'chat');
 
   game.chat({ platform: 'twitch', user: 'fulano', text: 'oi antes de ligar' });
@@ -182,6 +182,9 @@ test('chat da live: !porco CODIGO liga a conta, mensagens viram balão, !cacar e
   game.chat({ platform: 'twitch', user: 'fulano', text: `!porco ${me.chatCode.toLowerCase()}` });
   game.chat({ platform: 'twitch', user: 'fulano', text: 'salve chiqueiro' });
   assert.deepEqual(balloons().at(-1), { type: 'chat', id: me.id, text: 'salve chiqueiro' });
+  game.chat({ platform: 'twitch', user: 'espertinho', text: `!porco ${me.chatCode}` });
+  game.chat({ platform: 'twitch', user: 'espertinho', text: 'peguei seu porco' });
+  assert.equal(balloons().length, 1, 'código usado no chat não serve para outra conta');
   game.chat({ platform: 'kick', user: 'fulano', text: 'outra plataforma, outra conta' });
   assert.equal(balloons().length, 1);
 
@@ -190,4 +193,43 @@ test('chat da live: !porco CODIGO liga a conta, mensagens viram balão, !cacar e
   game.chat({ platform: 'twitch', user: 'fulano', text: '!vila' });
   assert.equal(([...a.inbox].reverse().find((m) => m.type === 'hunt.state') as Extract<ServerMsg, { type: 'hunt.state' }>).hunt, null);
   assert.equal(balloons().length, 1, 'comandos não viram balão');
+});
+
+test('login pelo chat: outro aparelho pede código, !porco CODIGO na conta ligada abre o mesmo porquinho e fica lembrado', async () => {
+  const db = openDb(':memory:');
+  const gate = new LiveGate([{ platform: 'twitch', check: async () => true }]);
+  await gate.poll();
+  const game = createGame({ db, gate, rng: seededRng(4), log: () => {} });
+  const pc = fakeWs();
+  game.connect(pc.ws);
+  pc.msg({ type: 'hello', token: 'token-do-pc-do-viewer-0001' });
+  pc.msg({ type: 'create', name: 'Pernil', classId: 'mago', appearance: { skin: 1, eyes: 0 } });
+  const mine = ([...pc.inbox].reverse().find((m) => m.type === 'character') as Extract<ServerMsg, { type: 'character' }>).character;
+  game.chat({ platform: 'kick', user: 'ciclano', text: `!porco ${mine.chatCode}` });
+
+  const cel = fakeWs();
+  game.connect(cel.ws);
+  cel.msg({ type: 'hello', token: 'token-do-celular-viewer-01' });
+  cel.msg({ type: 'login.code' });
+  const code = (cel.inbox.find((m) => m.type === 'login.code') as Extract<ServerMsg, { type: 'login.code' }>).code;
+  assert.match(code, /^[0-9A-F]{6}$/);
+  game.chat({ platform: 'twitch', user: 'ciclano', text: `!porco ${code}` });
+  assert.ok(cel.inbox.some((m) => m.type === 'error'), 'conta da Twitch não ligada: recusa');
+  assert.ok(!cel.inbox.some((m) => m.type === 'character'));
+  game.chat({ platform: 'kick', user: 'ciclano', text: `!porco ${code}` });
+  const got = ([...cel.inbox].reverse().find((m) => m.type === 'character') as Extract<ServerMsg, { type: 'character' }>).character;
+  assert.equal(got.id, mine.id);
+
+  // reabrindo o celular, entra direto
+  cel.close();
+  const cel2 = fakeWs();
+  game.connect(cel2.ws);
+  cel2.msg({ type: 'hello', token: 'token-do-celular-viewer-01' });
+  assert.equal((cel2.inbox[0] as Extract<ServerMsg, { type: 'welcome' }>).character?.id, mine.id);
+  // código já usado não serve de novo
+  const intruso = fakeWs();
+  game.connect(intruso.ws);
+  intruso.msg({ type: 'hello', token: 'token-de-um-intruso-qualquer' });
+  game.chat({ platform: 'kick', user: 'ciclano', text: `!porco ${code}` });
+  assert.ok(!intruso.inbox.some((m) => m.type === 'character'));
 });

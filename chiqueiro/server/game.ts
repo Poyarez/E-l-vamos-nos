@@ -35,6 +35,8 @@ export const REST_MS = 15_000;
 
 interface Session { ws: WebSocket; platform: string | null; pid: string | null; char: LiveChar | null; recent: number[] }
 
+const LOGIN_CODE_MS = 10 * 60_000;
+
 export interface FeedEntry { id: number; at: number; kind: 'join' | 'level' | 'loot' | 'ko' | 'live' | 'info'; text: string }
 
 export interface GameOptions { db: Db; gate: LiveGate; rng?: Rng; now?: () => number; devGate?: boolean; log?: (...a: unknown[]) => void }
@@ -59,7 +61,11 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
 
   // Código que o viewer digita no chat da live (!porco CODIGO) para ligar a conta do chat ao porquinho. Muda a cada reinício.
   const chatSalt = randomBytes(8).toString('hex');
-  const chatCode = (id: number) => createHash('sha256').update(chatSalt + id).digest('hex').slice(0, 4).toUpperCase();
+  /** Login pelo chat: código de 6 letras mostrado num aparelho sem porquinho → sessão que espera. */
+  const loginCodes = new Map<string, { s: Session; at: number }>();
+  // troca depois de cada uso: o código fica visível no chat, ninguém pode reaproveitar
+  const codeTurn = new Map<number, number>();
+  const chatCode = (id: number) => createHash('sha256').update(`${chatSalt}:${id}:${codeTurn.get(id) ?? 0}`).digest('hex').slice(0, 6).toUpperCase();
 
   const send = (ws: WebSocket, msg: ServerMsg) => { if (ws.readyState === 1) ws.send(JSON.stringify(msg)); };
   const toChar = (c: LiveChar, msg: ServerMsg) => { for (const ws of c.sockets) send(ws, msg); };
@@ -135,6 +141,11 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
     s.char = c;
     c.sockets.add(s.ws);
       }
+
+  function sendHuntOrRest(s: Session) {
+    if (s.char?.hunt) send(s.ws, { type: 'hunt.state', hunt: huntView(s.char) });
+    else if (s.char?.rest) send(s.ws, { type: 'hunt.state', hunt: null, restUntil: s.char.rest.at });
+  }
 
   function persist(c: LiveChar) { db.saveCharacter({ id: c.row.id, level: c.row.level, xp: c.row.xp, gold: c.row.gold, kills: c.row.kills }); }
 
@@ -243,11 +254,29 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
   /** Mensagem do chat da live: liga a conta (!porco CODIGO), comandos (!cacar, !vila, !pocao) ou balão sobre o porquinho. */
   function chat({ platform, user, text }: ChatMsg) {
     const key = `chat:${platform}:${user}`;
-    const link = /^!porco\s+([0-9a-f]{4})\b/i.exec(text.trim());
+    const link = /^!porco\s+([0-9a-f]{6})\b/i.exec(text.trim());
+    const wait = link && loginCodes.get(link[1].toUpperCase());
+    if (wait) {
+      if (now() - wait.at > LOGIN_CODE_MS || wait.s.char || !sessions.has(wait.s.ws)) return;
+      const linked = Number(db.getSetting(key));
+      const row = linked ? db.findById(linked) : undefined;
+      const where = platform === 'kick' ? 'Kick' : 'Twitch';
+      if (!row) return send(wait.s.ws, { type: 'error', message: `${user} ainda não tem porquinho ligado na ${where}. Crie um aqui e digite no chat o !porco do cartão dele.` });
+      loginCodes.delete(link[1].toUpperCase());
+      db.setSetting(`alias:${wait.s.pid}`, String(row.id));
+      const c = load(row);
+      attach(wait.s, c);
+      sendFullPresence(c);
+      send(wait.s.ws, { type: 'character', character: view(c) });
+      sendHuntOrRest(wait.s);
+      return send(wait.s.ws, { type: 'notice', text: `Bem-vindo de volta, ${row.name}! Entrou pela conta ${user} da ${where}.` });
+    }
     if (link) {
       const c = [...chars.values()].find((x) => chatCode(x.row.id) === link[1].toUpperCase());
       if (!c) return;
       db.setSetting(key, String(c.row.id));
+      codeTurn.set(c.row.id, (codeTurn.get(c.row.id) ?? 0) + 1);
+      toChar(c, { type: 'character', character: view(c) });
       toChar(c, { type: 'notice', text: `Chat ligado! Tudo que ${user} escrever na ${platform === 'kick' ? 'Kick' : 'Twitch'} aparece em cima do seu porquinho.` });
       return;
     }
@@ -278,14 +307,24 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
       // shortcut: identidade local de desenvolvimento até o login Twitch/Kick (Fase 6) existir.
       s.platform = 'local';
       s.pid = createHash('sha256').update(msg.token).digest('hex');
-      const row = db.findByIdentity(s.platform, s.pid);
+      // aparelho que entrou pela conta da Twitch/Kick (login pelo chat) aponta para o porquinho de lá
+      const alias = Number(db.getSetting(`alias:${s.pid}`));
+      const row = db.findByIdentity(s.platform, s.pid) ?? (alias ? db.findById(alias) : undefined);
       if (row) attach(s, load(row));
       send(ws, { type: 'welcome', character: s.char ? view(s.char) : null, gate: gateView(), players: presence(), devGate });
-      if (s.char?.hunt) send(ws, { type: 'hunt.state', hunt: huntView(s.char) });
-      else if (s.char?.rest) send(ws, { type: 'hunt.state', hunt: null, restUntil: s.char.rest.at });
+      sendHuntOrRest(s);
       return;
     }
     if (!s.pid) return fail(ws, 'Envie hello primeiro.');
+
+    if (msg.type === 'login.code') {
+      if (s.char) return;
+      let code: string;
+      do code = randomBytes(3).toString('hex').toUpperCase(); while (loginCodes.has(code));
+      for (const [k, v] of loginCodes) if (v.s === s || now() - v.at > LOGIN_CODE_MS) loginCodes.delete(k);
+      loginCodes.set(code, { s, at: now() });
+      return send(ws, { type: 'login.code', code });
+    }
 
     if (msg.type === 'create') {
       if (s.char) return fail(ws, 'Você já tem um personagem.');

@@ -44,6 +44,7 @@ export interface HuntView {
 
 export type ClientMsg =
   | { type: 'hello'; token: string }
+  | { type: 'login.code' }
   | { type: 'create'; name: string; classId: ClassId; appearance: Appearance }
   | { type: 'move'; x: number; y: number }
   | { type: 'hunt.start'; regionId: string }
@@ -70,4 +71,5 @@ export type ServerMsg =
   | { type: 'levelup'; level: number }
   | { type: 'notice'; text: string }
   | { type: 'chat'; id: number; text: string }
+  | { type: 'login.code'; code: string }
   | { type: 'error'; message: string };

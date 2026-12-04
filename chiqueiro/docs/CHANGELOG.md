@@ -3,7 +3,8 @@
 ## 0.9.0 — 2026-12-04
 
 - Chat da live dentro do jogo: o servidor lê o chat da Twitch (IRC anônimo) e da Kick (WebSocket público do site, chave consultada antes de cada conexão), sem nenhuma chave.
-- `!porco CODIGO` liga a conta do chat ao porquinho (código no cartão do personagem); depois, cada mensagem vira um balão em cima dele, na vila e na caçada.
+- `!porco CODIGO` liga a conta do chat ao porquinho (código de 6 letras no cartão do personagem, troca depois de cada uso); depois, cada mensagem vira um balão em cima dele, na vila e na caçada.
+- Login pela conta da Twitch/Kick em outro aparelho: a tela de criação pede um código, o viewer digita `!porco CODIGO` no chat com a conta ligada e o porquinho abre; o aparelho fica lembrado. Login com botão OAuth fica para quando houver domínio fixo.
 - Comandos no chat: `!cacar` (melhor região liberada), `!vila`, `!pocao`.
 - `iniciar-live.bat` extrai sozinho o `cf-porquinhos.zip` (pasta do jogo, pasta de cima ou Downloads) e avisa quando os porquinhos novos faltam.
 

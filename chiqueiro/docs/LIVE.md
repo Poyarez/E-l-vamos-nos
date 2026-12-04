@@ -79,6 +79,7 @@ Preencha no `.env` e reinicie o servidor:
 
 O servidor lê o chat da Twitch e da Kick sozinho (canais `TWITCH_CHANNEL` e `KICK_CHANNEL` do `.env`, sem chave). Na janela do servidor aparece `[chat] lendo o chat da Twitch #...` e `[chat] lendo o chat da Kick ...`.
 
-- O viewer digita no chat `!porco` + o código de 4 letras do cartão do porquinho dele. Daí em diante as mensagens dele viram balão em cima do porquinho.
+- Em outro aparelho, o viewer toca em **Já joguei: entrar pela conta da Twitch ou Kick** e digita no chat o `!porco` que aparece: o porquinho dele abre ali.
+- O viewer digita no chat `!porco` + o código de 6 letras do cartão do porquinho dele. Daí em diante as mensagens dele viram balão em cima do porquinho.
 - Comandos: `!cacar`, `!vila`, `!pocao`. Comandos de outros bots (qualquer coisa começando com `!`) não viram balão.
 - Se a Kick não achar a sala do chat, coloque `KICK_CHATROOM_ID=` no `.env`. Para desligar a leitura do chat: `CHAT_OFF=1`.

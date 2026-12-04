@@ -49,7 +49,9 @@ export class CreateScene extends Phaser.Scene {
       <div class="skillbox" id="desc"></div>
       <label class="f">Cor do pelo</label><div class="swatches" role="group" aria-label="Cor">${SKIN_COLORS.map((s, i) => `<button class="sw" data-s="${i}" style="background:${s}" title="${SKIN_NAMES[i]}" aria-label="${SKIN_NAMES[i]}" aria-pressed="false"></button>`).join('')}</div>
       <button class="btn" id="go" style="width:100%;font-size:20px">Entrar na Vila do Chiqueiro</button>
-      <button class="linkbtn" id="rec">Já tenho um porquinho em outro aparelho</button>
+      <button class="btn paper" id="chatlogin" style="width:100%;margin-top:10px">💬 Já joguei: entrar pela conta da Twitch ou Kick</button>
+      <div class="skillbox" id="chatcode" hidden></div>
+      <button class="linkbtn" id="rec">Tenho o código de recuperação</button>
     </div></div>`);
 
     const refresh = () => {
@@ -68,6 +70,7 @@ export class CreateScene extends Phaser.Scene {
         const code = prompt('Cole o código de recuperação (fica em Personagem → Jogar em outro aparelho):');
         if (code) { const err = useIdentity(code); if (err) toast(err, 'err'); }
       }
+      if (b.id === 'chatlogin') net.send({ type: 'login.code' });
       if (b.id === 'go') {
         const name = (root.querySelector('#nm') as HTMLInputElement).value.trim();
         const err = validateName(name);
@@ -79,7 +82,14 @@ export class CreateScene extends Phaser.Scene {
     this.time.addEvent({ delay: 3200, loop: true, callback: showOff });
 
     const onChar = () => { if (net.character) this.scene.start('village'); };
+    const onCode = (m: { code: string }) => {
+      const box = root.querySelector<HTMLElement>('#chatcode')!;
+      box.hidden = false;
+      box.innerHTML = `Digite no chat da live, com a conta onde seu porquinho está ligado:<br><b style="font-size:24px;user-select:all">!porco ${esc(m.code)}</b><br><small>Vale por 10 minutos. Assim que você mandar, o jogo abre sozinho.</small>`;
+      box.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    };
     net.on('character', onChar);
-    this.events.once('shutdown', () => { net.off('character', onChar); root.remove(); });
+    net.on('login.code', onCode);
+    this.events.once('shutdown', () => { net.off('character', onChar); net.off('login.code', onCode); root.remove(); });
   }
 }

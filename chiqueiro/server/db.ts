@@ -68,6 +68,7 @@ export function openDb(path: string) {
 
   const q = {
     byIdentity: db.prepare('SELECT * FROM characters WHERE platform = ? AND platform_user_id = ?'),
+    byId: db.prepare('SELECT * FROM characters WHERE id = ?'),
     nameTaken: db.prepare('SELECT 1 FROM characters WHERE name_key = ?'),
     insert: db.prepare(`INSERT INTO characters (platform, platform_user_id, name, name_key, class_id, appearance)
                         VALUES (?, ?, ?, ?, ?, ?)`),
@@ -115,6 +116,7 @@ export function openDb(path: string) {
     raw: db,
     tx,
     findByIdentity: (platform: string, pid: string) => q.byIdentity.get(platform, pid) as CharacterRow | undefined,
+    findById: (id: number) => q.byId.get(id) as CharacterRow | undefined,
     nameTaken: (name: string) => !!q.nameTaken.get(name.toLowerCase()),
     createCharacter(platform: string, pid: string, name: string, classId: ClassId, appearance: Appearance) {
       return tx(() => {
