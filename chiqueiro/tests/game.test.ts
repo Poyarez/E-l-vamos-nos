@@ -210,6 +210,14 @@ test('chat da live: !porco CODIGO liga a conta, mensagens viram balão, !cacar e
   game.chat({ platform: 'twitch', user: 'fulano', text: '!vila' });
   assert.equal(([...a.inbox].reverse().find((m) => m.type === 'hunt.state') as Extract<ServerMsg, { type: 'hunt.state' }>).hunt, null);
   assert.equal(balloons().length, 1, 'comandos não viram balão');
+  game.chat({ platform: 'twitch', user: 'fulano', text: '!status' });
+  assert.match(balloons().at(-1)!.text, /^Nv 1 Guerreiro · 0\/\d+ XP/);
+  game.chat({ platform: 'twitch', user: 'fulano', text: '!status' });
+  assert.equal(balloons().length, 2, 'mesmo comando em menos de 10 s é ignorado');
+  for (const [cmd, re] of [['!chefe', /Nenhum chefe/], ['!missao', /Sem contrato/], ['!ranking', /^#1 /], ['!grupo', /Sem grupo/], ['!forjar', /Sem profissões/], ['!classe', /^Guerreiro/], ['!inventario', /^Mochila: 1 itens/]] as const) {
+    game.chat({ platform: 'twitch', user: 'fulano', text: cmd });
+    assert.match(balloons().at(-1)!.text, re, cmd);
+  }
 });
 
 test('login pelo chat: outro aparelho pede código, !porco CODIGO na conta ligada abre o mesmo porquinho e fica lembrado', async () => {

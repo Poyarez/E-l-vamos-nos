@@ -83,6 +83,8 @@ O servidor lê o chat da Twitch e da Kick sozinho (canais `TWITCH_CHANNEL` e `KI
 - O viewer digita no chat `!porco` + o código de 6 letras do cartão do porquinho dele. Daí em diante as mensagens dele viram balão em cima do porquinho.
 - Comandos: `!cacar`, `!vila`, `!pocao`. Comandos de outros bots (qualquer coisa começando com `!`) não viram balão.
 - Se a Kick não achar a sala do chat, coloque `KICK_CHATROOM_ID=` no `.env`. Para desligar a leitura do chat: `CHAT_OFF=1`.
+- Comandos do chat (quem ligou o porquinho com `!porco`): `!cacar`, `!vila`, `!pocao` agem; `!status`/`!nivel`/`!personagem`, `!classe`, `!inventario`, `!missao`, `!ranking`, `!chefe`, `!grupo` e `!forjar`/`!minerar` respondem num balão em cima do porquinho (o jogo só lê o chat, não escreve nele). Cada pessoa pode repetir o mesmo comando a cada 10 s. Para desligar algum: `CHAT_COMMANDS_OFF=!ranking,!chefe` no `.env`.
+- O Chefe da Live aparece sozinho depois de 20 min de live e a cada 40 min. Para chamar na hora: botão **Chamar o chefe agora** no painel.
 
 ### Entrar com a Twitch/Kick (sem código)
 

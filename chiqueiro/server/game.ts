@@ -43,6 +43,7 @@ interface LiveChar {
 }
 
 export const REST_MS = 15_000;
+const CMD_COOLDOWN_MS = 10_000;
 export const PARTY_MAX = 5, PARTY_BONUS = 0.15; // +15% de XP e ouro por companheiro caçando na mesma região
 /** Chefe da Live: aparece sozinho depois de 20 min de live e a cada 40 min; dura 10 min */
 export const RAID_FIRST_MS = 20 * 60_000, RAID_EVERY_MS = 40 * 60_000, RAID_MS = 10 * 60_000, RAID_HP_PER_LEVEL = 700;
@@ -54,9 +55,9 @@ const LOGIN_CODE_MS = 10 * 60_000;
 
 export interface FeedEntry { id: number; at: number; kind: 'join' | 'level' | 'loot' | 'ko' | 'live' | 'info'; text: string }
 
-export interface GameOptions { db: Db; gate: LiveGate; rng?: Rng; now?: () => number; devGate?: boolean; log?: (...a: unknown[]) => void; login?: { twitch: boolean; kick: boolean }; channels?: { twitch: string; kick: string }; raidEveryMs?: number }
+export interface GameOptions { db: Db; gate: LiveGate; rng?: Rng; now?: () => number; devGate?: boolean; log?: (...a: unknown[]) => void; login?: { twitch: boolean; kick: boolean }; channels?: { twitch: string; kick: string }; raidEveryMs?: number; disabledCommands?: string[] }
 
-export function createGame({ db, gate, rng = Math.random, now = Date.now, devGate = false, log = console.log, login = { twitch: false, kick: false }, channels, raidEveryMs = RAID_EVERY_MS }: GameOptions) {
+export function createGame({ db, gate, rng = Math.random, now = Date.now, devGate = false, log = console.log, login = { twitch: false, kick: false }, channels, raidEveryMs = RAID_EVERY_MS, disabledCommands = [] }: GameOptions) {
   const sessions = new Map<WebSocket, Session>();
   const chars = new Map<number, LiveChar>();
   // Última presença enviada por personagem (posição + o resto como chave) para mandar só as diferenças.
@@ -414,6 +415,42 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
   }
 
   /** Mensagem do chat da live: liga a conta (!porco CODIGO), comandos (!cacar, !vila, !pocao) ou balão sobre o porquinho. */
+  const cmdAt = new Map<string, number>();
+  /** Comandos de consulta do chat: devolvem o texto do balão, ou null se não for um deles. */
+  function infoCommand(c: LiveChar, cmd: string): string | null {
+    const r = c.row, cls = CLASS_BY_ID[r.class_id];
+    switch (cmd) {
+      case '!status': case '!nivel': case '!nível': case '!personagem':
+        return `Nv ${r.level} ${cls.name} · ${r.xp}/${xpToNext(r.level)} XP · 🪙 ${r.gold} · ${r.kills} abates${c.hunt ? ` · caçando em ${REGION_BY_ID[c.hunt.regionId].name}` : ''}`;
+      case '!classe': return `${cls.name} (${cls.role}) · habilidade: ${skillOf(c).name}`;
+      case '!inventario': case '!inventário': {
+        const inv = db.listInventory(r.id), eq = equippedOf(r.id);
+        return `Mochila: ${inv.filter((i) => !i.equipped).length} itens · arma: ${eq.arma ? ITEMS[eq.arma].name : 'mãos limpas'} · ${Object.keys(eq).length}/13 espaços equipados`;
+      }
+      case '!missao': case '!missão': {
+        const q = db.getQuest(r.id), d = q && QUEST_BY_ID[q.id];
+        return d ? `Contrato: ${d.title} · ${q!.progress}/${d.count} ${MONSTERS[d.monster].name}` : 'Sem contrato. Pegue um no Quadro de Missões da vila.';
+      }
+      case '!ranking': {
+        const pos = db.top(1000).findIndex((x) => x.id === r.id);
+        return pos >= 0 ? `#${pos + 1} no Mural dos Heróis (nível ${r.level})` : `Fora do top 1000 (nível ${r.level})`;
+      }
+      case '!chefe': {
+        const v = raidView(r.id);
+        return v ? `👑 ${v.name}: ${Math.round((100 * v.hp) / v.maxHp)}% de vida · ${v.participants} lutando · meu dano ${v.myDmg}` : 'Nenhum chefe da live agora.';
+      }
+      case '!grupo': {
+        const p = partyIds(r.id);
+        return p.length ? `Grupo: ${p.map((id) => chars.get(id)?.row.name).join(', ')}` : 'Sem grupo. Convide amigos no botão 👥 Grupo.';
+      }
+      case '!minerar': case '!forjar': case '!profissoes': case '!profissões': {
+        const ps = Object.entries(c.professions).map(([p, xp]) => `${PROFESSIONS[p as ProfId].name} ${profLevel(xp)}`);
+        return ps.length ? `Profissões: ${ps.join(' · ')}` : 'Sem profissões. Aprenda 2 na Oficina de Profissões.';
+      }
+      default: return null;
+    }
+  }
+
   function chat({ platform, user, text }: ChatMsg) {
     const key = `chat:${platform}:${user}`;
     const link = /^!porco\s+([0-9a-f]{6})\b/i.exec(text.trim());
@@ -441,6 +478,15 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
     const c = chars.get(id);
     if (!c) return; // não ligado ou porquinho fora do jogo agora
     const cmd = text.trim().toLowerCase().split(/\s+/)[0];
+    if (cmd.startsWith('!') && disabledCommands.includes(cmd)) return;
+    const info = infoCommand(c, cmd);
+    if (info !== null) {
+      // respostas viram balão em cima do porquinho (o jogo só lê o chat, não escreve nele); 1 a cada 10 s por pessoa
+      const k = `${key}:${cmd}`;
+      if (now() - (cmdAt.get(k) ?? 0) < CMD_COOLDOWN_MS) return;
+      cmdAt.set(k, now());
+      return broadcast({ type: 'chat', id: c.row.id, text: info.slice(0, 90) });
+    }
     if (cmd === '!cacar' || cmd === '!caçar') {
       if (c.hunt) return;
       if (!gate.isActive()) return toChar(c, { type: 'notice', text: 'O Poyarex está offline: as caçadas só acontecem durante a live.' });
