@@ -131,3 +131,13 @@ test('tunel: acha o link do trycloudflare no log do cloudflared', async () => {
   assert.equal(findLink('2026-12-04T15:00:01Z INF |  https://lucky-pig-blue-cat.trycloudflare.com                    |'), 'https://lucky-pig-blue-cat.trycloudflare.com');
   assert.equal(findLink('INF Requesting new quick Tunnel on trycloudflare.com...'), null);
 });
+
+test('chat: lê linha IRC da Twitch e evento da Kick', async () => {
+  const { parseTwitchLine, parseKickEvent } = await import('../server/chat.ts');
+  assert.deepEqual(parseTwitchLine('@badge-info=;display-name=Fulano;mod=0 :fulano!fulano@fulano.tmi.twitch.tv PRIVMSG #poyarex :!porco AB12'),
+    { platform: 'twitch', user: 'fulano', text: '!porco AB12' });
+  assert.equal(parseTwitchLine(':tmi.twitch.tv 001 justinfan123 :Welcome'), null);
+  const ev = JSON.stringify({ event: 'App\\Events\\ChatMessageEvent', data: JSON.stringify({ content: 'salve', sender: { username: 'Beltrano' } }) });
+  assert.deepEqual(parseKickEvent(ev), { platform: 'kick', user: 'beltrano', text: 'salve' });
+  assert.equal(parseKickEvent('{"event":"pusher:pong"}'), null);
+});

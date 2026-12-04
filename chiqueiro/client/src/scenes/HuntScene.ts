@@ -85,8 +85,10 @@ export class HuntScene extends Phaser.Scene {
     net.on('hunt.events', onEvents);
     net.on('hunt.state', onState);
     net.on('levelup', onLevel);
+    const onChat = (m: { id: number; text: string }) => { if (m.id === net.character?.id) this.hero.say(m.text); };
+    net.on('chat', onChat);
     this.events.once('shutdown', () => {
-      net.off('hunt.events', onEvents); net.off('hunt.state', onState); net.off('levelup', onLevel);
+      net.off('hunt.events', onEvents); net.off('hunt.state', onState); net.off('levelup', onLevel); net.off('chat', onChat);
       unHud(); this.ui.bar.remove(); this.ui.log.remove(); this.ui.wave.remove(); this.ui.pause?.remove();
       this.tweens.killAll();
     });

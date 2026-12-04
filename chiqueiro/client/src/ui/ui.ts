@@ -83,7 +83,8 @@ function renderCard(card: HTMLElement, c: CharacterView | null) {
     <div class="hud-name">${esc(c.name)}</div>
     <div class="hud-sub">Nível ${c.level} · ${esc(cls.name)}</div>
     <div class="bar" title="Experiência"><i style="width:${pct}%"></i><span>${c.xp} / ${c.xpToNext} XP</span></div>
-    <div class="hud-gold">🪙 ${c.gold} ouro · ⚔ ${c.kills} abates</div></div>`;
+    <div class="hud-gold">🪙 ${c.gold} ouro · ⚔ ${c.kills} abates</div>
+    <div class="hud-sub" title="Digite isto no chat da live (Twitch ou Kick) e suas mensagens aparecem em cima do seu porquinho. Depois: !cacar, !vila, !pocao">💬 No chat da live: <b>!porco ${esc(c.chatCode)}</b></div></div>`;
 }
 
 const PLATFORM_NAME = { twitch: 'Twitch', kick: 'Kick', manual: 'Chave do streamer', dev: 'Dev (servidor)' } as const;

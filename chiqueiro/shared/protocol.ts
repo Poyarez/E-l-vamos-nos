@@ -22,6 +22,8 @@ export interface CharacterView {
   equipped: Partial<Record<Slot, string>>;
   inventory: InventoryItem[];
   quest: { id: string; progress: number } | null;
+  /** digitado no chat da live como !porco CODIGO para ligar a conta do chat */
+  chatCode: string;
 }
 
 export interface PlatformStatus { platform: 'twitch' | 'kick' | 'manual' | 'dev'; status: 'online' | 'offline' | 'unknown'; checkedAt: number | null; error?: string }
@@ -67,4 +69,5 @@ export type ServerMsg =
   | { type: 'hunt.events'; events: HuntEvent[]; hp: number; serverNow: number; skillReadyAt: number }
   | { type: 'levelup'; level: number }
   | { type: 'notice'; text: string }
+  | { type: 'chat'; id: number; text: string }
   | { type: 'error'; message: string };

@@ -77,6 +77,8 @@ export class VillageScene extends Phaser.Scene {
     net.on('presence', onPresence);
     net.on('character', onChar);
     net.on('hunt.state', onHunt);
+    const onChat = (m: { id: number; text: string }) => (m.id === net.character?.id ? this.me : this.others.get(m.id)?.pig)?.say(m.text);
+    net.on('chat', onChat);
     this.syncOthers(net.players);
     // Descanso após nocaute: contagem e opção de ficar na vila.
     const rest = mount('<div class="rest" role="status" hidden></div>');
@@ -91,7 +93,7 @@ export class VillageScene extends Phaser.Scene {
     drawRest();
     const restTimer = this.time.addEvent({ delay: 500, loop: true, callback: drawRest });
     this.events.once('shutdown', () => {
-      net.off('presence', onPresence); net.off('character', onChar); net.off('hunt.state', onHunt);
+      net.off('presence', onPresence); net.off('character', onChar); net.off('hunt.state', onHunt); net.off('chat', onChat);
       restTimer.remove(); rest.remove();
       unHud(); this.prompt.remove(); mute.remove(); closePanel(); this.others.clear();
     });

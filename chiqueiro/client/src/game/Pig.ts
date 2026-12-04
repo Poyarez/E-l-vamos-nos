@@ -33,6 +33,19 @@ export class Pig extends Phaser.GameObjects.Container {
   get unit() { return rig.scale * this.size; }
   get facing(): 1 | -1 { return this.dir === 'left' ? -1 : 1; }
   /** altura aproximada do personagem na tela (para posicionar nomes) */
+  private bubble?: Phaser.GameObjects.Text;
+  /** Balão com a mensagem que o dono escreveu no chat da live. */
+  say(text: string) {
+    this.bubble?.destroy();
+    const b = this.scene.add.text(0, -this.tall - 34, text, {
+      fontFamily: 'Pixelify Sans', fontSize: '15px', color: '#211B2A', backgroundColor: '#F4E5BD',
+      padding: { x: 8, y: 5 }, wordWrap: { width: 220 }, align: 'center',
+    }).setOrigin(0.5, 1).setResolution(2);
+    this.add(b);
+    this.bubble = b;
+    this.scene.time.delayedCall(6000, () => { if (this.bubble === b) this.bubble = undefined; b.destroy(); });
+  }
+
   get tall() { return rig.tall * this.unit; }
 
   build(look: PigLook) {

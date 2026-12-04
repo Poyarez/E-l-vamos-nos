@@ -163,3 +163,31 @@ test('missões: aceitar, contar abates do monstro certo, receber recompensa uma 
   assert.match(err(), /Nenhum contrato/);
   db.close();
 });
+
+test('chat da live: !porco CODIGO liga a conta, mensagens viram balão, !cacar e !vila comandam o porquinho', async () => {
+  const db = openDb(':memory:');
+  const gate = new LiveGate([{ platform: 'twitch', check: async () => true }]);
+  await gate.poll();
+  const game = createGame({ db, gate, rng: seededRng(3), log: () => {} });
+  const a = fakeWs();
+  game.connect(a.ws);
+  a.msg({ type: 'hello', token: 'token-do-teste-de-chat-0001' });
+  a.msg({ type: 'create', name: 'Linguiça', classId: 'guerreiro', appearance: { skin: 0, eyes: 0 } });
+  const me = ([...a.inbox].reverse().find((m) => m.type === 'character') as Extract<ServerMsg, { type: 'character' }>).character;
+  assert.match(me.chatCode, /^[0-9A-F]{4}$/);
+  const balloons = () => a.inbox.filter((m) => m.type === 'chat');
+
+  game.chat({ platform: 'twitch', user: 'fulano', text: 'oi antes de ligar' });
+  assert.equal(balloons().length, 0, 'sem ligar, nada aparece');
+  game.chat({ platform: 'twitch', user: 'fulano', text: `!porco ${me.chatCode.toLowerCase()}` });
+  game.chat({ platform: 'twitch', user: 'fulano', text: 'salve chiqueiro' });
+  assert.deepEqual(balloons().at(-1), { type: 'chat', id: me.id, text: 'salve chiqueiro' });
+  game.chat({ platform: 'kick', user: 'fulano', text: 'outra plataforma, outra conta' });
+  assert.equal(balloons().length, 1);
+
+  game.chat({ platform: 'twitch', user: 'fulano', text: '!cacar' });
+  assert.equal(([...a.inbox].reverse().find((m) => m.type === 'hunt.state') as Extract<ServerMsg, { type: 'hunt.state' }>).hunt?.regionId, 'bosque_lodos');
+  game.chat({ platform: 'twitch', user: 'fulano', text: '!vila' });
+  assert.equal(([...a.inbox].reverse().find((m) => m.type === 'hunt.state') as Extract<ServerMsg, { type: 'hunt.state' }>).hunt, null);
+  assert.equal(balloons().length, 1, 'comandos não viram balão');
+});

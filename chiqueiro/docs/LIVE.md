@@ -73,3 +73,12 @@ Preencha no `.env` e reinicie o servidor:
 | Link `trycloudflare` parou | Feche a janela "link público" e rode `cloudflared tunnel --url http://localhost:8787`; mande o link novo no chat |
 | Painel diz "Senha incorreta" | Confira o `ADMIN_TOKEN` no `.env` e reinicie o servidor |
 | Porquinhos com cara de humano/LPC | O `client/public/cf/` não está lá (passo 4 da instalação) |
+
+
+## Chat da live dentro do jogo
+
+O servidor lê o chat da Twitch e da Kick sozinho (canais `TWITCH_CHANNEL` e `KICK_CHANNEL` do `.env`, sem chave). Na janela do servidor aparece `[chat] lendo o chat da Twitch #...` e `[chat] lendo o chat da Kick ...`.
+
+- O viewer digita no chat `!porco` + o código de 4 letras do cartão do porquinho dele. Daí em diante as mensagens dele viram balão em cima do porquinho.
+- Comandos: `!cacar`, `!vila`, `!pocao`. Comandos de outros bots (qualquer coisa começando com `!`) não viram balão.
+- Se a Kick não achar a sala do chat, coloque `KICK_CHATROOM_ID=` no `.env`. Para desligar a leitura do chat: `CHAT_OFF=1`.

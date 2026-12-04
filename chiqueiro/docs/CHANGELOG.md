@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.0 — 2026-12-04
+
+- Chat da live dentro do jogo: o servidor lê o chat da Twitch (IRC anônimo) e da Kick (WebSocket público do site, chave consultada antes de cada conexão), sem nenhuma chave.
+- `!porco CODIGO` liga a conta do chat ao porquinho (código no cartão do personagem); depois, cada mensagem vira um balão em cima dele, na vila e na caçada.
+- Comandos no chat: `!cacar` (melhor região liberada), `!vila`, `!pocao`.
+- `iniciar-live.bat` extrai sozinho o `cf-porquinhos.zip` (pasta do jogo, pasta de cima ou Downloads) e avisa quando os porquinhos novos faltam.
+
 ## 0.8.1 — 2026-12-04
 - Guia para os espectadores em `/como-jogar.html` (servido pelo próprio jogo).
 - Overlay: ranking no topo ao centro e mural no meio à esquerda por padrão (não cobre mais minimapa/QR code); posição e tamanho por `?rank=`, `?feed=` e `?zoom=`.

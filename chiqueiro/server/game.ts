@@ -1,16 +1,17 @@
 // Núcleo do servidor: sessões WebSocket, personagens em memória, caçadas e LiveGate.
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import type { WebSocket } from 'ws';
 import { isClassId } from '../shared/classes.ts';
 import { castSkill, heal, newHunt, shiftHunt, stepHunt, type HuntEvent, type HuntState } from '../shared/hunt.ts';
 import { ITEMS, RARITY, RECIPES, SHOP, slotOf, type Slot } from '../shared/items.ts';
 import { addXp, statsFor, validateName, xpToNext, type Rng } from '../shared/rules.ts';
-import { MONSTERS, REGION_BY_ID } from '../shared/world.ts';
+import { MONSTERS, REGIONS, REGION_BY_ID } from '../shared/world.ts';
 import { QUEST_BY_ID } from '../shared/quests.ts';
 import { TITLES } from '../shared/titles.ts';
 import type { Appearance, CharacterView, ClientMsg, HuntView, PresenceView, ServerMsg } from '../shared/protocol.ts';
 import type { Db, CharacterRow } from './db.ts';
 import type { LiveGate } from './livegate.ts';
+import type { ChatMsg } from './chat.ts';
 
 export const VILLAGE_WIDTH = 48 * 64; // tiles x tamanho do tile na tela
 export const VILLAGE_HEIGHT = 30 * 64;
@@ -56,6 +57,10 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
     if (feed.length > 50) feed.shift();
   };
 
+  // Código que o viewer digita no chat da live (!porco CODIGO) para ligar a conta do chat ao porquinho. Muda a cada reinício.
+  const chatSalt = randomBytes(8).toString('hex');
+  const chatCode = (id: number) => createHash('sha256').update(chatSalt + id).digest('hex').slice(0, 4).toUpperCase();
+
   const send = (ws: WebSocket, msg: ServerMsg) => { if (ws.readyState === 1) ws.send(JSON.stringify(msg)); };
   const toChar = (c: LiveChar, msg: ServerMsg) => { for (const ws of c.sockets) send(ws, msg); };
   const broadcast = (msg: ServerMsg) => { for (const s of sessions.values()) send(s.ws, msg); };
@@ -73,7 +78,7 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
     return {
       id: r.id, name: r.name, classId: r.class_id, appearance: c.appearance, platform: r.platform,
       level: r.level, xp: r.xp, xpToNext: xpToNext(r.level), gold: r.gold, kills: r.kills,
-      stats: { maxHp: s.maxHp, atk: s.atk, def: s.def }, equipped, inventory: db.listInventory(r.id), quest: db.getQuest(r.id),
+      stats: { maxHp: s.maxHp, atk: s.atk, def: s.def }, equipped, inventory: db.listInventory(r.id), quest: db.getQuest(r.id), chatCode: chatCode(r.id),
     };
   }
 
@@ -221,6 +226,48 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
     if (t - lastPresenceAt >= PRESENCE_MS) { lastPresenceAt = t; flushPresence(); }
   }
 
+  /** Bebe uma Poção de Lavagem na caçada; devolve o motivo se não deu. */
+  function drinkPotion(c: LiveChar): string | null {
+    const h = c.hunt;
+    if (!h || c.pausedAt !== null) return 'Você não está caçando.';
+    if (h.hp >= h.stats.maxHp) return 'Sua vida já está cheia.';
+    const pot = db.listInventory(c.row.id).find((i) => i.itemId === 'pocao_lavagem');
+    if (!pot || !db.consume(c.row.id, pot.id)) return 'Sem Poções de Lavagem.';
+    const ev: HuntEvent[] = [];
+    heal(h, ITEMS.pocao_lavagem.heal!, 'potion', ev);
+    deliver(c, ev);
+    toChar(c, { type: 'character', character: view(c) });
+    return null;
+  }
+
+  /** Mensagem do chat da live: liga a conta (!porco CODIGO), comandos (!cacar, !vila, !pocao) ou balão sobre o porquinho. */
+  function chat({ platform, user, text }: ChatMsg) {
+    const key = `chat:${platform}:${user}`;
+    const link = /^!porco\s+([0-9a-f]{4})\b/i.exec(text.trim());
+    if (link) {
+      const c = [...chars.values()].find((x) => chatCode(x.row.id) === link[1].toUpperCase());
+      if (!c) return;
+      db.setSetting(key, String(c.row.id));
+      toChar(c, { type: 'notice', text: `Chat ligado! Tudo que ${user} escrever na ${platform === 'kick' ? 'Kick' : 'Twitch'} aparece em cima do seu porquinho.` });
+      return;
+    }
+    const id = Number(db.getSetting(key));
+    const c = chars.get(id);
+    if (!c) return; // não ligado ou porquinho fora do jogo agora
+    const cmd = text.trim().toLowerCase().split(/\s+/)[0];
+    if (cmd === '!cacar' || cmd === '!caçar') {
+      if (c.hunt) return;
+      if (!gate.isActive()) return toChar(c, { type: 'notice', text: 'O Poyarex está offline: as caçadas só acontecem durante a live.' });
+      const best = REGIONS.filter((r) => r.playable && r.minLevel <= c.row.level).at(-1);
+      if (best) startHunt(c, best.id);
+      return;
+    }
+    if (cmd === '!vila') { c.rest = null; if (c.hunt) endHunt(c); return; }
+    if (cmd === '!pocao' || cmd === '!poção') { const err = drinkPotion(c); if (err) toChar(c, { type: 'notice', text: err }); return; }
+    if (text.startsWith('!')) return; // comandos de outros bots não viram balão
+    broadcast({ type: 'chat', id: c.row.id, text: text.slice(0, 90) });
+  }
+
   const fail = (ws: WebSocket, message: string) => send(ws, { type: 'error', message });
 
   function handle(s: Session, msg: ClientMsg) {
@@ -288,15 +335,8 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
         return deliver(c, castSkill(c.hunt, now(), rng));
       }
       case 'hunt.potion': {
-        const h = c.hunt;
-        if (!h || c.pausedAt !== null) return;
-        if (h.hp >= h.stats.maxHp) return fail(ws, 'Sua vida já está cheia.');
-        const pot = db.listInventory(c.row.id).find((i) => i.itemId === 'pocao_lavagem');
-        if (!pot || !db.consume(c.row.id, pot.id)) return fail(ws, 'Sem Poções de Lavagem.');
-        const ev: HuntEvent[] = [];
-        heal(h, ITEMS.pocao_lavagem.heal!, 'potion', ev);
-        deliver(c, ev);
-        return toChar(c, { type: 'character', character: view(c) });
+        const err = drinkPotion(c);
+        return err ? fail(ws, err) : undefined;
       }
       case 'equip':
       case 'unequip': {
@@ -407,6 +447,7 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
       };
     },
     announce,
+    chat,
     broadcastNotice(text: string) { broadcast({ type: 'notice', text }); },
     /** Liga (minutos > 0) ou desliga (0) o evento de XP e ouro em dobro. */
     setBoost(minutes: number) {

@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import { openDb } from './db.ts';
 import { createGame } from './game.ts';
+import { kickChat, twitchChat } from './chat.ts';
 import { LiveGate, devSource, type LiveSource } from './livegate.ts';
 import { manualSource, sourcesFromEnv } from './platforms.ts';
 import { startBackups } from './backup.ts';
@@ -75,6 +76,11 @@ export async function startServer(o: ServerOptions = {}) {
   const gate = new LiveGate(sources, (p, s, e) => { db.logGate(p, s, e); log(`[livegate] ${p}: ${s}${e ? ` (${e})` : ''}`); });
   const game = createGame({ db, gate, rng: o.rng, devGate: sources.some((s) => s.platform === 'dev'), log });
   gate.onChange(() => game.onGateChange());
+  // Chat da live (só leitura, não precisa de chave). Testes passam `sources` e não abrem conexão.
+  if (!o.sources && process.env.CHAT_OFF === undefined) {
+    twitchChat(process.env.TWITCH_CHANNEL || 'poyarex', game.chat, log);
+    kickChat(process.env.KICK_CHANNEL || 'poyarex', game.chat, log, Number(process.env.KICK_CHATROOM_ID) || undefined);
+  }
 
   const http = createServer(async (req, res) => {
     const url = new URL(req.url ?? '/', 'http://x');
@@ -154,6 +160,8 @@ export async function startServer(o: ServerOptions = {}) {
   if (manual) log(`[servidor] painel do streamer: http://localhost:${port}/admin.html · overlay do OBS: http://localhost:${port}/overlay.html`);
 
   return {
+    /** injeta uma mensagem de chat (testes e verificação manual) */
+    chat: game.chat,
     port, gate, db,
     async close() {
       clearInterval(loop); clearInterval(autosave); gate.stop(); backups?.stop();
