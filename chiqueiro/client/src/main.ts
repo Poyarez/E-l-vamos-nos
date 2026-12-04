@@ -10,10 +10,12 @@ import { CreateScene } from './scenes/CreateScene.ts';
 import { VillageScene } from './scenes/VillageScene.ts';
 import { HuntScene } from './scenes/HuntScene.ts';
 import { detectCuteFantasy } from './pack/assets.ts';
+import { mountLive } from './ui/live.ts';
 
 await Promise.all(['700 20px "Pixelify Sans"', '400 20px "Pixelify Sans"', '800 20px "Alegreya Sans"'].map((f) => document.fonts.load(f))).catch(() => {});
 await detectCuteFantasy();
 net.connect();
+net.on('welcome', mountLive);
 
 const game = new Phaser.Game({
   type: Phaser.AUTO,

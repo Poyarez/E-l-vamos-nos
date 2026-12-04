@@ -199,3 +199,27 @@ input.name { width: 100%; font: inherit; font-size: 22px; font-family: var(--tit
 .td { font-size: 13px; margin: 2px 0 4px; }
 .ta { display: flex; gap: 6px; align-items: center; min-height: 0; }
 .ta:empty { display: none; }
+
+/* janela da live (vídeo + chat da Twitch/Kick) ao lado do jogo; no celular, embaixo */
+:root { --live-w: 380px; --live-h: 52vh; }
+body.live-open #app { right: var(--live-w); }
+.live-dock { position: fixed; top: 0; right: 0; bottom: 0; width: var(--live-w); display: flex; flex-direction: column; background: #18141f; border-left: 3px solid var(--ink); z-index: 50; }
+.live-dock[hidden], .live-toggle[hidden] { display: none; }
+.live-bar { display: flex; align-items: center; gap: 6px; padding: 6px; background: var(--ink); }
+.live-tabs { display: flex; gap: 6px; flex: 1; }
+.live-tab { flex: 1; min-height: 36px; font: 800 15px var(--body); border: 2px solid #000; border-radius: 8px; background: #3a3347; color: #fff; cursor: pointer; opacity: .7; }
+.live-tab[aria-selected="true"] { opacity: 1; }
+.live-tab.twitch[aria-selected="true"] { background: var(--twitch); }
+.live-tab.kick[aria-selected="true"] { background: var(--kick); color: var(--ink); }
+.live-x { min-width: 36px; min-height: 36px; font-size: 18px; border: 2px solid #000; border-radius: 8px; background: var(--paper); color: var(--ink); cursor: pointer; }
+.live-video { aspect-ratio: 16 / 9; background: #000; flex: none; }
+.live-chat { flex: 1; min-height: 0; }
+.live-video iframe, .live-chat iframe { width: 100%; height: 100%; border: 0; display: block; }
+.live-toggle { position: fixed; right: 12px; top: 50%; transform: translateY(-50%); z-index: 50; min-height: 44px; padding: 8px 14px; font: 800 15px var(--body); border: 3px solid var(--ink); border-radius: 10px; background: var(--twitch); color: #fff; cursor: pointer; box-shadow: 0 4px 0 var(--ink); }
+.live-tab:focus-visible, .live-x:focus-visible, .live-toggle:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+@media (max-width: 900px) {
+  body.live-open #app { right: 0; bottom: var(--live-h); }
+  .live-dock { top: auto; left: 0; width: auto; height: var(--live-h); border-left: 0; border-top: 3px solid var(--ink); flex-direction: column; }
+  .live-video { aspect-ratio: auto; height: 42%; }
+  .live-toggle { top: auto; bottom: 140px; transform: none; }
+}

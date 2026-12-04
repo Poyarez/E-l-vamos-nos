@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.12.0 — 2026-12-04
+
+- Live e chat dentro do jogo: janela ao lado do jogo (embaixo no celular) com o vídeo e o chat oficiais da Twitch ou da Kick, trocando por abas. O jogo encolhe para caber ao lado. Não recarrega ao ir da vila para a caçada; fechar tira o vídeo (sem som de fundo). Aberta por padrão no computador, fechada no celular; o jogo lembra a escolha.
+- Os canais vêm de `TWITCH_CHANNEL` e `KICK_CHANNEL` no `.env` (padrão: poyarex).
+
 ## 0.11.1 — 2026-12-04
 
 - Login pela Twitch/Kick de quem ainda não tem porquinho: a tela de criação agora mostra "Conectado pela Twitch/Kick como fulano", some com os botões de login e já preenche o nome. Antes parecia que o login tinha falhado e voltado para o começo.

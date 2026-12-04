@@ -42,9 +42,9 @@ const LOGIN_CODE_MS = 10 * 60_000;
 
 export interface FeedEntry { id: number; at: number; kind: 'join' | 'level' | 'loot' | 'ko' | 'live' | 'info'; text: string }
 
-export interface GameOptions { db: Db; gate: LiveGate; rng?: Rng; now?: () => number; devGate?: boolean; log?: (...a: unknown[]) => void; login?: { twitch: boolean; kick: boolean } }
+export interface GameOptions { db: Db; gate: LiveGate; rng?: Rng; now?: () => number; devGate?: boolean; log?: (...a: unknown[]) => void; login?: { twitch: boolean; kick: boolean }; channels?: { twitch: string; kick: string } }
 
-export function createGame({ db, gate, rng = Math.random, now = Date.now, devGate = false, log = console.log, login = { twitch: false, kick: false } }: GameOptions) {
+export function createGame({ db, gate, rng = Math.random, now = Date.now, devGate = false, log = console.log, login = { twitch: false, kick: false }, channels }: GameOptions) {
   const sessions = new Map<WebSocket, Session>();
   const chars = new Map<number, LiveChar>();
   // Última presença enviada por personagem (posição + o resto como chave) para mandar só as diferenças.
@@ -355,7 +355,7 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
       const alias = Number(db.getSetting(`alias:${s.pid}`));
       const row = db.findByIdentity(s.platform, s.pid) ?? (alias ? db.findById(alias) : undefined);
       if (row) attach(s, load(row));
-      send(ws, { type: 'welcome', character: s.char ? view(s.char) : null, gate: gateView(), players: presence(), devGate, login });
+      send(ws, { type: 'welcome', character: s.char ? view(s.char) : null, gate: gateView(), players: presence(), devGate, login, channels });
       sendHuntOrRest(s);
       return;
     }

@@ -80,7 +80,8 @@ export async function startServer(o: ServerOptions = {}) {
   const auth = authCfg ? createAuth(authCfg) : null;
   // O POY LIVE usa o mesmo domínio do ngrok: o que não é do jogo segue para o site dele (porta 8091).
   const poy = authCfg ? (process.env.POY_SITE || 'http://127.0.0.1:8091') : null;
-  const game = createGame({ db, gate, rng: o.rng, devGate: sources.some((s) => s.platform === 'dev'), log, login: auth?.enabled });
+  const game = createGame({ db, gate, rng: o.rng, devGate: sources.some((s) => s.platform === 'dev'), log, login: auth?.enabled,
+    channels: { twitch: process.env.TWITCH_CHANNEL || 'poyarex', kick: process.env.KICK_CHANNEL || 'poyarex' } });
   gate.onChange(() => game.onGateChange());
   // Chat da live (só leitura, não precisa de chave). Testes passam `sources` e não abrem conexão.
   if (!o.sources && process.env.CHAT_OFF === undefined) {

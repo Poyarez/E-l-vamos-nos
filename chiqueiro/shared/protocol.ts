@@ -72,7 +72,7 @@ export type ClientMsg =
   | { type: 'skill.select'; nodeId: string | null };
 
 export type ServerMsg =
-  | { type: 'welcome'; character: CharacterView | null; gate: GateView; players: PresenceView[]; devGate: boolean; login: { twitch: boolean; kick: boolean } }
+  | { type: 'welcome'; character: CharacterView | null; gate: GateView; players: PresenceView[]; devGate: boolean; login: { twitch: boolean; kick: boolean }; channels?: { twitch: string; kick: string } }
   | { type: 'character'; character: CharacterView }
   | { type: 'gate'; gate: GateView }
   | { type: 'presence'; players: PresenceView[] }

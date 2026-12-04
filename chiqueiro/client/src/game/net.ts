@@ -32,6 +32,7 @@ class Net extends Phaser.Events.EventEmitter {
   devGate = false;
   /** login "Conectar com a Twitch/Kick" ligado no servidor */
   login = { twitch: false, kick: false };
+  channels: { twitch: string; kick: string } | null = null;
   /** conta da Twitch/Kick já conectada, esperando a criação do porquinho */
   account: { platform: string; user: string } | null = null;
   players: PresenceView[] = [];
@@ -71,6 +72,7 @@ class Net extends Phaser.Events.EventEmitter {
       case 'welcome':
         this.character = m.character; this.gate = m.gate; this.players = m.players; this.devGate = m.devGate; this.welcomed = true;
         this.login = m.login ?? this.login;
+        this.channels = m.channels ?? this.channels;
         { // volta do login da Twitch/Kick: ?entrar=BILHETE (uso único) ou ?erro=mensagem
           const q = new URLSearchParams(location.search), t = q.get('entrar'), err = q.get('erro');
           if (t || err) history.replaceState(null, '', location.pathname);
