@@ -5,7 +5,7 @@ import { ITEMS, RARITY, RECIPES, SHOP, slotOf, type Slot } from '../../../shared
 import type { CharacterView, GateView } from '../../../shared/protocol.ts';
 import { QUESTS, QUEST_BY_ID } from '../../../shared/quests.ts';
 import { TITLES, titleFor } from '../../../shared/titles.ts';
-import { respecCost, SKILL_RANK_BONUS, STAT_LABEL, TALENTS, TIER_REQ, type TalentNode } from '../../../shared/talents.ts';
+import { respecCost, SKILL_RANK_BONUS, STAT_LABEL, TALENT_START, TALENTS, TIER_REQ, type TalentNode } from '../../../shared/talents.ts';
 import { MONSTERS } from '../../../shared/world.ts';
 import { identityToken, net, useIdentity } from '../game/net.ts';
 import { portrait } from '../pack/assets.ts';
@@ -356,12 +356,14 @@ export function questPanel(npcHtml: string) {
 
 // ---------- guilda dos ofícios ----------
 // ---------- talentos e habilidades ----------
+const fmtStat = (k: string, v: number) => `${v > 0 ? '+' : '−'}${Math.abs(v)}${k === 'crit' || k === 'regen' ? ' pontos de' : '%'} ${STAT_LABEL[k as keyof typeof STAT_LABEL]}`;
 const fmtEffect = (n: TalentNode, rank: number) =>
   n.skill ? `${esc(n.skill.description)}${rank > 1 ? ` (+${Math.round((rank - 1) * SKILL_RANK_BONUS * 100)}% de poder)` : ''}`
-    : `+${n.per! * Math.max(1, rank)}${n.stat === 'crit' || n.stat === 'regen' ? ' pontos de' : '%'} ${STAT_LABEL[n.stat!]}${rank ? '' : ' por ponto'}`;
+    : n.bonus ? `${n.description ? `${esc(n.description)} ` : ''}${Object.entries(n.bonus).map(([k, v]) => `<span class="${v! < 0 ? 'down' : ''}">${fmtStat(k, v! * Math.max(1, rank))}</span>`).join(', ')}${rank || n.maxRank === 1 ? '' : ' por ponto'}`
+    : `${fmtStat(n.stat!, n.per! * Math.max(1, rank))}${rank ? '' : ' por ponto'}`;
 
 export function talentsPanel() {
-  const body = panel('Talentos', '', 'Cada nível dá 1 ponto. Os nós de baixo pedem pontos no mesmo ramo. Cada ramo libera uma habilidade nova.');
+  const body = panel('Talentos', '', `A partir do nível ${TALENT_START}, cada nível dá 1 ponto (51 no 60). Só dá para fechar UM ramo: no fundo de cada um você escolhe um de dois talentos e chega à maestria, que é forte mas custa algo.`);
   body.closest('.panel')?.classList.add('wide');
   const draw = () => {
     const c = net.character;
@@ -369,12 +371,15 @@ export function talentsPanel() {
     const t = c.talents;
     const cols = TALENTS[c.classId].map((b) => {
       const spent = b.nodes.reduce((a, n) => a + (t[n.id] ?? 0), 0);
-      const nodes = b.nodes.map((n) => {
-        const r = t[n.id] ?? 0, need = TIER_REQ[n.tier], locked = spent < need, full = r >= n.maxRank;
+      const nodes = b.nodes.map((n, i) => {
+        const pre = n.group && b.nodes[i - 1]?.group !== n.group ? '<div class="tchoice">⚖️ Escolha UM destes dois</div>' : '';
+        const r = t[n.id] ?? 0, need = TIER_REQ[n.tier], full = r >= n.maxRank;
+        const rival = n.group ? b.nodes.find((o) => o.group === n.group && o.id !== n.id && (t[o.id] ?? 0) > 0) : undefined;
+        const locked = spent < need || !!rival;
         const isSkill = !!n.skill, using = isSkill && c.skill === n.id;
-        return `<div class="tnode${isSkill ? ' sk' : ''}${r ? ' on' : ''}${locked ? ' lock' : ''}">
-          <div class="tn"><b>${isSkill ? '✨ ' : ''}${esc(n.name)}</b><span>${r}/${n.maxRank}</span></div>
-          <div class="td">${locked ? `🔒 ${need} pontos neste ramo` : fmtEffect(n, r)}</div>
+        return `${pre}<div class="tnode${isSkill ? ' sk' : ''}${n.tier === 6 ? ' cap' : ''}${r ? ' on' : ''}${locked ? ' lock' : ''}">
+          <div class="tn"><b>${isSkill ? '✨ ' : n.tier === 6 ? '👑 ' : n.group ? '⚖️ ' : ''}${esc(n.name)}</b><span>${r}/${n.maxRank}</span></div>
+          <div class="td">${rival ? `🔒 você escolheu ${esc(rival.name)}` : spent < need ? `🔒 ${need} pontos neste ramo · ${fmtEffect(n, 0)}` : fmtEffect(n, r)}</div>
           <div class="ta">${!full && !locked ? `<button class="btn sm" data-learn="${n.id}" ${c.talentPoints ? '' : 'disabled'}>+1</button>` : ''}
           ${isSkill && r ? (using ? '<span class="chip boost">em uso</span>' : `<button class="btn sm paper" data-use="${n.id}">Usar</button>`) : ''}</div></div>`;
       }).join('');

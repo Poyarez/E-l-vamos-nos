@@ -262,3 +262,6 @@ body.live-open #app { right: var(--live-w); }
 .ptab:focus-visible { outline: 3px solid var(--navy); outline-offset: 2px; }
 .phead { margin-bottom: 10px; } .phead .bar { margin-top: 6px; }
 .item.locked { opacity: .6; } .item .no { color: var(--red); font-weight: 800; font-size: 13px; }
+.tchoice { font: 800 12px var(--body); color: var(--violet); text-align: center; margin: 4px 0 -2px; }
+.tnode.cap { border-color: var(--gold); background: linear-gradient(#fff6d8, #f4e1a8); }
+.tnode .down { color: var(--red); font-weight: 800; }

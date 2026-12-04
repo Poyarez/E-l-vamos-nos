@@ -92,32 +92,43 @@ test('dados do mundo consistentes: saques, receitas, missões e regiões apontam
   }
 });
 
-test('talentos: 3 ramos com 5 nós por classe, regras de pontos e de profundidade, bônus nos atributos e habilidade do ramo', async () => {
+test('talentos: 3 ramos de 7 andares, escolha exclusiva, maestria com preço e pontos que não fecham dois ramos', async () => {
   const { TALENTS, NODE_BY_ID, canLearn, talentPoints, activeSkill, TIER_REQ } = await import('../shared/talents.ts');
+  assert.equal(talentPoints(9), 0);
+  assert.equal(talentPoints(60), 51);
   for (const c of CLASSES) {
     const bs = TALENTS[c.id];
     assert.equal(bs.length, 3, c.id);
     for (const b of bs) {
-      assert.equal(b.nodes.length, 5);
+      assert.equal(b.nodes.length, 8);
       assert.equal(b.nodes.filter((n) => n.skill).length, 1, `${b.id} tem uma habilidade`);
+      const m = b.nodes.find((n) => n.tier === 6)!;
+      assert.ok(Object.values(m.bonus!).some((v) => v! < 0), `${b.id}: maestria tem preço`);
+      // um ramo inteiro (só uma das escolhas) + o fundo de outro passa de 51: só uma maestria por build
+      const full = b.nodes.filter((n) => !n.id.endsWith('.b')).reduce((a, n) => a + n.maxRank, 0);
+      assert.ok(full + TIER_REQ[5] > talentPoints(60), `${b.id}: ${full}`);
     }
-    const ranks = bs.flatMap((b) => b.nodes).reduce((a, n) => a + n.maxRank, 0);
-    assert.ok(ranks > talentPoints(60), `${c.id}: não dá para pegar tudo, tem que escolher`);
   }
-  assert.equal(Object.keys(NODE_BY_ID).length, 150);
+  assert.equal(Object.keys(NODE_BY_ID).length, 240);
 
   const [g0, g1, gs] = TALENTS.guerreiro[1].nodes;
-  assert.equal(canLearn('guerreiro', 1, {}, g0.id), 'Sem pontos de talento: suba de nível.');
-  assert.equal(canLearn('guerreiro', 5, {}, g0.id), null);
-  assert.match(canLearn('guerreiro', 5, {}, g1.id)!, /3 pontos/);
-  assert.equal(canLearn('guerreiro', 5, { [g0.id]: 3 }, g1.id), null);
+  assert.equal(canLearn('guerreiro', 9, {}, g0.id), 'Sem pontos de talento: suba de nível.');
+  assert.equal(canLearn('guerreiro', 15, {}, g0.id), null);
+  assert.match(canLearn('guerreiro', 15, {}, g1.id)!, /5 pontos/);
+  assert.equal(canLearn('guerreiro', 15, { [g0.id]: 5 }, g1.id), null);
   assert.equal(canLearn('mago', 30, {}, g0.id), 'Talento desconhecido.');
   assert.equal(canLearn('guerreiro', 30, { [g0.id]: 5 }, g0.id), 'Esse talento já está no máximo.');
-  assert.equal(TIER_REQ[gs.tier], 6);
+  assert.equal(TIER_REQ[gs.tier], 10);
+  // escolha exclusiva no andar 5
+  const n = TALENTS.guerreiro[1].nodes, deep = { [n[0].id]: 5, [n[1].id]: 5, [n[2].id]: 3, [n[3].id]: 5, [n[4].id]: 5, [n[6].id]: 2 };
+  assert.match(canLearn('guerreiro', 60, deep, n[5].id)!, /um ou outro/);
+  assert.equal(canLearn('guerreiro', 60, { ...deep, [n[6].id]: 5 }, n[7].id), null, 'maestria com 28 no ramo');
 
-  const base = statsFor('guerreiro', 10), up = statsFor('guerreiro', 10, {}, { [g0.id]: 5 });
+  const base = statsFor('guerreiro', 15), up = statsFor('guerreiro', 15, {}, { [g0.id]: 5 });
   assert.equal(up.atk, Math.round(base.atk * 1.15));
-  const t = { [g0.id]: 5, [g1.id]: 1, [gs.id]: 2 };
+  const berserk = statsFor('guerreiro', 60, {}, { [n[7].id]: 1 }), plain = statsFor('guerreiro', 60);
+  assert.ok(berserk.atk > plain.atk && berserk.def < plain.def, 'Berserker: mais ataque, menos defesa');
+  const t = { [g0.id]: 5, [g1.id]: 5, [gs.id]: 2 };
   const sk = activeSkill(CLASS_BY_ID.guerreiro.skill, t, gs.id);
   assert.equal(sk.name, 'Redemoinho de Aço');
   assert.equal(sk.power, Math.round(1.5 * 1.15 * 100) / 100);

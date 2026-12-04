@@ -156,6 +156,11 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
     let c = chars.get(row.id);
     if (!c) {
       c = { row, appearance: JSON.parse(row.appearance), sockets: new Set(), x: 1504, y: 1152, hunt: null, pausedAt: null, rest: null, talents: JSON.parse(row.talents || '{}'), professions: JSON.parse(row.professions || '{}') };
+      // regra de pontos mudou (ou talento sumiu): devolve tudo de graça para refazer
+      if (spentPoints(c.talents) > talentPoints(row.level) || Object.keys(c.talents).some((id) => !NODE_BY_ID[id])) {
+        c.talents = {}; row.skill = null;
+        db.saveTalents(row.id, {}, null);
+      }
       chars.set(row.id, c);
     }
     return c;

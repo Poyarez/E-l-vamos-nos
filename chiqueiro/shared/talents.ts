@@ -1,5 +1,6 @@
-// Árvores de talento e de habilidades: 3 ramos por classe, 1 ponto por nível a partir do 2.
-// Cada ramo tem 5 nós: 4 talentos passivos e 1 habilidade nova (que o viewer pode escolher como habilidade ativa).
+// Árvores de talento e de habilidades: 3 ramos por classe, 1 ponto por nível a partir do 10 (51 no nível 60).
+// Cada ramo tem 7 andares e 29 pontos: passivos, 1 habilidade nova, uma ESCOLHA entre dois talentos (só um)
+// e uma maestria forte que custa algo. 51 pontos fecham só um ramo: a build tem que ser pensada.
 // Nós mais fundos pedem pontos gastos no mesmo ramo (TIER_REQ). Tudo é validado no servidor.
 import type { ClassId, Skill, SkillKind } from './classes.ts';
 
@@ -16,12 +17,18 @@ export interface TalentNode {
   stat?: TalentStat; per?: number;
   /** nó de habilidade: libera esta habilidade; cada ponto extra dá +SKILL_RANK_BONUS de poder */
   skill?: Skill;
+  /** vários atributos por ponto (escolhas e maestrias; pode ter negativos) */
+  bonus?: Partial<Record<TalentStat, number>>;
+  /** nós do mesmo grupo se excluem: só um pode ter pontos */
+  group?: string;
+  description?: string;
 }
 export interface Branch { id: string; name: string; description: string; nodes: TalentNode[] }
 
-export const TIER_REQ = [0, 3, 6, 10, 15];
+export const TIER_REQ = [0, 5, 10, 15, 20, 25, 28];
 export const SKILL_RANK_BONUS = 0.15;
-export const talentPoints = (level: number) => Math.max(0, level - 1);
+export const TALENT_START = 10;
+export const talentPoints = (level: number) => Math.max(0, level - TALENT_START + 1);
 /** Refazer os pontos custa ouro (sobe com o nível). */
 export const respecCost = (level: number) => 25 * level;
 
@@ -37,9 +44,59 @@ function branch(cls: ClassId, id: string, name: string, description: string, p: 
     nodes: [
       pas(0, p[0], 0), pas(1, p[1], 1),
       { id: `${cls}.${id}.s`, name: sn, tier: 2, maxRank: 3, skill: { name: sn, description: sd, kind, power, cooldownMs, ...(hits ? { hits } : {}) } },
-      pas(3, p[2], 3), pas(4, p[3], 4),
+      pas(3, [p[2][0], p[2][1], p[2][2], 5], 3), pas(4, p[3], 4),
+      ...deep(cls, id),
     ],
   };
+}
+
+// Fundo de cada ramo: tier 5 = escolha UM de dois (5 pontos), tier 6 = maestria (1 ponto, forte e com um preço).
+// [nome A, bônus A por ponto, nome B, bônus B por ponto, maestria, descrição, bônus da maestria]
+type D = [string, B, string, B, string, string, B];
+type B = Partial<Record<TalentStat, number>>;
+const DEEP: Record<string, D> = {
+  'guerreiro.muralha': ['Pele de Couraça', { def: 4 }, 'Corpanzil', { hp: 4 }, 'Bastião Vivo', 'Uma muralha que quase não ataca.', { def: 30, hp: 25, atk: -15 }],
+  'guerreiro.furia': ['Carnificina', { crit: 2 }, 'Ímpeto', { haste: 4 }, 'Berserker', 'Golpes devastadores, guarda aberta.', { atk: 30, crit: 10, def: -25 }],
+  'guerreiro.veterano': ['Velha Guarda', { regen: 4 }, 'Caçador de Recompensa', { gold: 6 }, 'Lenda do Chiqueiro', 'Vive de luta e de saque.', { leech: 8, gold: 30, hp: -10 }],
+  'paladino.luz': ['Mãos Curadoras', { skill: 8 }, 'Prece Rápida', { cd: 5 }, 'Avatar da Aurora', 'Cura enorme, braço fraco.', { skill: 40, regen: 20, atk: -20 }],
+  'paladino.juramento': ['Égide', { def: 4 }, 'Devoção', { hp: 4 }, 'Guardião Eterno', 'Ninguém passa, nem você.', { def: 35, dodge: 6, haste: -15 }],
+  'paladino.cruzada': ['Zelo Ardente', { atk: 3 }, 'Julgamento Veloz', { haste: 4 }, 'Cruzado Implacável', 'Tudo no ataque.', { atk: 25, skill: 25, def: -20 }],
+  'cacador.mira': ['Olho de Águia', { crit: 2 }, 'Flecha Pesada', { atk: 3 }, 'Atirador de Elite', 'Cada flecha conta, mas demora.', { crit: 15, atk: 25, haste: -15 }],
+  'cacador.rastreio': ['Pés Leves', { dodge: 2 }, 'Faro de Ouro', { gold: 6 }, 'Mestre da Trilha', 'Ninguém te acerta, ninguém te teme.', { dodge: 12, xp: 20, atk: -15 }],
+  'cacador.rajada': ['Mãos Rápidas', { haste: 4 }, 'Aljava Funda', { cd: 5 }, 'Tempestade de Flechas', 'Rajada sem fim, flechas fracas.', { haste: 35, cd: 15, atk: -15 }],
+  'ladino.sombras': ['Passo Sombrio', { dodge: 2 }, 'Emboscada', { crit: 2 }, 'Mestre das Sombras', 'Some no ar, mas é frágil.', { dodge: 15, crit: 8, hp: -20 }],
+  'ladino.venenos': ['Veneno Mortal', { atk: 3 }, 'Toxina Vampírica', { leech: 2 }, 'Envenenador', 'Cada corte cura você.', { leech: 10, skill: 30, def: -20 }],
+  'ladino.gatuno': ['Bolso Fundo', { gold: 6 }, 'Mão Leve', { haste: 4 }, 'Rei dos Ladrões', 'Rico e rápido, nunca forte.', { gold: 40, haste: 15, atk: -15 }],
+  'sacerdote.sagrado': ['Hino', { skill: 8 }, 'Prece Curta', { cd: 5 }, 'Santo do Chiqueiro', 'Milagres, nenhuma força.', { skill: 45, regen: 15, atk: -25 }],
+  'sacerdote.disciplina': ['Escudo de Fé', { def: 4 }, 'Penitência', { hp: 4 }, 'Inquebrável', 'Aguenta tudo, bate pouco.', { def: 30, hp: 20, atk: -15 }],
+  'sacerdote.sombra': ['Mente Sombria', { atk: 3 }, 'Sede Sombria', { leech: 2 }, 'Forma de Sombra', 'Poder sombrio cobra vida.', { atk: 30, leech: 8, hp: -20 }],
+  'xama.elemental': ['Raio Concentrado', { skill: 8 }, 'Sobrecarga', { crit: 2 }, 'Senhor dos Trovões', 'Raios enormes, corpo exposto.', { skill: 40, crit: 8, def: -25 }],
+  'xama.restauracao': ['Maré Curativa', { regen: 4 }, 'Espírito da Água', { hp: 4 }, 'Fonte Viva', 'Cura sem parar, sem pressa.', { regen: 30, hp: 15, haste: -15 }],
+  'xama.aprimoramento': ['Arma de Fúria', { haste: 4 }, 'Lobo Espiritual', { leech: 2 }, 'Tempestade Encarnada', 'Ataques sem fim, guarda baixa.', { haste: 30, atk: 15, def: -20 }],
+  'mago.fogo': ['Combustão', { crit: 2 }, 'Pirotecnia', { skill: 8 }, 'Fênix', 'Queima tudo, inclusive a própria defesa.', { skill: 40, crit: 10, def: -30 }],
+  'mago.gelo': ['Pele de Gelo', { def: 4 }, 'Inverno Eterno', { cd: 5 }, 'Bloco de Gelo', 'Congelado e seguro.', { def: 30, dodge: 8, atk: -20 }],
+  'mago.arcano': ['Mente Arcana', { xp: 4 }, 'Pulso Arcano', { haste: 4 }, 'Arquimago', 'Aprende rápido, ataca devagar.', { xp: 30, cd: 20, haste: -15 }],
+  'bruxo.aflicao': ['Agonia', { atk: 3 }, 'Drenar Alma', { leech: 2 }, 'Colheita de Almas', 'Vive da vida dos outros.', { leech: 12, atk: 15, hp: -20 }],
+  'bruxo.demonologia': ['Pacto de Sangue', { hp: 4 }, 'Pele Demoníaca', { def: 4 }, 'Metamorfose', 'Vira um demônio lento.', { hp: 30, def: 25, haste: -20 }],
+  'bruxo.destruicao': ['Caos', { crit: 2 }, 'Chuva de Fogo', { skill: 8 }, 'Destruidor', 'Apocalipse de vidro.', { skill: 45, atk: 15, hp: -25 }],
+  'druida.equilibrio': ['Fúria Lunar', { skill: 8 }, 'Eclipse', { crit: 2 }, 'Avatar Estelar', 'Poder das estrelas, corpo frágil.', { skill: 35, crit: 10, def: -25 }],
+  'druida.feral': ['Garras', { atk: 3 }, 'Instinto', { crit: 2 }, 'Rei da Selva', 'Fera pura, nada de cura.', { atk: 25, haste: 15, regen: -20 }],
+  'druida.restauracao': ['Rejuvenescer', { regen: 4 }, 'Casca Grossa', { def: 4 }, 'Árvore da Vida', 'Raízes fundas, passos lentos.', { regen: 30, hp: 25, haste: -20 }],
+  'monge.vento': ['Golpes Rápidos', { haste: 4 }, 'Ponto Vital', { crit: 2 }, 'Punhos Furiosos', 'Uma tempestade de socos sem defesa.', { haste: 30, crit: 8, def: -25 }],
+  'monge.mestre': ['Barriga Firme', { hp: 4 }, 'Ginga', { dodge: 2 }, 'Bêbado Lendário', 'Ninguém acerta um bêbado... mas ele também erra.', { dodge: 15, hp: 20, atk: -20 }],
+  'monge.tecelao': ['Névoa Densa', { leech: 2 }, 'Sabedoria', { xp: 4 }, 'Sábio da Névoa', 'Cura com cada golpe, golpes leves.', { leech: 12, regen: 15, atk: -20 }],
+};
+
+function deep(cls: ClassId, id: string): TalentNode[] {
+  const d = DEEP[`${cls}.${id}`];
+  if (!d) throw new Error(`ramo sem fundo: ${cls}.${id}`);
+  const [an, ab, bn, bb, cn, cd, cb] = d;
+  const g = `${cls}.${id}.escolha`;
+  return [
+    { id: `${cls}.${id}.a`, name: an, tier: 5, maxRank: 5, bonus: ab, group: g },
+    { id: `${cls}.${id}.b`, name: bn, tier: 5, maxRank: 5, bonus: bb, group: g },
+    { id: `${cls}.${id}.m`, name: cn, tier: 6, maxRank: 1, bonus: cb, description: cd },
+  ];
 }
 
 export const TALENTS: Record<ClassId, Branch[]> = {
@@ -172,13 +229,19 @@ export function canLearn(cls: ClassId, level: number, t: Talents, nodeId: string
   if (spentPoints(t) >= talentPoints(level)) return 'Sem pontos de talento: suba de nível.';
   const need = TIER_REQ[n.tier];
   if (branchPoints(t, n.branch) < need) return `Gaste ${need} pontos neste ramo primeiro.`;
+  const rival = n.group && Object.keys(t).find((id) => id !== nodeId && (t[id] ?? 0) > 0 && NODE_BY_ID[id]?.group === n.group);
+  if (rival) return `Você já escolheu ${NODE_BY_ID[rival].name}: é um ou outro.`;
   return null;
 }
 
 /** Soma dos efeitos dos talentos aprendidos. */
 export function talentBonus(t: Talents, extra: Partial<Record<TalentStat, number>>[] = []) {
   const b: Record<TalentStat, number> = { hp: 0, atk: 0, def: 0, crit: 0, haste: 0, leech: 0, skill: 0, cd: 0, gold: 0, xp: 0, dodge: 0, regen: 0 };
-  for (const [id, r] of Object.entries(t)) { const n = NODE_BY_ID[id]; if (n?.stat) b[n.stat] += n.per! * r; }
+  for (const [id, r] of Object.entries(t)) {
+    const n = NODE_BY_ID[id];
+    if (n?.stat) b[n.stat] += n.per! * r;
+    for (const [k, v] of Object.entries(n?.bonus ?? {})) b[k as TalentStat] += (v ?? 0) * r;
+  }
   for (const e of extra) for (const [k, v] of Object.entries(e)) b[k as TalentStat] += v ?? 0;
   return b;
 }
