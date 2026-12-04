@@ -1,6 +1,6 @@
 // Simulação da caçada idle. Função pura do tempo: o servidor chama `stepHunt` periodicamente
 // e repassa os eventos ao cliente, que só os anima. Nada aqui confia no cliente.
-import { CLASS_BY_ID, type ClassId } from './classes.ts';
+import { CLASS_BY_ID, type ClassId, type Skill } from './classes.ts';
 import { MONSTERS, REGION_BY_ID } from './world.ts';
 import { pickWeighted, rollDamage, rollInt, rollLoot, type Rng, type Stats } from './rules.ts';
 
@@ -17,6 +17,8 @@ export interface HuntState {
   regionId: string;
   classId: ClassId;
   stats: Stats;
+  /** habilidade ativa (a da classe ou uma dos ramos de talento) */
+  skill: Skill;
   hp: number;
   wave: number;
   monsters: HuntMonster[];
@@ -31,15 +33,15 @@ export interface HuntState {
 export type HuntEvent =
   | { t: 'wave'; wave: number; boss?: boolean; monsters: { uid: number; defId: string; hp: number; maxHp: number }[] }
   | { t: 'enrage'; uid: number }
-  | { t: 'hit'; from: 'player' | number; to: 'player' | number; dmg: number; crit: boolean; skill?: boolean; hp: number }
+  | { t: 'hit'; from: 'player' | number; to: 'player' | number; dmg: number; crit: boolean; skill?: boolean; dodge?: boolean; hp: number }
   | { t: 'skill'; name: string; kind: string; auto: boolean }
   | { t: 'heal'; amount: number; hp: number; source: 'skill' | 'potion' | 'regen' }
   | { t: 'kill'; uid: number; defId: string; xp: number; gold: number; loot: string[] }
   | { t: 'defeat' };
 
-export function newHunt(regionId: string, classId: ClassId, stats: Stats, hp: number, now: number): HuntState {
+export function newHunt(regionId: string, classId: ClassId, stats: Stats, hp: number, now: number, skill: Skill = CLASS_BY_ID[classId].skill): HuntState {
   return {
-    regionId, classId, stats, hp: Math.min(hp, stats.maxHp), wave: 0, monsters: [],
+    regionId, classId, stats, skill, hp: Math.min(hp, stats.maxHp), wave: 0, monsters: [],
     nextPlayerAt: now + 600, nextWaveAt: now, skillReadyAt: now + 2000, uidSeq: 0, kills: 0, ended: null,
   };
 }
@@ -68,11 +70,11 @@ function damageMonster(s: HuntState, m: HuntMonster, dmg: number, crit: boolean,
   }
   const def = MONSTERS[m.defId];
   s.kills++;
-  out.push({ t: 'kill', uid: m.uid, defId: m.defId, xp: def.xp, gold: rollInt(def.gold[0], def.gold[1], rng), loot: rollLoot(def.loot, rng) });
+  out.push({ t: 'kill', uid: m.uid, defId: m.defId, xp: Math.round(def.xp * s.stats.xpMul), gold: Math.round(rollInt(def.gold[0], def.gold[1], rng) * s.stats.goldMul), loot: rollLoot(def.loot, rng) });
   s.monsters = s.monsters.filter((x) => x.hp > 0);
   if (s.monsters.length === 0) {
     s.nextWaveAt = now + WAVE_DELAY_MS;
-    heal(s, WAVE_REGEN, 'regen', out);
+    heal(s, WAVE_REGEN + s.stats.regen, 'regen', out);
   }
 }
 
@@ -85,13 +87,13 @@ export function heal(s: HuntState, frac: number, source: 'skill' | 'potion' | 'r
 export function castSkill(s: HuntState, now: number, rng: Rng, auto = false): HuntEvent[] {
   const out: HuntEvent[] = [];
   if (s.ended || now < s.skillReadyAt) return out;
-  const sk = CLASS_BY_ID[s.classId].skill;
+  const sk = s.skill;
   if (sk.kind !== 'cura' && s.monsters.length === 0) return out;
   if (sk.kind === 'cura' && s.hp >= s.stats.maxHp) return out;
   s.skillReadyAt = now + sk.cooldownMs;
   out.push({ t: 'skill', name: sk.name, kind: sk.kind, auto });
   const atk = s.stats.atk;
-  const forceCrit = s.classId === 'ladino';
+  const forceCrit = s.classId === 'ladino' && sk === CLASS_BY_ID.ladino.skill;
   switch (sk.kind) {
     case 'cura':
       heal(s, sk.power, 'skill', out);
@@ -147,10 +149,16 @@ export function stepHunt(s: HuntState, now: number, rng: Rng): HuntEvent[] {
       const { dmg, crit } = rollDamage(s.stats.atk, MONSTERS[target.defId].def, rng, s.stats.critChance);
       s.nextPlayerAt = t + s.stats.attackMs;
       damageMonster(s, target, dmg, crit, false, rng, out, t);
+      if (s.stats.leech > 0 && s.hp < s.stats.maxHp) {
+        const before = s.hp;
+        s.hp = Math.min(s.stats.maxHp, s.hp + Math.max(1, Math.round(dmg * s.stats.leech)));
+        out.push({ t: 'heal', amount: s.hp - before, hp: s.hp, source: 'regen' });
+      }
     } else if (m) {
       const def = MONSTERS[m.defId];
-      const { dmg, crit } = rollDamage(def.atk * (m.enraged ? ENRAGE.atk : 1), s.stats.def, rng, 0.05);
       m.nextAt = t + def.attackMs * (m.enraged ? ENRAGE.speed : 1);
+      if (s.stats.dodge > 0 && rng() < s.stats.dodge) { out.push({ t: 'hit', from: m.uid, to: 'player', dmg: 0, crit: false, dodge: true, hp: s.hp }); continue; }
+      const { dmg, crit } = rollDamage(def.atk * (m.enraged ? ENRAGE.atk : 1), s.stats.def, rng, 0.05);
       s.hp = Math.max(0, s.hp - dmg);
       out.push({ t: 'hit', from: m.uid, to: 'player', dmg, crit, hp: s.hp });
       if (s.hp === 0) {

@@ -1,5 +1,5 @@
 // Mensagens trocadas via WebSocket. O servidor valida tudo que chega; estes tipos só documentam o formato.
-import type { ClassId } from './classes.ts';
+import type { ClassId, Skill } from './classes.ts';
 import type { HuntEvent } from './hunt.ts';
 import type { Slot } from './items.ts';
 
@@ -19,6 +19,11 @@ export interface CharacterView {
   gold: number;
   kills: number;
   stats: { maxHp: number; atk: number; def: number };
+  /** pontos por talento, pontos livres, habilidade de ramo escolhida (null = a da classe) e a habilidade ativa já calculada */
+  talents: Record<string, number>;
+  talentPoints: number;
+  skill: string | null;
+  activeSkill: Skill;
   equipped: Partial<Record<Slot, string>>;
   inventory: InventoryItem[];
   quest: { id: string; progress: number } | null;
@@ -61,7 +66,10 @@ export type ClientMsg =
   | { type: 'forge'; itemId: string }
   | { type: 'quest.take'; questId: string }
   | { type: 'quest.claim' }
-  | { type: 'quest.drop' };
+  | { type: 'quest.drop' }
+  | { type: 'talent.learn'; nodeId: string }
+  | { type: 'talent.reset' }
+  | { type: 'skill.select'; nodeId: string | null };
 
 export type ServerMsg =
   | { type: 'welcome'; character: CharacterView | null; gate: GateView; players: PresenceView[]; devGate: boolean; login: { twitch: boolean; kick: boolean } }

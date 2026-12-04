@@ -4,6 +4,7 @@ import { ITEMS, RARITY, RECIPES, SHOP, slotOf } from '../../../shared/items.ts';
 import type { CharacterView, GateView } from '../../../shared/protocol.ts';
 import { QUESTS, QUEST_BY_ID } from '../../../shared/quests.ts';
 import { TITLES, titleFor } from '../../../shared/titles.ts';
+import { respecCost, SKILL_RANK_BONUS, STAT_LABEL, TALENTS, TIER_REQ, type TalentNode } from '../../../shared/talents.ts';
 import { MONSTERS } from '../../../shared/world.ts';
 import { identityToken, net, useIdentity } from '../game/net.ts';
 
@@ -60,11 +61,13 @@ export function mountHud(opts: { menu: boolean }) {
   const menu = opts.menu ? mount(`<div class="menu">
       <button class="btn paper" data-a="char">🐷 <span class="label">Personagem</span></button>
       <button class="btn paper" data-a="inv">🎒 <span class="label">Inventário</span></button>
+      <button class="btn paper" data-a="tal">🌳 <span class="label">Talentos</span></button>
       <button class="btn paper" data-a="cred">📜 <span class="label">Créditos</span></button></div>`) : null;
   menu?.addEventListener('click', (e) => {
     const a = (e.target as HTMLElement).closest('button')?.dataset.a;
     if (a === 'char') characterPanel();
     if (a === 'inv') inventoryPanel();
+    if (a === 'tal') talentsPanel();
     if (a === 'cred') void creditsPanel();
   });
   const render = () => { renderCard(card, net.character); renderGate(gate, net.gate, net.devGate); };
@@ -288,6 +291,49 @@ export function questPanel(npcHtml: string) {
 }
 
 // ---------- guilda dos ofícios ----------
+// ---------- talentos e habilidades ----------
+const fmtEffect = (n: TalentNode, rank: number) =>
+  n.skill ? `${esc(n.skill.description)}${rank > 1 ? ` (+${Math.round((rank - 1) * SKILL_RANK_BONUS * 100)}% de poder)` : ''}`
+    : `+${n.per! * Math.max(1, rank)}${n.stat === 'crit' || n.stat === 'regen' ? ' pontos de' : '%'} ${STAT_LABEL[n.stat!]}${rank ? '' : ' por ponto'}`;
+
+export function talentsPanel() {
+  const body = panel('Talentos', '', 'Cada nível dá 1 ponto. Os nós de baixo pedem pontos no mesmo ramo. Cada ramo libera uma habilidade nova.');
+  body.closest('.panel')?.classList.add('wide');
+  const draw = () => {
+    const c = net.character;
+    if (!c) return;
+    const t = c.talents;
+    const cols = TALENTS[c.classId].map((b) => {
+      const spent = b.nodes.reduce((a, n) => a + (t[n.id] ?? 0), 0);
+      const nodes = b.nodes.map((n) => {
+        const r = t[n.id] ?? 0, need = TIER_REQ[n.tier], locked = spent < need, full = r >= n.maxRank;
+        const isSkill = !!n.skill, using = isSkill && c.skill === n.id;
+        return `<div class="tnode${isSkill ? ' sk' : ''}${r ? ' on' : ''}${locked ? ' lock' : ''}">
+          <div class="tn"><b>${isSkill ? '✨ ' : ''}${esc(n.name)}</b><span>${r}/${n.maxRank}</span></div>
+          <div class="td">${locked ? `🔒 ${need} pontos neste ramo` : fmtEffect(n, r)}</div>
+          <div class="ta">${!full && !locked ? `<button class="btn sm" data-learn="${n.id}" ${c.talentPoints ? '' : 'disabled'}>+1</button>` : ''}
+          ${isSkill && r ? (using ? '<span class="chip boost">em uso</span>' : `<button class="btn sm paper" data-use="${n.id}">Usar</button>`) : ''}</div></div>`;
+      }).join('');
+      return `<section class="tbranch"><h3>${esc(b.name)} <small>${spent}</small></h3><p class="note">${esc(b.description)}</p>${nodes}</section>`;
+    }).join('');
+    const base = CLASS_BY_ID[c.classId].skill;
+    body.innerHTML = `<div class="ttop"><span>Pontos livres: <b>${c.talentPoints}</b></span>
+      <span>Habilidade ativa: <b>${esc(c.activeSkill.name)}</b>${c.skill ? ` · <button class="linkbtn" data-use="">voltar para ${esc(base.name)}</button>` : ''}</span></div>
+      <div class="tree">${cols}</div>
+      <p class="note" style="margin-top:10px">Errou a escolha? <button class="linkbtn" data-reset>Refazer talentos (${respecCost(c.level)} de ouro)</button></p>`;
+  };
+  body.addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest('button');
+    if (!b) return;
+    if (b.dataset.learn) net.send({ type: 'talent.learn', nodeId: b.dataset.learn });
+    if (b.dataset.use !== undefined) net.send({ type: 'skill.select', nodeId: b.dataset.use || null });
+    if (b.dataset.reset !== undefined && confirm(`Refazer todos os talentos por ${respecCost(net.character!.level)} de ouro?`)) net.send({ type: 'talent.reset' });
+  });
+  const onChar = () => { if (body.isConnected) draw(); else net.off('character', onChar); };
+  net.on('character', onChar);
+  draw();
+}
+
 export function guildPanel(npcHtml: string) {
   const body = panel('Guilda dos Ofícios', '', 'Cada abate conta para o seu título. Títulos são honra: não dão poder.');
   const draw = (top: { name: string; level: number; kills: number }[] | null) => {

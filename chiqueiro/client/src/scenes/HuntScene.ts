@@ -1,6 +1,6 @@
 // Caçada no Bosque dos Lodos. O servidor simula; esta cena só anima os eventos recebidos, em ordem.
 import Phaser from 'phaser';
-import { CLASS_BY_ID } from '../../../shared/classes.ts';
+import { CLASS_BY_ID, type SkillKind } from '../../../shared/classes.ts';
 import { ITEMS, RARITY } from '../../../shared/items.ts';
 import type { HuntEvent } from '../../../shared/hunt.ts';
 import { MONSTERS, REGION_BY_ID } from '../../../shared/world.ts';
@@ -102,7 +102,7 @@ export class HuntScene extends Phaser.Scene {
     const bar = mount(`<div class="hunt-bar">
       <div class="hud-card" style="position:static;min-width:220px"><div style="flex:1"><div class="hud-sub">${esc(region.name)}</div>
         <div class="bar hp" style="height:18px"><i id="hpb"></i><span id="hpt" style="line-height:15px;font-size:12px"></span></div></div></div>
-      <button class="skill-btn" id="sk" title="${esc(cls.skill.description)}">${esc(cls.skill.name)}<div class="cd" id="cd"></div></button>
+      <button class="skill-btn" id="sk" title="${esc(c.activeSkill.description)}">${esc(c.activeSkill.name)}<div class="cd" id="cd"></div></button>
       <button class="btn red" id="pot" title="Recupera 40% da vida">🧪 <span id="potn"></span></button>
       <button class="btn paper" id="back">🏠 Vila</button></div>`);
     bar.querySelector('#sk')!.addEventListener('click', () => net.send({ type: 'hunt.skill' }));
@@ -295,8 +295,9 @@ export class HuntScene extends Phaser.Scene {
       case 'skill': {
         floatText(this, this.hero.x, GROUND - 230, e.name, '#E9B95E', 30, 30);
         this.logLine(`✨ <b>${esc(e.name)}</b>${e.auto ? ' <i>(automática)</i>' : ''}`);
-        const targets = cls.skill.kind === 'cura' ? [this.heroPos()] : [...this.mons.values()].map((m) => this.pos(m));
-        const fx = () => castFx(this, cls.id, cls.skill.kind, this.hero.handPoint(), targets, true);
+        const kind = e.kind as SkillKind;
+        const targets = kind === 'cura' ? [this.heroPos()] : [...this.mons.values()].map((m) => this.pos(m));
+        const fx = () => castFx(this, cls.id, kind, this.hero.handPoint(), targets, true);
         if (fast) break;
         if (cls.style === 'corpo') await this.hero.attackMelee(() => void fx(), true);
         else await this.hero.cast(() => void fx(), true);
@@ -327,6 +328,7 @@ export class HuntScene extends Phaser.Scene {
         } else {
           const m = this.mons.get(e.from);
           const land = () => {
+            if (e.dodge) { floatText(this, this.hero.x, GROUND - 200, 'Esquivou!', '#9fe6ff', 26, 50); return; }
             this.setHp(e.hp);
             this.hero.hurt();
             damageNumber(this, this.hero.x, GROUND - 200, e.dmg, e.crit, true);
@@ -389,7 +391,7 @@ export class HuntScene extends Phaser.Scene {
   }
 
   private levelUp(level: number) {
-    this.logLine(`🌟 Subiu para o nível ${level}!`, 'lvl');
+    this.logLine(`🌟 Subiu para o nível ${level}! +1 ponto de talento (menu 🌳 Talentos na vila)`, 'lvl');
     floatText(this, 640, 300, `NÍVEL ${level}!`, '#E9B95E', 64, 40);
     burst(this, this.hero.x, GROUND - 100, 'fx-spark', 16, { gravityY: -100, speed: { min: 120, max: 320 } });
     this.cameras.main.flash(250, 255, 240, 180);
@@ -408,7 +410,7 @@ export class HuntScene extends Phaser.Scene {
   update() {
     if (!this.ui) return;
     const left = Math.max(0, this.skillReadyAt - net.serverNow());
-    const total = CLASS_BY_ID[net.character!.classId].skill.cooldownMs;
+    const total = net.character!.activeSkill.cooldownMs;
     const cd = this.ui.bar.querySelector<HTMLElement>('#cd');
     if (cd) {
       cd.style.setProperty('--p', `${(left / total) * 100}%`);

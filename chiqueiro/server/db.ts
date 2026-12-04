@@ -9,6 +9,7 @@ import type { Appearance, InventoryItem } from '../shared/protocol.ts';
 export interface CharacterRow {
   id: number; platform: string; platform_user_id: string; name: string; class_id: ClassId;
   appearance: string; level: number; xp: number; gold: number; kills: number;
+  /** JSON { nodeId: pontos } */ talents: string; skill: string | null;
 }
 
 const MIGRATIONS = [
@@ -50,6 +51,8 @@ const MIGRATIONS = [
      quest_id TEXT NOT NULL,
      progress INTEGER NOT NULL DEFAULT 0
    );`,
+  `ALTER TABLE characters ADD COLUMN talents TEXT NOT NULL DEFAULT '{}';
+   ALTER TABLE characters ADD COLUMN skill TEXT;`,
 ];
 
 export type Db = ReturnType<typeof openDb>;
@@ -69,6 +72,7 @@ export function openDb(path: string) {
   const q = {
     byIdentity: db.prepare('SELECT * FROM characters WHERE platform = ? AND platform_user_id = ?'),
     byId: db.prepare('SELECT * FROM characters WHERE id = ?'),
+    saveTalents: db.prepare('UPDATE characters SET talents = ?, skill = ? WHERE id = ?'),
     accounts: db.prepare("SELECT key FROM settings WHERE key LIKE 'chat:%' AND value = ?"),
     nameTaken: db.prepare('SELECT 1 FROM characters WHERE name_key = ?'),
     insert: db.prepare(`INSERT INTO characters (platform, platform_user_id, name, name_key, class_id, appearance)
@@ -117,6 +121,7 @@ export function openDb(path: string) {
     raw: db,
     tx,
     findByIdentity: (platform: string, pid: string) => q.byIdentity.get(platform, pid) as CharacterRow | undefined,
+    saveTalents: (id: number, talents: Record<string, number>, skill: string | null) => q.saveTalents.run(JSON.stringify(talents), skill, id),
     findById: (id: number) => q.byId.get(id) as CharacterRow | undefined,
     /** Contas de chat ligadas ao porquinho, como "twitch/fulano". */
     accountsOf: (id: number) => (q.accounts.all(String(id)) as { key: string }[]).map((r) => r.key.slice(5).replace(':', '/')),

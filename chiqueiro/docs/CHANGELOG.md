@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.10.0 — 2026-12-04
+
+- Árvores de talento e de habilidades: 3 ramos por classe (30 ramos, 150 nós), 1 ponto por nível a partir do 2 (59 no nível 60, menos que o total: tem que escolher).
+- Cada ramo: 4 talentos passivos (vida, ataque, defesa, crítico, velocidade, roubo de vida, esquiva, regeneração, ouro, XP, poder e recarga da habilidade) e 1 habilidade nova; nós mais fundos pedem 3, 6, 10 e 15 pontos no ramo.
+- A habilidade ativa pode ser a da classe ou qualquer habilidade de ramo aprendida; pontos extras nela dão +15% de poder cada.
+- Refazer talentos custa 25 de ouro por nível. Tudo validado no servidor; a caçada em andamento já usa os talentos novos.
+- Música mais calma: faixas "Chill", "Clearing" e "Mystical" do Ninja Adventure (CC0), com tom mais grave, mais lentas e sem os agudos (de ~20% para 2–4% de energia acima de 3 kHz); volume menor.
+
 ## 0.9.1 — 2026-12-04
 
 - "Entrar com a Twitch/Kick" (OAuth) sem código: usa os mesmos apps e endereços de retorno do POY LIVE (`https://DOMINIO/auth/{twitch,kick}/retorno`). O token da plataforma é usado uma vez e descartado; o jogo guarda só o nome da conta.

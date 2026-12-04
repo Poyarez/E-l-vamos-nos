@@ -8,6 +8,8 @@ import { addXp, statsFor, validateName, xpToNext, type Rng } from '../shared/rul
 import { MONSTERS, REGIONS, REGION_BY_ID } from '../shared/world.ts';
 import { QUEST_BY_ID } from '../shared/quests.ts';
 import { TITLES } from '../shared/titles.ts';
+import { activeSkill, canLearn, NODE_BY_ID, respecCost, spentPoints, talentPoints, type Talents } from '../shared/talents.ts';
+import { CLASS_BY_ID } from '../shared/classes.ts';
 import type { Appearance, CharacterView, ClientMsg, HuntView, PresenceView, ServerMsg } from '../shared/protocol.ts';
 import type { Db, CharacterRow } from './db.ts';
 import type { LiveGate } from './livegate.ts';
@@ -29,6 +31,7 @@ interface LiveChar {
   pausedAt: number | null;
   /** Depois de um nocaute: volta sozinho à mesma região quando `at` passar (jogo idle). */
   rest: { regionId: string; at: number } | null;
+  talents: Talents;
 }
 
 export const REST_MS = 15_000;
@@ -79,14 +82,31 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
     return eq;
   }
 
+  const statsOf = (c: LiveChar) => statsFor(c.row.class_id, c.row.level, equippedOf(c.row.id), c.talents);
+  const skillOf = (c: LiveChar) => activeSkill(CLASS_BY_ID[c.row.class_id].skill, c.talents, c.row.skill);
+
+  /** Talentos mudaram: grava e, se estiver caçando, a caçada já usa os novos atributos e a nova habilidade. */
+  function talentsChanged(c: LiveChar) {
+    db.saveTalents(c.row.id, c.talents, c.row.skill);
+    if (c.hunt) {
+      const st = statsOf(c);
+      c.hunt.hp = Math.max(1, Math.min(st.maxHp, c.hunt.hp + st.maxHp - c.hunt.stats.maxHp));
+      c.hunt.stats = st;
+      c.hunt.skill = skillOf(c);
+      toChar(c, { type: 'hunt.state', hunt: huntView(c) });
+    }
+    toChar(c, { type: 'character', character: view(c) });
+  }
+
   function view(c: LiveChar): CharacterView {
     const r = c.row;
     const equipped = equippedOf(r.id);
-    const s = statsFor(r.class_id, r.level, equipped);
+    const s = statsFor(r.class_id, r.level, equipped, c.talents);
     return {
       id: r.id, name: r.name, classId: r.class_id, appearance: c.appearance, platform: r.platform,
       level: r.level, xp: r.xp, xpToNext: xpToNext(r.level), gold: r.gold, kills: r.kills,
-      stats: { maxHp: s.maxHp, atk: s.atk, def: s.def }, equipped, inventory: db.listInventory(r.id), quest: db.getQuest(r.id), chatCode: chatCode(r.id), accounts: db.accountsOf(r.id),
+      stats: { maxHp: s.maxHp, atk: s.atk, def: s.def },
+      talents: c.talents, talentPoints: talentPoints(r.level) - spentPoints(c.talents), skill: c.row.skill, activeSkill: skillOf(c), equipped, inventory: db.listInventory(r.id), quest: db.getQuest(r.id), chatCode: chatCode(r.id), accounts: db.accountsOf(r.id),
     };
   }
 
@@ -133,7 +153,7 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
   function load(row: CharacterRow): LiveChar {
     let c = chars.get(row.id);
     if (!c) {
-      c = { row, appearance: JSON.parse(row.appearance), sockets: new Set(), x: 1504, y: 1152, hunt: null, pausedAt: null, rest: null };
+      c = { row, appearance: JSON.parse(row.appearance), sockets: new Set(), x: 1504, y: 1152, hunt: null, pausedAt: null, rest: null, talents: JSON.parse(row.talents || '{}') };
       chars.set(row.id, c);
     }
     return c;
@@ -187,9 +207,9 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
       }
 
   function startHunt(c: LiveChar, regionId: string) {
-    const stats = statsFor(c.row.class_id, c.row.level, equippedOf(c.row.id));
+    const stats = statsOf(c);
     c.rest = null;
-    c.hunt = newHunt(regionId, c.row.class_id, stats, stats.maxHp, now());
+    c.hunt = newHunt(regionId, c.row.class_id, stats, stats.maxHp, now(), skillOf(c));
         toChar(c, { type: 'hunt.state', hunt: huntView(c) });
   }
 
@@ -221,7 +241,7 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
       r.xp = res.xp;
       if (res.levelsGained) {
         r.level = res.level;
-        const s = statsFor(r.class_id, r.level, equippedOf(r.id));
+        const s = statsOf(c);
         c.hunt.hp += s.maxHp - c.hunt.stats.maxHp;
         c.hunt.stats = s;
         toChar(c, { type: 'levelup', level: r.level });
@@ -498,6 +518,30 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
         });
         if (res.levelsGained) { toChar(c, { type: 'levelup', level: r.level }); announce('level', `${r.name} chegou ao nível ${r.level}!`); }
         return toChar(c, { type: 'character', character: view(c) });
+      }
+      case 'talent.learn': {
+        const err = canLearn(c.row.class_id, c.row.level, c.talents, String(msg.nodeId));
+        if (err) return fail(ws, err);
+        c.talents[msg.nodeId] = (c.talents[msg.nodeId] ?? 0) + 1;
+        // primeira habilidade de ramo aprendida já vira a ativa (dá para trocar no painel)
+        if (NODE_BY_ID[msg.nodeId].skill && c.talents[msg.nodeId] === 1 && !c.row.skill) c.row.skill = msg.nodeId;
+        return talentsChanged(c);
+      }
+      case 'talent.reset': {
+        if (!spentPoints(c.talents)) return;
+        const cost = respecCost(c.row.level);
+        if (c.row.gold < cost) return fail(ws, `Refazer os talentos custa ${cost} de ouro.`);
+        c.row.gold -= cost;
+        c.talents = {};
+        c.row.skill = null;
+        persist(c);
+        return talentsChanged(c);
+      }
+      case 'skill.select': {
+        const id = msg.nodeId === null ? null : String(msg.nodeId);
+        if (id !== null && !(NODE_BY_ID[id]?.skill && NODE_BY_ID[id].cls === c.row.class_id && (c.talents[id] ?? 0) > 0)) return fail(ws, 'Aprenda essa habilidade primeiro.');
+        c.row.skill = id;
+        return talentsChanged(c);
       }
       default:
         return fail(ws, 'Comando desconhecido.');

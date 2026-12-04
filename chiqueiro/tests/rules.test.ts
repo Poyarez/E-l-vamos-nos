@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CLASSES } from '../shared/classes.ts';
+import { CLASSES, CLASS_BY_ID } from '../shared/classes.ts';
+import { MONSTERS } from '../shared/world.ts';
 import { addXp, rollDamage, seededRng, statsFor, validateName, xpToNext } from '../shared/rules.ts';
 import { castSkill, newHunt, stepHunt, shiftHunt, type HuntEvent } from '../shared/hunt.ts';
 
@@ -89,4 +90,48 @@ test('dados do mundo consistentes: saques, receitas, missões e regiões apontam
     for (const m of r.monsters) assert.ok(MONSTERS[m.id], `${r.id} → ${m.id}`);
     if (r.boss) assert.ok(MONSTERS[r.boss.id]?.boss, `${r.id} chefe`);
   }
+});
+
+test('talentos: 3 ramos com 5 nós por classe, regras de pontos e de profundidade, bônus nos atributos e habilidade do ramo', async () => {
+  const { TALENTS, NODE_BY_ID, canLearn, talentPoints, activeSkill, TIER_REQ } = await import('../shared/talents.ts');
+  for (const c of CLASSES) {
+    const bs = TALENTS[c.id];
+    assert.equal(bs.length, 3, c.id);
+    for (const b of bs) {
+      assert.equal(b.nodes.length, 5);
+      assert.equal(b.nodes.filter((n) => n.skill).length, 1, `${b.id} tem uma habilidade`);
+    }
+    const ranks = bs.flatMap((b) => b.nodes).reduce((a, n) => a + n.maxRank, 0);
+    assert.ok(ranks > talentPoints(60), `${c.id}: não dá para pegar tudo, tem que escolher`);
+  }
+  assert.equal(Object.keys(NODE_BY_ID).length, 150);
+
+  const [g0, g1, gs] = TALENTS.guerreiro[1].nodes;
+  assert.equal(canLearn('guerreiro', 1, {}, g0.id), 'Sem pontos de talento: suba de nível.');
+  assert.equal(canLearn('guerreiro', 5, {}, g0.id), null);
+  assert.match(canLearn('guerreiro', 5, {}, g1.id)!, /3 pontos/);
+  assert.equal(canLearn('guerreiro', 5, { [g0.id]: 3 }, g1.id), null);
+  assert.equal(canLearn('mago', 30, {}, g0.id), 'Talento desconhecido.');
+  assert.equal(canLearn('guerreiro', 30, { [g0.id]: 5 }, g0.id), 'Esse talento já está no máximo.');
+  assert.equal(TIER_REQ[gs.tier], 6);
+
+  const base = statsFor('guerreiro', 10), up = statsFor('guerreiro', 10, {}, { [g0.id]: 5 });
+  assert.equal(up.atk, Math.round(base.atk * 1.15));
+  const t = { [g0.id]: 5, [g1.id]: 1, [gs.id]: 2 };
+  const sk = activeSkill(CLASS_BY_ID.guerreiro.skill, t, gs.id);
+  assert.equal(sk.name, 'Redemoinho de Aço');
+  assert.equal(sk.power, Math.round(1.5 * 1.15 * 100) / 100);
+  assert.equal(activeSkill(CLASS_BY_ID.guerreiro.skill, {}, gs.id).name, CLASS_BY_ID.guerreiro.skill.name, 'sem aprender, fica a da classe');
+});
+
+test('talentos na caçada: esquiva, roubo de vida e bônus de XP/ouro', () => {
+  const st = { ...statsFor('ladino', 10), dodge: 0.4, leech: 0.5, xpMul: 2, goldMul: 2 };
+  const s = newHunt('bosque_lodos', 'ladino', st, 50, 0);
+  const ev: import('../shared/hunt.ts').HuntEvent[] = [];
+  const rng = seededRng(9);
+  for (let t = 0; t < 120_000 && !s.ended; t += 200) ev.push(...stepHunt(s, t, rng));
+  assert.ok(ev.some((e) => e.t === 'hit' && e.dodge), 'esquivou');
+  assert.ok(ev.some((e) => e.t === 'heal' && e.source === 'regen'), 'roubo de vida cura');
+  const k = ev.find((e) => e.t === 'kill') as Extract<import('../shared/hunt.ts').HuntEvent, { t: 'kill' }>;
+  assert.equal(k.xp, MONSTERS[k.defId].xp * 2);
 });

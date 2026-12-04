@@ -9,7 +9,7 @@ export function playMusic(scene: Phaser.Scene, key: string) {
   scene.sound.mute = muted;
   if (currentKey === key && current?.isPlaying) return;
   current?.stop();
-  current = scene.sound.add(key, { loop: true, volume: 0.35 });
+  current = scene.sound.add(key, { loop: true, volume: 0.28 });
   currentKey = key;
   if (scene.sound.locked) scene.sound.once(Phaser.Sound.Events.UNLOCKED, () => current?.play());
   else current.play();

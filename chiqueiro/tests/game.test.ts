@@ -268,3 +268,36 @@ test('Conectar com a Twitch/Kick: bilhete do OAuth liga a conta, abre o porquinh
   novo.msg({ type: 'create', name: 'Lombo', classId: 'xama', appearance: { skin: 0, eyes: 0 } });
   assert.deepEqual(last(novo)?.accounts, ['kick/beltrano']);
 });
+
+test('talentos no servidor: aprende com pontos do nível, habilidade de ramo vira a ativa, troca e refaz com ouro', async () => {
+  const db = openDb(':memory:');
+  const gate = new LiveGate([{ platform: 'twitch', check: async () => true }]);
+  await gate.poll();
+  const game = createGame({ db, gate, rng: seededRng(8), log: () => {} });
+  const a = fakeWs();
+  game.connect(a.ws);
+  db.createCharacter('local', createHash('sha256').update('token-do-teste-de-talento-1').digest('hex'), 'Toucinho', 'mago', { skin: 0, eyes: 0 });
+  db.raw.exec('UPDATE characters SET level = 10, gold = 1000');
+  a.msg({ type: 'hello', token: 'token-do-teste-de-talento-1' });
+  const me = () => ([...a.inbox].reverse().find((m) => m.type === 'character' || m.type === 'welcome') as { character: import('../shared/protocol.ts').CharacterView }).character;
+  assert.equal(me().talentPoints, 9);
+  const fire = 'mago.fogo';
+  for (let i = 0; i < 5; i++) a.msg({ type: 'talent.learn', nodeId: `${fire}.0` });
+  a.msg({ type: 'talent.learn', nodeId: `${fire}.1` });
+  a.msg({ type: 'talent.learn', nodeId: `${fire}.s` });
+  assert.equal(me().activeSkill.name, 'Chuva de Meteoros');
+  assert.equal(me().talentPoints, 2);
+  a.msg({ type: 'talent.learn', nodeId: 'guerreiro.furia.0' });
+  assert.equal(a.inbox.at(-1)?.type, 'error');
+  a.msg({ type: 'skill.select', nodeId: null });
+  assert.equal(me().activeSkill.name, 'Bola de Fogo Defumada');
+  a.msg({ type: 'hunt.start', regionId: 'minas_esquecidas' });
+  a.msg({ type: 'skill.select', nodeId: `${fire}.s` });
+  const st = [...a.inbox].reverse().find((m) => m.type === 'hunt.state' && m.hunt);
+  assert.ok(st, 'caçada recebe o estado novo');
+  a.msg({ type: 'talent.reset' });
+  assert.equal(me().talentPoints, 9);
+  assert.equal(me().gold, 1000 - 250);
+  assert.equal(me().activeSkill.name, 'Bola de Fogo Defumada');
+  assert.deepEqual(JSON.parse(db.findById(me().id)!.talents), {});
+});

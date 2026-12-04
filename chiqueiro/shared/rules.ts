@@ -2,6 +2,7 @@
 import { CLASS_BY_ID, type ClassId } from './classes.ts';
 import { ITEMS, type Slot } from './items.ts';
 import type { LootEntry } from './world.ts';
+import { talentBonus, type Talents } from './talents.ts';
 
 export const MAX_LEVEL = 60;
 
@@ -39,11 +40,16 @@ export function addXp(level: number, xp: number, gained: number) {
   return { level: lv, xp: cur, levelsGained: ups };
 }
 
-export interface Stats { maxHp: number; atk: number; def: number; attackMs: number; critChance: number }
+export interface Stats {
+  maxHp: number; atk: number; def: number; attackMs: number; critChance: number;
+  /** dos talentos: fração do dano automático que vira vida, chance de esquivar, vida extra entre ondas, multiplicadores de ouro e XP */
+  leech: number; dodge: number; regen: number; goldMul: number; xpMul: number;
+}
 
-export function statsFor(classId: ClassId, level: number, equipped: Partial<Record<Slot, string>> = {}): Stats {
+export function statsFor(classId: ClassId, level: number, equipped: Partial<Record<Slot, string>> = {}, talents: Talents = {}): Stats {
   const c = CLASS_BY_ID[classId];
   const l = level - 1;
+  const t = talentBonus(talents);
   let atk = c.base.atk + c.perLevel.atk * l;
   let def = c.base.def + c.perLevel.def * l;
   for (const itemId of Object.values(equipped)) {
@@ -52,11 +58,16 @@ export function statsFor(classId: ClassId, level: number, equipped: Partial<Reco
     def += it?.def ?? 0;
   }
   return {
-    maxHp: Math.round(c.base.hp + c.perLevel.hp * l),
-    atk: Math.round(atk),
-    def: Math.round(def),
-    attackMs: c.attackMs,
-    critChance: c.critChance,
+    maxHp: Math.round((c.base.hp + c.perLevel.hp * l) * (1 + t.hp / 100)),
+    atk: Math.round(atk * (1 + t.atk / 100)),
+    def: Math.round(def * (1 + t.def / 100)),
+    attackMs: Math.round(c.attackMs / (1 + t.haste / 100)),
+    critChance: c.critChance + t.crit / 100,
+    leech: t.leech / 100,
+    dodge: Math.min(0.4, t.dodge / 100),
+    regen: t.regen / 100,
+    goldMul: 1 + t.gold / 100,
+    xpMul: 1 + t.xp / 100,
   };
 }
 
