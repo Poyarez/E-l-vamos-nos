@@ -5,12 +5,12 @@ import { BUILD_ITEMS, BUILD_RECIPES } from './classItems.ts';
 import { GEAR_ITEMS, GEAR_RECIPES, type ArmorType, type GearSlot } from './gear.ts';
 
 export type ItemKind = 'material' | 'consumivel' | 'arma' | 'armadura' | 'amuleto';
-export type Slot = 'arma' | 'peito' | 'amuleto' | GearSlot;
+export type Slot = 'arma' | 'peito' | 'amuleto' | GearSlot | 'mascote';
 /** ordem da ficha: coluna esquerda, coluna direita, mãos */
-export const SLOTS: Slot[] = ['cabeca', 'amuleto', 'ombros', 'capa', 'peito', 'maos', 'cintura', 'pernas', 'pes', 'anel', 'berloque', 'arma', 'secundaria'];
+export const SLOTS: Slot[] = ['cabeca', 'amuleto', 'ombros', 'capa', 'peito', 'maos', 'cintura', 'pernas', 'pes', 'anel', 'berloque', 'arma', 'secundaria', 'mascote'];
 export const SLOT_NAME: Record<Slot, string> = {
   cabeca: 'Cabeça', amuleto: 'Pescoço', ombros: 'Ombros', capa: 'Capa', peito: 'Peito', maos: 'Mãos', cintura: 'Cintura',
-  pernas: 'Pernas', pes: 'Pés', anel: 'Anel', berloque: 'Berloque', arma: 'Arma', secundaria: 'Mão secundária',
+  pernas: 'Pernas', pes: 'Pés', anel: 'Anel', berloque: 'Berloque', arma: 'Arma', secundaria: 'Mão secundária', mascote: 'Mascote',
 };
 
 export interface ItemDef {
@@ -32,6 +32,8 @@ export interface ItemDef {
   armor?: ArmorType;
   /** profissão que cria (quando não dá para deduzir pelo tipo) */
   prof?: string;
+  /** mascote: textura do bichinho que segue o porquinho */
+  pet?: string;
   value: number; // ouro pago pela loja ao comprar do jogador
 }
 
@@ -130,6 +132,17 @@ export const SHOP: { itemId: string; price: number }[] = [
   { itemId: 'graveto_afiado', price: 30 },
   { itemId: 'colete_sapo', price: 40 },
   { itemId: 'amuleto_sorte', price: 150 },
+  { itemId: 'pet_pintinho', price: 250 },
+  { itemId: 'pet_galinha', price: 600 },
+];
+
+/** Mascotes: seguem o porquinho na vila e na caçada; bônus pequeno, para não virar obrigação. */
+const PETS: ItemDef[] = [
+  { id: 'pet_pintinho', name: 'Franguinha Caipira', kind: 'amuleto', slot: 'mascote', rarity: 'comum', value: 60, pet: 'an-chicken_brown', bonus: { xp: 2 }, description: 'Mascote. Vendida na Lavagem & Cia.' },
+  { id: 'pet_galinha', name: 'Galinha Pintadinha', kind: 'amuleto', slot: 'mascote', rarity: 'incomum', value: 150, pet: 'an-chicken', bonus: { gold: 3 }, description: 'Mascote. Cisca moedas pelo caminho. Vendida na Lavagem & Cia.' },
+  { id: 'pet_lodinho', name: 'Lodinho de Estimação', kind: 'amuleto', slot: 'mascote', rarity: 'raro', value: 200, pet: 'mon-lodinho', bonus: { regen: 3 }, description: 'Mascote. Um lodinho que resolveu gostar de você. Raro nos lodos do Bosque.' },
+  { id: 'pet_leitao', name: 'Leitão Negro', kind: 'amuleto', slot: 'mascote', rarity: 'epico', value: 500, pet: 'an-pig_black', bonus: { xp: 3, gold: 3 }, description: 'Mascote. Herdeiro do Rei Javali (cai dele, às vezes).' },
+  { id: 'pet_gato', name: 'Gato do Celeiro', kind: 'amuleto', slot: 'mascote', rarity: 'epico', value: 500, pet: 'an-cat', bonus: { crit: 2 }, description: 'Mascote. Só aparece para quem dá o maior dano num Chefe da Live.' },
 ];
 
 /** Receitas da Ferraria da Brasa: materiais das caçadas + ouro viram equipamento. */
@@ -171,7 +184,7 @@ RECIPES.push(...BUILD_RECIPES, ...GEAR_RECIPES,
 );
 // peças antigas que não são do peito
 for (const [id, slot] of [['capacete_minerador', 'cabeca'], ['elmo_presas', 'cabeca'], ['capa_musgo', 'capa'], ['manto_rei', 'capa'], ['manto_chamas', 'capa'], ['manto_fundador', 'capa']] as const) ITEM_LIST.find((i) => i.id === id)!.slot = slot;
-export const ITEMS = Object.fromEntries([...ITEM_LIST, ...BUILD_ITEMS, ...GEAR_ITEMS].map((i) => [i.id, i])) as Record<string, ItemDef>;
+export const ITEMS = Object.fromEntries([...ITEM_LIST, ...BUILD_ITEMS, ...GEAR_ITEMS, ...PETS].map((i) => [i.id, i])) as Record<string, ItemDef>;
 
 export function slotOf(item: ItemDef): Slot | null {
   if (item.slot) return item.slot;

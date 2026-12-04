@@ -2,6 +2,7 @@
 
 ## 0.15.0 — 2026-12-04
 
+- **Mascotes** (14º espaço do Inventário, 🐾): o bichinho fica ao lado do porquinho na vila (todo mundo vê) e na caçada, com bônus pequeno. Franguinha Caipira (+2% XP, 250 de ouro) e Galinha Pintadinha (+3% ouro, 600) na Lavagem & Cia.; Lodinho de Estimação (+3 de vida entre ondas, raro nos lodos do Bosque); Leitão Negro (+3% XP e ouro, cai do Rei Javali); Gato do Celeiro (+2% crítico, 30% de chance para quem deu mais dano no Chefe da Live).
 - **Grupos** (botão 👥 Grupo): até 5 porquinhos. Convide quem está na vila; o convidado recebe um aviso com Entrar/Agora não. Caçando na mesma região, cada companheiro dá +15% de XP e ouro. Os grupos ficam só na memória do servidor (somem ao reiniciar).
 - **Chefe da Live (coletivo):** aparece sozinho depois de 20 minutos de live e a cada 40 minutos, ou pelo botão "Chamar o chefe agora" no painel do streamer. A vida é compartilhada e cresce com a força de quem está caçando; todo dano das caçadas, em qualquer região, acerta ele. Dura 10 minutos (o tempo para se a live cair).
   - Faixa no topo da tela (vila e caçada) com vida, tempo, quantos estão lutando e o seu dano; tocar abre o ranking de dano e o histórico das últimas batalhas.

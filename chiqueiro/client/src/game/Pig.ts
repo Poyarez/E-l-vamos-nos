@@ -2,7 +2,7 @@
 import Phaser from 'phaser';
 import { CLASS_BY_ID, type ClassId } from '../../../shared/classes.ts';
 import type { Appearance } from '../../../shared/protocol.ts';
-import { charKey, rig, type Dir } from '../pack/assets.ts';
+import { charKey, rig, S, type Dir } from '../pack/assets.ts';
 
 export interface PigLook { classId: ClassId; appearance: Appearance; npc?: string }
 
@@ -47,6 +47,17 @@ export class Pig extends Phaser.GameObjects.Container {
   }
 
   get tall() { return rig.tall * this.unit; }
+
+  private pet?: Phaser.GameObjects.Sprite;
+  /** Mascote: bichinho ao lado do porquinho (textura de 16 px). */
+  setPet(tex?: string) {
+    if (this.pet?.texture.key === tex) return;
+    this.pet?.destroy(); this.pet = undefined;
+    if (!tex || !this.scene.textures.exists(tex)) return;
+    const anim = tex.startsWith('mon-') ? `${tex}:idle` : tex;
+    this.pet = this.scene.add.sprite(-this.unit * 14, 0, tex).setOrigin(0.5, 1).setScale(S * this.size * 0.8).play(anim);
+    this.addAt(this.pet, 1);
+  }
 
   build(look: PigLook) {
     this.look = look;

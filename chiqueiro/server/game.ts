@@ -3,7 +3,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import type { WebSocket } from 'ws';
 import { isClassId } from '../shared/classes.ts';
 import { castSkill, heal, newHunt, shiftHunt, stepHunt, type HuntEvent, type HuntState } from '../shared/hunt.ts';
-import { ITEMS, RARITY, RECIPES, SHOP, slotOf, type Slot } from '../shared/items.ts';
+import { ITEMS, RARITY, RECIPES, SHOP, SLOTS, slotOf, type Slot } from '../shared/items.ts';
 import { addXp, statsFor, validateName, xpToNext, type Rng } from '../shared/rules.ts';
 import { MONSTERS, REGIONS, REGION_BY_ID } from '../shared/world.ts';
 import { QUEST_BY_ID } from '../shared/quests.ts';
@@ -164,6 +164,7 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
       c.row.gold += gold;
       giveXp(c, xp);
       if (item) db.addItem(id, item);
+      if (i === 0 && rng() < 0.3) { db.addItem(id, 'pet_gato'); announce('loot', `${c.row.name} ganhou o mascote Gato do Celeiro!`); }
       persist(c);
       toChar(c, { type: 'notice', text: `👑 Recompensa do chefe: +${xp} XP, +${gold} de ouro${item ? ` e ${ITEMS[item].name} (top ${i + 1} de dano)` : ''}${mates ? ' · bônus de grupo +25%' : ''}.` });
       toChar(c, { type: 'character', character: view(c) });
@@ -191,6 +192,7 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
     return eq;
   }
 
+  const petOf = (charId: number) => { const id = equippedOf(charId).mascote; return id && ITEMS[id]?.pet ? { pet: ITEMS[id].pet } : {}; };
   function plusOf(charId: number) {
     const p: Partial<Record<Slot, number>> = {};
     for (const it of db.listInventory(charId)) if (it.equipped && it.plus) p[slotOf(ITEMS[it.itemId])!] = it.plus;
@@ -239,7 +241,7 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
   function presence(): PresenceView[] {
     return [...chars.values()].filter((c) => c.sockets.size).map((c) => ({
       id: c.row.id, name: c.row.name, classId: c.row.class_id, appearance: c.appearance,
-      level: c.row.level, x: c.x, y: c.y, scene: c.hunt ? 'caca' : 'vila',
+      level: c.row.level, x: c.x, y: c.y, scene: c.hunt ? 'caca' : 'vila', ...petOf(c.row.id),
     }));
   }
 
@@ -250,7 +252,7 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
     const seen = new Set<number>();
     for (const p of presence()) {
       seen.add(p.id);
-      const key = `${p.name}|${p.classId}|${p.appearance.skin}|${p.appearance.eyes}|${p.level}|${p.scene}`;
+      const key = `${p.name}|${p.classId}|${p.appearance.skin}|${p.appearance.eyes}|${p.level}|${p.scene}|${p.pet ?? ''}`;
       const old = sentPresence.get(p.id);
       if (!old || old.key !== key) add.push(p);
       else if (old.x !== p.x || old.y !== p.y) moves.push([p.id, p.x, p.y]);
@@ -458,7 +460,7 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
       case '!classe': return `${cls.name} (${cls.role}) · habilidade: ${skillOf(c).name}`;
       case '!inventario': case '!inventário': {
         const inv = db.listInventory(r.id), eq = equippedOf(r.id);
-        return `Mochila: ${inv.filter((i) => !i.equipped).length} itens · arma: ${eq.arma ? ITEMS[eq.arma].name : 'mãos limpas'} · ${Object.keys(eq).length}/13 espaços equipados`;
+        return `Mochila: ${inv.filter((i) => !i.equipped).length} itens · arma: ${eq.arma ? ITEMS[eq.arma].name : 'mãos limpas'} · ${Object.keys(eq).length}/${SLOTS.length} espaços equipados`;
       }
       case '!missao': case '!missão': {
         const q = db.getQuest(r.id), d = q && QUEST_BY_ID[q.id];
