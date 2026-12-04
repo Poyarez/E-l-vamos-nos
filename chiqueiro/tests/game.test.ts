@@ -301,3 +301,27 @@ test('talentos no servidor: aprende com pontos do nível, habilidade de ramo vir
   assert.equal(me().activeSkill.name, 'Bola de Fogo Defumada');
   assert.deepEqual(JSON.parse(db.findById(me().id)!.talents), {});
 });
+
+test('itens de build: relíquia só da própria classe, bônus entram nos atributos e na habilidade', async () => {
+  const { ITEMS } = await import('../shared/items.ts');
+  const db = openDb(':memory:');
+  const gate = new LiveGate([{ platform: 'twitch', check: async () => true }]);
+  await gate.poll();
+  const game = createGame({ db, gate, rng: seededRng(8), log: () => {} });
+  const a = fakeWs();
+  game.connect(a.ws);
+  const id = db.createCharacter('local', createHash('sha256').update('token-do-teste-de-item-001').digest('hex'), 'Salame', 'mago', { skin: 0, eyes: 0 });
+  db.addItem(id, 'reliquia_mago_fogo');
+  db.addItem(id, 'reliquia_guerreiro_furia');
+  a.msg({ type: 'hello', token: 'token-do-teste-de-item-001' });
+  const me = () => ([...a.inbox].reverse().find((m) => m.type === 'character' || m.type === 'welcome') as { character: import('../shared/protocol.ts').CharacterView }).character;
+  const before = me();
+  const inv = (itemId: string) => before.inventory.find((i) => i.itemId === itemId)!.id;
+  a.msg({ type: 'equip', invId: inv('reliquia_guerreiro_furia') });
+  assert.match((a.inbox.at(-1) as { message: string }).message, /Só Guerreiro/);
+  a.msg({ type: 'equip', invId: inv('reliquia_mago_fogo') });
+  const after = me();
+  assert.ok(after.stats.atk > before.stats.atk, 'relíquia de Fogo dá ataque');
+  assert.ok(after.activeSkill.power > before.activeSkill.power, 'e poder de habilidade');
+  assert.equal(ITEMS.reliquia_mago_fogo.kind, 'amuleto');
+});

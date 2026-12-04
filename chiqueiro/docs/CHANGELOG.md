@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.11.0 — 2026-12-04
+
+- Builds: novo espaço de **amuleto**. 30 Relíquias (uma por ramo de talento, só da classe, com os atributos do ramo e +8% de poder da habilidade), 10 armas de classe e 7 amuletos para qualquer classe (caem dos monstros; a Ferradura é vendida na loja). Os bônus de itens somam com os de talentos (vida, ataque, defesa, crítico, velocidade, roubo de vida, esquiva, regeneração, ouro, XP, poder e recarga).
+- A Ferraria mostra primeiro os itens da sua classe e esconde os das outras; o equipamento recusa item de outra classe.
+- Monstros elite a partir da 3ª onda (8%): Blindado, Furioso, Gigante, Vampírico (se cura ao acertar) e Veloz, com brilho, aura e nome colorido; dão 2,5x XP e ouro e uma segunda rolagem de saque.
+- Monstros mais vivos: sombra no chão, respiração, voadores flutuando, preparação antes do ataque e explosão ao morrer.
+- Cenário mais vivo: borboletas, bandos de pássaros com sombra, fumaça nas chaminés e na forja (com fagulhas), ondinhas no lago. Nas caçadas: neblina no chão, gotas pingando nas minas, brasas e cinzas no vulcão, cinzas na fortaleza e espíritos subindo no templo.
+- Balanceamento conferido por simulação (10 classes x 3 ramos x 6 regiões): talentos e relíquia aumentam a sobrevivência e 10–20% dos abates por minuto, sem deixar as regiões triviais. Monstros não mudaram.
+
 ## 0.10.0 — 2026-12-04
 
 - Árvores de talento e de habilidades: 3 ramos por classe (30 ramos, 150 nós), 1 ponto por nível a partir do 2 (59 no nível 60, menos que o total: tem que escolher).

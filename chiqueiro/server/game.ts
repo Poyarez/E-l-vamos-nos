@@ -83,7 +83,7 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
   }
 
   const statsOf = (c: LiveChar) => statsFor(c.row.class_id, c.row.level, equippedOf(c.row.id), c.talents);
-  const skillOf = (c: LiveChar) => activeSkill(CLASS_BY_ID[c.row.class_id].skill, c.talents, c.row.skill);
+  const skillOf = (c: LiveChar) => activeSkill(CLASS_BY_ID[c.row.class_id].skill, c.talents, c.row.skill, Object.values(equippedOf(c.row.id)).map((id) => (id ? ITEMS[id]?.bonus ?? {} : {})));
 
   /** Talentos mudaram: grava e, se estiver caçando, a caçada já usa os novos atributos e a nova habilidade. */
   function talentsChanged(c: LiveChar) {
@@ -115,7 +115,7 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
     if (!h) return null;
     return {
       regionId: h.regionId, hp: h.hp, maxHp: h.stats.maxHp, wave: h.wave,
-      monsters: h.monsters.map(({ uid, defId, hp, maxHp }) => ({ uid, defId, hp, maxHp })),
+      monsters: h.monsters.map(({ uid, defId, hp, maxHp, elite }) => ({ uid, defId, hp, maxHp, ...(elite ? { elite } : {}) })),
       skillReadyAt: h.skillReadyAt, serverNow: now(), paused: c.pausedAt !== null,
     };
   }
@@ -437,6 +437,8 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
           const it = inv.find((i) => i.id === msg.invId);
           const slot = it && slotOf(ITEMS[it.itemId]);
           if (!it || !slot) return fail(ws, 'Item não pode ser equipado.');
+          const only = ITEMS[it.itemId].classes;
+          if (only && !only.includes(c.row.class_id)) return fail(ws, `Só ${only.map((k) => CLASS_BY_ID[k].name).join(', ')} pode usar esse item.`);
           db.tx(() => {
             for (const o of inv) if (o.equipped && slotOf(ITEMS[o.itemId]) === slot) db.setEquipped(o.id, false);
             db.setEquipped(it.id, true);

@@ -176,18 +176,19 @@ export function canLearn(cls: ClassId, level: number, t: Talents, nodeId: string
 }
 
 /** Soma dos efeitos dos talentos aprendidos. */
-export function talentBonus(t: Talents) {
+export function talentBonus(t: Talents, extra: Partial<Record<TalentStat, number>>[] = []) {
   const b: Record<TalentStat, number> = { hp: 0, atk: 0, def: 0, crit: 0, haste: 0, leech: 0, skill: 0, cd: 0, gold: 0, xp: 0, dodge: 0, regen: 0 };
   for (const [id, r] of Object.entries(t)) { const n = NODE_BY_ID[id]; if (n?.stat) b[n.stat] += n.per! * r; }
+  for (const e of extra) for (const [k, v] of Object.entries(e)) b[k as TalentStat] += v ?? 0;
   return b;
 }
 
 /** Habilidade ativa: a inicial da classe ou uma de ramo aprendida (com o bônus dos pontos extras e dos talentos). */
-export function activeSkill(base: Skill, t: Talents, chosen: string | null): Skill {
+export function activeSkill(base: Skill, t: Talents, chosen: string | null, extra: Partial<Record<TalentStat, number>>[] = []): Skill {
   const n = chosen ? NODE_BY_ID[chosen] : undefined;
   const rank = n?.skill ? t[n.id] ?? 0 : 0;
   const sk = n?.skill && rank > 0 ? n.skill : base;
-  const bonus = talentBonus(t);
+  const bonus = talentBonus(t, extra);
   const power = sk.power * (1 + (rank > 1 ? (rank - 1) * SKILL_RANK_BONUS : 0)) * (1 + bonus.skill / 100);
   return { ...sk, power: Math.round((sk.kind === 'cura' ? Math.min(0.9, power) : power) * 100) / 100, cooldownMs: Math.round(sk.cooldownMs * (1 - Math.min(40, bonus.cd) / 100)) };
 }

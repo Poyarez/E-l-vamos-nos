@@ -49,7 +49,7 @@ export interface Stats {
 export function statsFor(classId: ClassId, level: number, equipped: Partial<Record<Slot, string>> = {}, talents: Talents = {}): Stats {
   const c = CLASS_BY_ID[classId];
   const l = level - 1;
-  const t = talentBonus(talents);
+  const t = talentBonus(talents, Object.values(equipped).map((id) => (id ? ITEMS[id]?.bonus ?? {} : {})));
   let atk = c.base.atk + c.perLevel.atk * l;
   let def = c.base.def + c.perLevel.def * l;
   for (const itemId of Object.values(equipped)) {

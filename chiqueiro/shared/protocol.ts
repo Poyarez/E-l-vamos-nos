@@ -1,6 +1,6 @@
 // Mensagens trocadas via WebSocket. O servidor valida tudo que chega; estes tipos só documentam o formato.
 import type { ClassId, Skill } from './classes.ts';
-import type { HuntEvent } from './hunt.ts';
+import type { EliteId, HuntEvent } from './hunt.ts';
 import type { Slot } from './items.ts';
 
 export interface Appearance { skin: number; eyes: number }
@@ -43,7 +43,7 @@ export interface HuntView {
   hp: number;
   maxHp: number;
   wave: number;
-  monsters: { uid: number; defId: string; hp: number; maxHp: number }[];
+  monsters: { uid: number; defId: string; hp: number; maxHp: number; elite?: EliteId }[];
   skillReadyAt: number;
   serverNow: number;
   paused: boolean;

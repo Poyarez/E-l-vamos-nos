@@ -135,3 +135,25 @@ test('talentos na caçada: esquiva, roubo de vida e bônus de XP/ouro', () => {
   const k = ev.find((e) => e.t === 'kill') as Extract<import('../shared/hunt.ts').HuntEvent, { t: 'kill' }>;
   assert.equal(k.xp, MONSTERS[k.defId].xp * 2);
 });
+
+test('elites: só a partir da onda 3, atributos multiplicados e recompensa maior', async () => {
+  const { ELITES } = await import('../shared/hunt.ts');
+  const st = statsFor('guerreiro', 60);
+  // rng baixo força elite em todo monstro comum
+  const s = newHunt('bosque_lodos', 'guerreiro', st, st.maxHp, 0);
+  const lowRng = () => 0.01;
+  const waves: Extract<HuntEvent, { t: 'wave' }>[] = [];
+  const kills: Extract<HuntEvent, { t: 'kill' }>[] = [];
+  for (let now = 0; waves.length < 4 && now < 600000; now += 100) {
+    for (const e of stepHunt(s, now, lowRng)) if (e.t === 'wave') waves.push(e); else if (e.t === 'kill') kills.push(e);
+  }
+  assert.ok(waves[0].monsters.every((m) => !m.elite) && waves[1].monsters.every((m) => !m.elite), 'ondas 1 e 2 sem elite');
+  const w3 = waves[2].monsters[0];
+  assert.ok(w3.elite, 'onda 3 tem elite');
+  const def = MONSTERS[w3.defId];
+  assert.equal(w3.maxHp, Math.round(def.hp * ELITES[w3.elite!].hp));
+  // elite morto rende 2,5x o XP de um comum
+  const k = kills.find((e) => e.uid === w3.uid)!;
+  assert.ok(k, 'elite derrotado');
+  assert.equal(k.xp, Math.round(def.xp * st.xpMul * 2.5));
+});

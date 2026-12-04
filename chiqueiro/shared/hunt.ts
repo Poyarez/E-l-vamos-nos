@@ -8,7 +8,20 @@ export const WAVE_DELAY_MS = 1800;
 export const AUTO_SKILL_DELAY_MS = 6000; // sem interação, a habilidade dispara sozinha após esse atraso
 export const WAVE_REGEN = 0.3;
 
-export interface HuntMonster { uid: number; defId: string; hp: number; maxHp: number; nextAt: number; enraged?: boolean }
+export interface HuntMonster { uid: number; defId: string; hp: number; maxHp: number; nextAt: number; enraged?: boolean; elite?: EliteId; atk: number; def: number; attackMs: number }
+
+/** Monstros elite: aparecem a partir da 3ª onda, mais fortes e com saque melhor. */
+export type EliteId = 'blindado' | 'furioso' | 'gigante' | 'vampirico' | 'veloz';
+export const ELITES: Record<EliteId, { name: string; hp: number; atk: number; def: number; speed: number; color: number; text: string }> = {
+  blindado: { name: 'Blindado', hp: 1.6, atk: 1, def: 2, speed: 1, color: 0x9fb4c8, text: 'Couraça grossa: aguenta muito.' },
+  furioso: { name: 'Furioso', hp: 1.3, atk: 1.35, def: 1, speed: 0.8, color: 0xff6a4a, text: 'Bate mais forte e mais rápido.' },
+  gigante: { name: 'Gigante', hp: 2.2, atk: 1.15, def: 1.2, speed: 1.15, color: 0xffc04a, text: 'Enorme e cheio de vida.' },
+  vampirico: { name: 'Vampírico', hp: 1.4, atk: 1.1, def: 1, speed: 1, color: 0xc86aff, text: 'Cura a si mesmo quando acerta.' },
+  veloz: { name: 'Veloz', hp: 1.2, atk: 0.9, def: 1, speed: 0.55, color: 0x6affd2, text: 'Ataca quase sem parar.' },
+};
+export const ELITE_CHANCE = 0.08;
+export const ELITE_REWARD = 2.5;
+const ELITE_IDS = Object.keys(ELITES) as EliteId[];
 
 /** Chefe furioso (metade da vida): ataca mais rápido e mais forte. */
 export const ENRAGE = { at: 0.5, speed: 0.65, atk: 1.25 };
@@ -31,7 +44,8 @@ export interface HuntState {
 }
 
 export type HuntEvent =
-  | { t: 'wave'; wave: number; boss?: boolean; monsters: { uid: number; defId: string; hp: number; maxHp: number }[] }
+  | { t: 'wave'; wave: number; boss?: boolean; monsters: { uid: number; defId: string; hp: number; maxHp: number; elite?: EliteId }[] }
+  | { t: 'mheal'; uid: number; amount: number; hp: number }
   | { t: 'enrage'; uid: number }
   | { t: 'hit'; from: 'player' | number; to: 'player' | number; dmg: number; crit: boolean; skill?: boolean; dodge?: boolean; hp: number }
   | { t: 'skill'; name: string; kind: string; auto: boolean }
@@ -54,11 +68,15 @@ function spawnWave(s: HuntState, now: number, rng: Rng): HuntEvent {
   s.monsters = [];
   for (let i = 0; i < n; i++) {
     const def = MONSTERS[boss ? region.boss!.id : pickWeighted(region.monsters, rng).id];
-    s.monsters.push({ uid: ++s.uidSeq, defId: def.id, hp: def.hp, maxHp: def.hp, nextAt: now + 900 + rng() * def.attackMs });
+    const elite = !boss && s.wave >= 3 && rng() < ELITE_CHANCE ? ELITE_IDS[Math.floor(rng() * ELITE_IDS.length)] : undefined;
+    const e = elite ? ELITES[elite] : { hp: 1, atk: 1, def: 1, speed: 1 };
+    const hp = Math.round(def.hp * e.hp);
+    s.monsters.push({ uid: ++s.uidSeq, defId: def.id, hp, maxHp: hp, nextAt: now + 900 + rng() * def.attackMs,
+      atk: def.atk * e.atk, def: Math.round(def.def * e.def), attackMs: Math.round(def.attackMs * e.speed), ...(elite ? { elite } : {}) });
   }
   s.nextWaveAt = null;
   s.nextPlayerAt = Math.max(s.nextPlayerAt, now + 500);
-  return { t: 'wave', wave: s.wave, ...(boss ? { boss } : {}), monsters: s.monsters.map(({ uid, defId, hp, maxHp }) => ({ uid, defId, hp, maxHp })) };
+  return { t: 'wave', wave: s.wave, ...(boss ? { boss } : {}), monsters: s.monsters.map(({ uid, defId, hp, maxHp, elite }) => ({ uid, defId, hp, maxHp, ...(elite ? { elite } : {}) })) };
 }
 
 function damageMonster(s: HuntState, m: HuntMonster, dmg: number, crit: boolean, skill: boolean, rng: Rng, out: HuntEvent[], now: number) {
@@ -70,7 +88,10 @@ function damageMonster(s: HuntState, m: HuntMonster, dmg: number, crit: boolean,
   }
   const def = MONSTERS[m.defId];
   s.kills++;
-  out.push({ t: 'kill', uid: m.uid, defId: m.defId, xp: Math.round(def.xp * s.stats.xpMul), gold: Math.round(rollInt(def.gold[0], def.gold[1], rng) * s.stats.goldMul), loot: rollLoot(def.loot, rng) });
+  const mul = m.elite ? ELITE_REWARD : 1;
+  const loot = rollLoot(def.loot, rng);
+  if (m.elite) loot.push(...rollLoot(def.loot, rng)); // elite: segunda rolagem de saque
+  out.push({ t: 'kill', uid: m.uid, defId: m.defId, xp: Math.round(def.xp * s.stats.xpMul * mul), gold: Math.round(rollInt(def.gold[0], def.gold[1], rng) * s.stats.goldMul * mul), loot });
   s.monsters = s.monsters.filter((x) => x.hp > 0);
   if (s.monsters.length === 0) {
     s.nextWaveAt = now + WAVE_DELAY_MS;
@@ -100,21 +121,21 @@ export function castSkill(s: HuntState, now: number, rng: Rng, auto = false): Hu
       break;
     case 'area':
       for (const m of [...s.monsters]) {
-        const { dmg, crit } = rollDamage(atk * sk.power, MONSTERS[m.defId].def, rng, s.stats.critChance);
+        const { dmg, crit } = rollDamage(atk * sk.power, m.def, rng, s.stats.critChance);
         damageMonster(s, m, dmg, crit, true, rng, out, now);
       }
       break;
     case 'combo':
       for (let i = 0; i < (sk.hits ?? 1) && s.monsters.length; i++) {
         const m = s.monsters[0];
-        const { dmg, crit } = rollDamage(atk * sk.power, MONSTERS[m.defId].def, rng, s.stats.critChance);
+        const { dmg, crit } = rollDamage(atk * sk.power, m.def, rng, s.stats.critChance);
         damageMonster(s, m, dmg, crit, true, rng, out, now);
       }
       break;
     case 'golpe':
     case 'dreno': {
       const m = s.monsters[0];
-      const { dmg, crit } = rollDamage(atk * sk.power, MONSTERS[m.defId].def, rng, s.stats.critChance, forceCrit);
+      const { dmg, crit } = rollDamage(atk * sk.power, m.def, rng, s.stats.critChance, forceCrit);
       damageMonster(s, m, dmg, crit, true, rng, out, now);
       if (sk.kind === 'dreno') heal(s, Math.min(0.3, dmg / s.stats.maxHp / 2), 'skill', out);
       break;
@@ -146,7 +167,7 @@ export function stepHunt(s: HuntState, now: number, rng: Rng): HuntEvent[] {
     if (t > now) break;
     if (tPlayer <= tMon && s.monsters.length) {
       const target = s.monsters[0];
-      const { dmg, crit } = rollDamage(s.stats.atk, MONSTERS[target.defId].def, rng, s.stats.critChance);
+      const { dmg, crit } = rollDamage(s.stats.atk, target.def, rng, s.stats.critChance);
       s.nextPlayerAt = t + s.stats.attackMs;
       damageMonster(s, target, dmg, crit, false, rng, out, t);
       if (s.stats.leech > 0 && s.hp < s.stats.maxHp) {
@@ -155,12 +176,16 @@ export function stepHunt(s: HuntState, now: number, rng: Rng): HuntEvent[] {
         out.push({ t: 'heal', amount: s.hp - before, hp: s.hp, source: 'regen' });
       }
     } else if (m) {
-      const def = MONSTERS[m.defId];
-      m.nextAt = t + def.attackMs * (m.enraged ? ENRAGE.speed : 1);
+      m.nextAt = t + m.attackMs * (m.enraged ? ENRAGE.speed : 1);
       if (s.stats.dodge > 0 && rng() < s.stats.dodge) { out.push({ t: 'hit', from: m.uid, to: 'player', dmg: 0, crit: false, dodge: true, hp: s.hp }); continue; }
-      const { dmg, crit } = rollDamage(def.atk * (m.enraged ? ENRAGE.atk : 1), s.stats.def, rng, 0.05);
+      const { dmg, crit } = rollDamage(m.atk * (m.enraged ? ENRAGE.atk : 1), s.stats.def, rng, 0.05);
       s.hp = Math.max(0, s.hp - dmg);
       out.push({ t: 'hit', from: m.uid, to: 'player', dmg, crit, hp: s.hp });
+      if (m.elite === 'vampirico' && m.hp < m.maxHp) {
+        const amount = Math.min(m.maxHp - m.hp, Math.round(dmg * 0.6));
+        m.hp += amount;
+        out.push({ t: 'mheal', uid: m.uid, amount, hp: m.hp });
+      }
       if (s.hp === 0) {
         s.ended = 'derrota';
         out.push({ t: 'defeat' });

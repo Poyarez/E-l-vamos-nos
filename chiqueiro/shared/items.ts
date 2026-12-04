@@ -1,6 +1,11 @@
 export type Rarity = 'comum' | 'incomum' | 'raro' | 'epico' | 'lendario';
-export type ItemKind = 'material' | 'consumivel' | 'arma' | 'armadura';
-export type Slot = 'arma' | 'armadura';
+import type { ClassId } from './classes.ts';
+import type { TalentStat } from './talents.ts';
+import { BUILD_ITEMS, BUILD_RECIPES } from './classItems.ts';
+
+export type ItemKind = 'material' | 'consumivel' | 'arma' | 'armadura' | 'amuleto';
+export type Slot = 'arma' | 'armadura' | 'amuleto';
+export const SLOTS: Slot[] = ['arma', 'armadura', 'amuleto'];
 
 export interface ItemDef {
   id: string;
@@ -11,6 +16,10 @@ export interface ItemDef {
   atk?: number;
   def?: number;
   heal?: number; // fração da vida máxima
+  /** atributos de build, nas mesmas unidades dos talentos */
+  bonus?: Partial<Record<TalentStat, number>>;
+  /** só estas classes podem equipar */
+  classes?: ClassId[];
   value: number; // ouro pago pela loja ao comprar do jogador
 }
 
@@ -104,6 +113,7 @@ export const SHOP: { itemId: string; price: number }[] = [
   { itemId: 'pocao_lavagem', price: 12 },
   { itemId: 'graveto_afiado', price: 30 },
   { itemId: 'colete_sapo', price: 40 },
+  { itemId: 'amuleto_sorte', price: 150 },
 ];
 
 /** Receitas da Ferraria da Brasa: materiais das caçadas + ouro viram equipamento. */
@@ -137,8 +147,9 @@ export const RECIPES: { itemId: string; gold: number; mats: Record<string, numbe
   { itemId: 'manto_fundador', gold: 5000, mats: { essencia_ancestral: 15, nucleo_brasa: 10, chifre_demonio: 10, olho_ciclope: 10 } },
 ];
 
-export const ITEMS = Object.fromEntries(ITEM_LIST.map((i) => [i.id, i])) as Record<string, ItemDef>;
+RECIPES.push(...BUILD_RECIPES);
+export const ITEMS = Object.fromEntries([...ITEM_LIST, ...BUILD_ITEMS].map((i) => [i.id, i])) as Record<string, ItemDef>;
 
 export function slotOf(item: ItemDef): Slot | null {
-  return item.kind === 'arma' || item.kind === 'armadura' ? item.kind : null;
+  return item.kind === 'arma' || item.kind === 'armadura' || item.kind === 'amuleto' ? item.kind : null;
 }

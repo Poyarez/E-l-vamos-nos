@@ -7,6 +7,7 @@ import { HOUSE_STAMPS, S, type Dir } from '../pack/assets.ts';
 import { playMusic, toggleMute } from '../pack/music.ts';
 import { net } from '../game/net.ts';
 import { Pig } from '../game/Pig.ts';
+import { birds, butterflies, ripples, smoke } from '../game/ambient.ts';
 import { closePanel, esc, isPanelOpen, mount, mountHud, forgePanel, panel, questPanel, guildPanel, shopPanel, toast } from '../ui/ui.ts';
 
 export const MAP_W = 48, MAP_H = 30;
@@ -236,6 +237,11 @@ export class VillageScene extends Phaser.Scene {
       const img = this.add.image(x * T, y * T, 'element', elFrame(n, c, r, w, h)).setOrigin(0, 1).setScale(S).setDepth(y * T);
       this.blocks.push([img.x + 6, img.y - T * 0.6, w * T - 12, T * 0.5]);
     }
+    // ondinhas no lago, borboletas no jardim e nas flores, pássaros cruzando o céu
+    ripples(this, { x: (POND.x + 0.8) * T, y: (POND.y + 0.8) * T, w: (POND.w - 1.6) * T, h: (POND.h - 1.6) * T }, -7);
+    butterflies(this, { x: (GARDEN.x - 2) * T, y: (GARDEN.y - 2) * T, w: (GARDEN.w + 4) * T, h: (GARDEN.h + 3) * T }, 5, S * 0.3);
+    butterflies(this, { x: 2 * T, y: 14 * T, w: (MAP_W - 4) * T, h: 12 * T }, 6, S * 0.3);
+    birds(this, MAP_W * T, [T, MAP_H * T * 0.6], S * 0.4, 99985, MAP_H * T * 0.5);
     // sombras de nuvens passando
     for (let i = 0; i < 4; i++) {
       const c = this.add.ellipse(Math.random() * MAP_W * T, Math.random() * MAP_H * T, 520 + i * 90, 260, 0x0c1a10, 0.07).setDepth(99980);
@@ -281,7 +287,8 @@ export class VillageScene extends Phaser.Scene {
     // casas dos moradores
     for (const [k, tx, ty] of [['casa_laranja', 4, 4], ['casa_bege', 11, 3], ['casa_escura', 27, 3], ['casa_madeira', 32, 4], ['casa_laranja2', 4, 20], ['casa_pedra', 30, 20], ['casa_bege', 36, 21]] as const) {
       const [, , w, h] = HOUSE_STAMPS[k];
-      this.stamp('house', k, tx, ty, w, h);
+      const img = this.stamp('house', k, tx, ty, w, h);
+      if (tx % 2 === 0) smoke(this, img.x + img.displayWidth * 0.3, img.y - img.displayHeight * 0.9, 99970, 0xd8d0e0);
     }
 
     for (const s of this.spots) {
@@ -293,6 +300,7 @@ export class VillageScene extends Phaser.Scene {
         this.blocks.pop(); // dá para atravessar o portal
       }
       if (s.id === 'palco') this.blocks.pop();
+      if (s.id === 'forja') smoke(this, img.x + img.displayWidth * 0.3, img.y - img.displayHeight * 0.9, 99970, 0xb8aec4, true);
       if (['forja', 'loja', 'guilda', 'quadro'].includes(s.id)) {
         this.add.sprite(img.x + img.displayWidth - 30, img.y - img.displayHeight + 10, s.id === 'guilda' ? 'flag_blue' : 'flag').setOrigin(0.5, 1).setScale(S).setDepth(img.depth + 1).play({ key: s.id === 'guilda' ? 'flag_blue' : 'flag', startFrame: s.tx % 4 });
       }

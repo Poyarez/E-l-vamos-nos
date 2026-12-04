@@ -1,6 +1,6 @@
 // Interface em HTML/CSS sobre o canvas: texto sempre nítido e nunca coberto pela arte.
 import { CLASS_BY_ID } from '../../../shared/classes.ts';
-import { ITEMS, RARITY, RECIPES, SHOP, slotOf } from '../../../shared/items.ts';
+import { ITEMS, RARITY, RECIPES, SHOP, slotOf, type Slot } from '../../../shared/items.ts';
 import type { CharacterView, GateView } from '../../../shared/protocol.ts';
 import { QUESTS, QUEST_BY_ID } from '../../../shared/quests.ts';
 import { TITLES, titleFor } from '../../../shared/titles.ts';
@@ -146,6 +146,14 @@ export function characterPanel() {
   });
 }
 
+/** "+5 ataque · +4% chance de crítico · só Mago" */
+function itemStats(d: (typeof ITEMS)[string]) {
+  const parts = [d.atk ? `+${d.atk} ataque` : '', d.def ? `+${d.def} defesa` : '',
+    ...Object.entries(d.bonus ?? {}).map(([k, v]) => `+${v}${k === 'crit' || k === 'regen' ? ' pts de' : '%'} ${STAT_LABEL[k as keyof typeof STAT_LABEL]}`)].filter(Boolean);
+  if (d.classes) parts.push(`só ${d.classes.map((k) => CLASS_BY_ID[k].name).join(', ')}`);
+  return parts.join(' · ');
+}
+
 export function inventoryPanel() {
   const draw = () => {
     const c = net.character;
@@ -154,8 +162,9 @@ export function inventoryPanel() {
       const d = ITEMS[i.itemId];
       const r = RARITY[d.rarity];
       const slot = slotOf(d);
-      const bonus = d.atk ? `+${d.atk} ataque` : d.def ? `+${d.def} defesa` : '';
-      const action = slot
+      const bonus = itemStats(d);
+      const wrong = !!d.classes && !d.classes.includes(c.classId);
+      const action = wrong ? '' : slot
         ? i.equipped ? `<button class="btn paper" data-un="${slot}">Desequipar</button>` : `<button class="btn green" data-eq="${i.id}">Equipar</button>`
         : '';
       return `<div class="item ${i.equipped ? 'eq' : ''}"><span class="n">${esc(d.name)}${i.qty > 1 ? ` ×${i.qty}` : ''}</span>
@@ -168,7 +177,7 @@ export function inventoryPanel() {
   body.addEventListener('click', (e) => {
     const b = (e.target as HTMLElement).closest('button');
     if (b?.dataset.eq) net.send({ type: 'equip', invId: Number(b.dataset.eq) });
-    if (b?.dataset.un) net.send({ type: 'unequip', slot: b.dataset.un as 'arma' | 'armadura' });
+    if (b?.dataset.un) net.send({ type: 'unequip', slot: b.dataset.un as Slot });
   });
   const onChar = () => { if (body.isConnected) draw(); else net.off('character', onChar); };
   net.on('character', onChar);
@@ -237,11 +246,13 @@ export function forgePanel(npcHtml: string) {
     const c = net.character;
     if (!c) return;
     const have = (id: string) => c.inventory.filter((i) => i.itemId === id && !i.equipped).reduce((n, i) => n + i.qty, 0);
-    const cards = RECIPES.map((r) => {
+    // itens de outras classes não aparecem; os da sua classe vêm primeiro
+    const mine = (r: (typeof RECIPES)[number]) => (ITEMS[r.itemId].classes ? 0 : 1);
+    const cards = RECIPES.filter((r) => !ITEMS[r.itemId].classes || ITEMS[r.itemId].classes!.includes(c.classId)).sort((a, b) => mine(a) - mine(b)).map((r) => {
       const d = ITEMS[r.itemId];
       const ok = c.gold >= r.gold && Object.entries(r.mats).every(([id, n]) => have(id) >= n);
       const mats = Object.entries(r.mats).map(([id, n]) => `<li class="${have(id) >= n ? 'ok' : 'no'}">${esc(ITEMS[id].name)} ${have(id)}/${n}</li>`).join('');
-      const bonus = d.atk ? `+${d.atk} ataque` : `+${d.def} defesa`;
+      const bonus = itemStats(d);
       return `<div class="item"><span class="n">${esc(d.name)}</span><span class="r rar" style="color:${RARITY[d.rarity].color}">${RARITY[d.rarity].name} · ${bonus}</span>
         <ul class="mats">${mats}<li class="${c.gold >= r.gold ? 'ok' : 'no'}">🪙 ${c.gold}/${r.gold}</li></ul>
         <button class="btn green" data-forge="${r.itemId}" ${ok ? '' : 'disabled'}>Forjar</button></div>`;

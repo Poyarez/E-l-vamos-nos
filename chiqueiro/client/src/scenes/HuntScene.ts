@@ -2,13 +2,14 @@
 import Phaser from 'phaser';
 import { CLASS_BY_ID, type SkillKind } from '../../../shared/classes.ts';
 import { ITEMS, RARITY } from '../../../shared/items.ts';
-import type { HuntEvent } from '../../../shared/hunt.ts';
+import { ELITES, type EliteId, type HuntEvent } from '../../../shared/hunt.ts';
 import { MONSTERS, REGION_BY_ID } from '../../../shared/world.ts';
 import type { HuntView } from '../../../shared/protocol.ts';
 import { S } from '../pack/assets.ts';
 import { playMusic } from '../pack/music.ts';
 import { basicFx, burst, castFx, damageNumber, floatText, wait } from '../game/fx.ts';
 import { net } from '../game/net.ts';
+import { birds, butterflies } from '../game/ambient.ts';
 import { Pig } from '../game/Pig.ts';
 import { esc, mount, mountHud, toast } from '../ui/ui.ts';
 
@@ -25,8 +26,14 @@ const SCENERY: Record<string, { cave: boolean; floor?: number; veil?: number }> 
   templo_espiritos: { cave: false, veil: 0x5a7aff },
 };
 const FLIP = new Set(['javali', 'rei_javali']); // folhas que olham para a direita
+// voam: flutuam acima do chão com a sombra pulsando embaixo
+const FLY = new Set(['morcego', 'olho_vigia', 'alma_penada', 'fogo_fatuo', 'chama_viva', 'coruja', 'espirito_ancestral']);
 
-interface Mon { uid: number; defId: string; hp: number; maxHp: number; sprite: Phaser.GameObjects.Sprite; bar: Phaser.GameObjects.Graphics; name: Phaser.GameObjects.Text; homeX: number; dead: boolean; enraged?: boolean }
+interface Mon {
+  uid: number; defId: string; hp: number; maxHp: number; sprite: Phaser.GameObjects.Sprite; bar: Phaser.GameObjects.Graphics; name: Phaser.GameObjects.Text;
+  homeX: number; homeY: number; dead: boolean; enraged?: boolean; elite?: EliteId;
+  shadow: Phaser.GameObjects.Ellipse; aura?: Phaser.GameObjects.Particles.ParticleEmitter; idle?: Phaser.Tweens.Tween;
+}
 
 export class HuntScene extends Phaser.Scene {
   private hero!: Pig;
@@ -59,6 +66,8 @@ export class HuntScene extends Phaser.Scene {
     if (!mine) this.add.particles(0, 0, 'fx-leaf', {
       frame: 0, x: { min: 0, max: 1280 }, y: -10, lifespan: 9000, frequency: 700, speedY: { min: 30, max: 60 }, speedX: { min: -30, max: 30 }, scale: PX, rotate: { min: 0, max: 360 },
     }).setDepth(900);
+
+    this.ambient(h.regionId, mine);
 
     this.hero = new Pig(this, 330, GROUND, { classId: c.classId, appearance: c.appearance }, 1.2).setDepth(GROUND);
     this.hero.combat = true;
@@ -148,21 +157,49 @@ export class HuntScene extends Phaser.Scene {
   }
 
   // ---------------- monstros ----------------
-  private spawn(m: { uid: number; defId: string; hp: number; maxHp: number }, slot: number, entrance = true) {
+  private spawn(m: { uid: number; defId: string; hp: number; maxHp: number; elite?: EliteId }, slot: number, entrance = true) {
     const x = SLOTS[slot] ?? SLOTS[2];
-    const k = SIZE[m.defId] ?? 1;
-    const sprite = this.add.sprite(x, GROUND + 4, `mon-${m.defId}`).setOrigin(0.5, 1).setScale(PX * k).setDepth(GROUND + slot).setFlipX(FLIP.has(m.defId));
+    const el = m.elite ? ELITES[m.elite] : null;
+    const k = (SIZE[m.defId] ?? 1) * (m.elite === 'gigante' ? 1.35 : el ? 1.12 : 1);
+    const fly = FLY.has(m.defId);
+    const homeY = GROUND + 4 - (fly ? 34 : 0);
+    const sprite = this.add.sprite(x, homeY, `mon-${m.defId}`).setOrigin(0.5, 1).setScale(PX * k).setDepth(GROUND + slot).setFlipX(FLIP.has(m.defId));
     sprite.play({ key: `mon-${m.defId}:idle`, startFrame: slot % 4 });
-    const name = this.add.text(x, 0, MONSTERS[m.defId].name, { fontFamily: 'Pixelify Sans', fontStyle: '700', fontSize: '16px', color: '#F4E5BD', stroke: '#211B2A', strokeThickness: 5 }).setOrigin(0.5).setResolution(2).setDepth(30);
+    const shadow = this.add.ellipse(x, GROUND + 6, Math.max(40, sprite.displayWidth * 0.7), Math.max(10, sprite.displayWidth * 0.16), 0x0c0a10, 0.35).setDepth(GROUND - 1);
+    const label = el ? `${MONSTERS[m.defId].name} ${el.name}` : MONSTERS[m.defId].name;
+    const name = this.add.text(x, 0, label, { fontFamily: 'Pixelify Sans', fontStyle: '700', fontSize: '16px', color: el ? '#' + el.color.toString(16).padStart(6, '0') : '#F4E5BD', stroke: '#211B2A', strokeThickness: 5 }).setOrigin(0.5).setResolution(2).setDepth(30);
     const bar = this.add.graphics().setDepth(30);
-    const mon: Mon = { ...m, sprite, bar, name, homeX: x, dead: false };
+    const mon: Mon = { ...m, sprite, bar, name, homeX: x, homeY, dead: false, shadow };
+    if (el) {
+      // elite: brilho da cor do afixo e faíscas subindo
+      sprite.preFX?.addGlow(el.color, 3, 0, false, 0.1, 10);
+      mon.aura = this.add.particles(0, 0, 'fx-glow', {
+        follow: sprite, followOffset: { x: 0, y: -sprite.displayHeight / 2 }, lifespan: 900, frequency: 110, speedY: { min: -60, max: -20 }, speedX: { min: -25, max: 25 },
+        emitZone: { type: 'random', source: new Phaser.Geom.Circle(0, 0, sprite.displayWidth / 2) } as Phaser.Types.GameObjects.Particles.EmitZoneData,
+        scale: { start: 0.12, end: 0 }, alpha: { start: 0.9, end: 0 }, tint: el.color, blendMode: 'ADD',
+      }).setDepth(GROUND + slot - 1);
+    }
     this.mons.set(m.uid, mon);
     this.drawBar(mon);
+    const breathe = () => {
+      if (!sprite.active) return;
+      // voadores flutuam; os outros respiram (estica e encolhe de leve)
+      mon.idle = fly
+        ? this.tweens.add({ targets: sprite, y: homeY - 12, duration: 900 + slot * 120, yoyo: true, repeat: -1, ease: 'Sine.easeInOut',
+            onUpdate: () => shadow.setScale(1 - (homeY - sprite.y) / 60) })
+        : this.tweens.add({ targets: sprite, scaleY: PX * k * 1.05, scaleX: PX * k * 0.97, duration: 700 + slot * 140, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    };
     if (entrance) {
       sprite.y = GROUND - 420;
       sprite.alpha = 0;
-      this.tweens.add({ targets: sprite, y: GROUND + 4, alpha: 1, duration: 420, ease: 'Bounce.easeOut', delay: slot * 110, onComplete: () => burst(this, x, GROUND, 'fx-smoke', 4, { gravityY: -30, speed: { min: 30, max: 90 } }) });
-    }
+      shadow.setScale(0.2).setAlpha(0);
+      this.tweens.add({ targets: shadow, scale: 1, alpha: 0.35, duration: 420, delay: slot * 110 });
+      this.tweens.add({ targets: sprite, y: homeY, alpha: 1, duration: 420, ease: 'Bounce.easeOut', delay: slot * 110, onComplete: () => {
+        burst(this, x, GROUND, 'fx-smoke', 4, { gravityY: -30, speed: { min: 30, max: 90 } });
+        if (el) { floatText(this, x, homeY - sprite.displayHeight - 40, `ELITE ${el.name.toUpperCase()}`, name.style.color as string, 22, 40); this.cameras.main.shake(160, 0.003); }
+        breathe();
+      } });
+    } else breathe();
   }
 
   private drawBar(m: Mon) {
@@ -178,8 +215,11 @@ export class HuntScene extends Phaser.Scene {
   private removeMon(m: Mon, animate: boolean) {
     this.mons.delete(m.uid);
     m.bar.destroy(); m.name.destroy();
-    if (!animate) { m.sprite.destroy(); return; }
+    m.idle?.remove(); m.aura?.destroy();
+    if (!animate) { m.sprite.destroy(); m.shadow.destroy(); return; }
     this.tweens.killTweensOf(m.sprite);
+    this.tweens.add({ targets: m.shadow, scale: 0, alpha: 0, duration: 320, onComplete: () => m.shadow.destroy() });
+    if (m.elite) burst(this, m.homeX, GROUND - 60, 'fx-spark', 14, { gravityY: 200, speed: { min: 120, max: 300 }, tint: ELITES[m.elite].color });
     this.monAnim(m, 'hit');
     this.tweens.add({ targets: m.sprite, scaleY: PX * 0.2, scaleX: PX * 1.6, alpha: 0, duration: 320, ease: 'Back.easeIn', onComplete: () => m.sprite.destroy() });
     burst(this, m.homeX, GROUND - 40, 'fx-smoke', 8, { gravityY: -50, speed: { min: 60, max: 180 } });
@@ -194,6 +234,45 @@ export class HuntScene extends Phaser.Scene {
   }
 
   /** Clareira do Bosque dos Lodos com tiles do pacote: grama escura, trilha de terra e mata fechada. */
+  /** Vida própria de cada região: neblina no chão, bichos, gotas, brasas, cinzas e espíritos. */
+  private ambient(regionId: string, mine: boolean) {
+    const mist = { bosque_lodos: 0xd9f0d0, templo_espiritos: 0xb8c8ff, fortaleza_porcos_sombrios: 0x9a80c0, vulcao_brasa: 0x5a4a50 }[regionId] ?? (mine ? 0xb0a8b8 : 0);
+    if (mist) for (let i = 0; i < 5; i++) {
+      const m = this.add.image(i * 300 - 60, 610 + (i % 2) * 40, 'amb-smoke').setScale(9, 2.6).setTint(mist).setAlpha(mine ? 0.1 : 0.16).setDepth(GROUND + 5);
+      this.tweens.add({ targets: m, x: m.x + 140, alpha: m.alpha * 0.5, duration: 9000 + i * 1700, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    }
+    if (!mine) {
+      butterflies(this, { x: 60, y: 380, w: 1160, h: 200 }, regionId === 'templo_espiritos' ? 3 : 6, PX * 0.3, 950);
+      birds(this, 1280, [20, 160], PX * 0.4, 960);
+    }
+    if (regionId === 'templo_espiritos') this.add.particles(0, 0, 'fx-void', {
+      x: { min: 0, max: 1280 }, y: 720, lifespan: 7000, frequency: 600, speedY: { min: -70, max: -40 }, speedX: { min: -10, max: 10 },
+      scale: { start: 0.22, end: 0.05 }, alpha: { start: 0, end: 0.7 }, tint: [0x9fc0ff, 0xe0d0ff], blendMode: 'ADD',
+    }).setDepth(905);
+    if (mine && regionId !== 'vulcao_brasa') this.time.addEvent({ delay: 1100, loop: true, callback: () => {
+      // gotas pingando do teto e espirrando no chão
+      const x = Phaser.Math.Between(40, 1240), y1 = Phaser.Math.Between(560, 690);
+      const d = this.add.image(x, 120, 'fx-drip').setScale(PX * 0.5).setDepth(y1).setAlpha(0.85);
+      this.tweens.add({ targets: d, y: y1, duration: 260 + (y1 - 120) * 1.4, ease: 'Quad.easeIn', onComplete: () => {
+        d.destroy();
+        const r = this.add.image(x, y1, 'fx-ring').setScale(0.05, 0.02).setAlpha(0.6).setTint(0xbfe6ff).setDepth(y1);
+        this.tweens.add({ targets: r, scaleX: 0.25, scaleY: 0.08, alpha: 0, duration: 600, onComplete: () => r.destroy() });
+      } });
+    } });
+    if (regionId === 'vulcao_brasa') {
+      this.add.particles(0, 0, 'fx-glow', {
+        x: { min: 0, max: 1280 }, y: 730, lifespan: 5000, frequency: 90, speedY: { min: -160, max: -60 }, speedX: { min: -30, max: 30 },
+        scale: { start: 0.12, end: 0.02 }, alpha: { start: 1, end: 0 }, tint: [0xffc04a, 0xff6a2a, 0xff3a1a], blendMode: 'ADD',
+      }).setDepth(906);
+      const heat = this.add.rectangle(640, 700, 1280, 140, 0xff5a1a, 0.12).setBlendMode(Phaser.BlendModes.ADD).setDepth(904);
+      this.tweens.add({ targets: heat, alpha: 0.04, duration: 1300, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    }
+    if (regionId === 'vulcao_brasa' || regionId === 'fortaleza_porcos_sombrios') this.add.particles(0, 0, 'fx-ash', {
+      x: { min: 0, max: 1280 }, y: -10, lifespan: 12000, frequency: 140, speedY: { min: 25, max: 55 }, speedX: { min: -25, max: 10 },
+      scale: { min: 0.6, max: 1.4 }, alpha: { start: 0.7, end: 0 }, rotate: { min: 0, max: 360 }, tint: regionId === 'vulcao_brasa' ? 0x6a5a5a : 0xb8a8d0,
+    }).setDepth(907);
+  }
+
   private buildForest() {
     const rnd = new Phaser.Math.RandomDataGenerator(['bosque']);
     const W = 20, H = 12;
@@ -264,7 +343,7 @@ export class HuntScene extends Phaser.Scene {
     }
   }
 
-  private pos(m: Mon) { return new Phaser.Math.Vector2(m.homeX, GROUND - m.sprite.displayHeight * 0.5); }
+  private pos(m: Mon) { return new Phaser.Math.Vector2(m.homeX, m.homeY - m.sprite.displayHeight * 0.5); }
   private heroPos() { return new Phaser.Math.Vector2(this.hero.x + 10, GROUND - 90); }
 
   // ---------------- fila de eventos ----------------
@@ -285,6 +364,7 @@ export class HuntScene extends Phaser.Scene {
         for (const m of this.mons.values()) this.removeMon(m, false);
         e.monsters.forEach((m, i) => this.spawn(m, i, !fast));
         this.ui.wave.textContent = e.boss ? `Onda ${e.wave} · CHEFE` : `Onda ${e.wave}`;
+        for (const m of e.monsters) if (m.elite) this.logLine(`⭐ <b>${esc(MONSTERS[m.defId].name)} ${ELITES[m.elite].name}</b>: ${esc(ELITES[m.elite].text)}`, 'bad');
         if (e.boss) {
           this.logLine(`👑 <b>${esc(MONSTERS[e.monsters[0].defId].name)}</b> saiu do trono!`, 'bad');
           if (!fast) { this.cameras.main.shake(500, 0.006); floatText(this, 860, GROUND - 330, 'CHEFE!', '#ff7a6a', 44, 60); }
@@ -335,6 +415,8 @@ export class HuntScene extends Phaser.Scene {
             burst(this, this.hero.x + 20, GROUND - 90, 'fx-spark', 5, { gravityY: 0, lifespan: 300 });
           };
           if (!m || fast) { land(); break; }
+          // preparação: recua um pouco antes do bote
+          await new Promise<void>((r) => this.tweens.add({ targets: m.sprite, x: m.homeX + 18, duration: 110, ease: 'Quad.easeOut', onComplete: () => r() }));
           await new Promise<void>((r) => this.tweens.add({
             targets: m.sprite, x: m.homeX - 70, duration: 160, ease: 'Quad.easeIn', yoyo: true,
             onYoyo: () => land(), onComplete: () => { m.sprite.x = m.homeX; r(); },
@@ -356,6 +438,14 @@ export class HuntScene extends Phaser.Scene {
         floatText(this, this.hero.x, GROUND - 200, `+${e.amount}`, '#8fe36a', 34);
         if (e.source === 'potion') { this.logLine(`🧪 Poção: +${e.amount} de vida`); burst(this, this.hero.x, GROUND - 80, 'fx-spark', 6, { gravityY: -200, lifespan: 700 }); }
         break;
+      case 'mheal': {
+        const m = this.mons.get(e.uid);
+        if (!m) break;
+        m.hp = e.hp;
+        this.drawBar(m);
+        if (!fast) floatText(this, m.homeX, m.sprite.y - m.sprite.displayHeight - 30, `+${e.amount}`, '#c86aff', 24, 50);
+        break;
+      }
       case 'kill': {
         const m = this.mons.get(e.uid);
         const def = MONSTERS[e.defId];
