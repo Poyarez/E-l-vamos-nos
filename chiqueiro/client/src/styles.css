@@ -228,13 +228,14 @@ body.live-open #app { right: var(--live-w); }
 .sheet { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .doll { background: #2a2433; border: 3px solid var(--ink); border-radius: 8px; padding: 10px; color: var(--paper); display: flex; flex-direction: column; gap: 8px; }
 .doll-head { text-align: center; font-size: 15px; } .doll-head b { color: var(--gold); }
-.doll-body { display: grid; grid-template-columns: 84px 1fr 84px; align-items: center; gap: 8px; }
+.doll-body { display: grid; grid-template-columns: 60px 1fr 60px; align-items: center; gap: 8px; }
+.scol { display: flex; flex-direction: column; gap: 5px; }
 .doll-foot { display: flex; justify-content: center; }
-.figure { display: flex; justify-content: center; align-items: flex-end; height: 190px; overflow: hidden; background: radial-gradient(ellipse at 50% 85%, #4a4058 0, #2a2433 70%); border-radius: 8px; }
+.figure { display: flex; justify-content: center; align-items: flex-end; height: 100%; min-height: 220px; overflow: hidden; background: radial-gradient(ellipse at 50% 85%, #4a4058 0, #2a2433 70%); border-radius: 8px; }
 .figure img { width: var(--px); height: var(--px); flex: none; image-rendering: pixelated; }
-.slot { width: 84px; min-height: 84px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border: 3px solid #5a5068; border-radius: 8px; background: #1b1722; color: var(--paper); font: 700 11px var(--body); line-height: 1.1; padding: 4px; cursor: pointer; }
+.slot { width: 60px; min-height: 60px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border: 3px solid #5a5068; border-radius: 8px; background: #1b1722; color: var(--paper); font: 700 11px var(--body); line-height: 1.1; padding: 4px; cursor: pointer; }
 .slot:disabled { cursor: default; opacity: .7; }
-.slot .ic { font-size: 30px; line-height: 1; } .slot .ghost { opacity: .25; filter: grayscale(1); }
+.slot .ic { font-size: 24px; line-height: 1; } .slot .sn { font-size: 9px; } .slot .ghost { opacity: .25; filter: grayscale(1); }
 .slot .sn { text-align: center; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .sstats { background: #2a2433; border: 3px solid var(--ink); border-radius: 8px; padding: 8px 12px; color: var(--paper); font-size: 14px; }
 .sstats h3, .bagh { font-family: var(--title); font-size: 16px; margin: 8px 0 4px; color: var(--gold); border-bottom: 2px solid #4a4058; padding-bottom: 2px; }
@@ -253,12 +254,13 @@ body.live-open #app { right: var(--live-w); }
 .up { color: #3c8a2a; font-weight: 800; } .down { color: var(--red); font-weight: 800; }
 .sstats .up { color: #8fe36a; }
 .hint { color: #5a4a3a; margin: 6px 0; }
-@media (max-width: 720px) { .sheet { grid-template-columns: 1fr; } .doll-body { grid-template-columns: 72px 1fr 72px; } .slot { width: 72px; min-height: 72px; } }
+@media (max-width: 720px) { .sheet { grid-template-columns: 1fr; } .doll-body { grid-template-columns: 52px 1fr 52px; } .slot { width: 52px; min-height: 52px; } }
 
 /* profissões na Ferraria */
 .ptabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
-.ptab { flex: 1; min-height: 40px; border: 3px solid var(--ink); border-radius: 8px; background: #e8d7a8; font: 800 15px var(--body); color: var(--ink); cursor: pointer; }
-.ptab[aria-selected="true"] { background: var(--gold); box-shadow: inset 0 -3px 0 rgba(0,0,0,.2); }
+.ptab { flex: 1 1 22%; min-height: 40px; opacity: .75; border: 3px solid var(--ink); border-radius: 8px; background: #e8d7a8; font: 800 15px var(--body); color: var(--ink); cursor: pointer; }
+.ptab.known { opacity: 1; background: #d6efc1; }
+.ptab[aria-selected="true"] { opacity: 1; background: var(--gold); box-shadow: inset 0 -3px 0 rgba(0,0,0,.2); }
 .ptab:focus-visible { outline: 3px solid var(--navy); outline-offset: 2px; }
 .phead { margin-bottom: 10px; } .phead .bar { margin-top: 6px; }
 .item.locked { opacity: .6; } .item .no { color: var(--red); font-weight: 800; font-size: 13px; }

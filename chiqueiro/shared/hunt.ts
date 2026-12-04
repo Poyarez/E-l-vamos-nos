@@ -2,6 +2,8 @@
 // e repassa os eventos ao cliente, que só os anima. Nada aqui confia no cliente.
 import { CLASS_BY_ID, type ClassId, type Skill } from './classes.ts';
 import { MONSTERS, REGION_BY_ID } from './world.ts';
+import { CLASS_ARMOR, GEAR_BY_TIER, GEAR_TIERS } from './gear.ts';
+import { ITEMS } from './items.ts';
 import { pickWeighted, rollDamage, rollInt, rollLoot, type Rng, type Stats } from './rules.ts';
 
 export const WAVE_DELAY_MS = 1800;
@@ -91,6 +93,8 @@ function damageMonster(s: HuntState, m: HuntMonster, dmg: number, crit: boolean,
   const mul = m.elite ? ELITE_REWARD : 1;
   const loot = rollLoot(def.loot, rng);
   if (m.elite) loot.push(...rollLoot(def.loot, rng)); // elite: segunda rolagem de saque
+  const gear = gearDrop(s, def.boss ? 0.5 : m.elite ? 0.12 : 0.03, rng);
+  if (gear) loot.push(gear);
   out.push({ t: 'kill', uid: m.uid, defId: m.defId, xp: Math.round(def.xp * s.stats.xpMul * mul), gold: Math.round(rollInt(def.gold[0], def.gold[1], rng) * s.stats.goldMul * mul), loot });
   s.monsters = s.monsters.filter((x) => x.hp > 0);
   if (s.monsters.length === 0) {
@@ -203,4 +207,14 @@ export function shiftHunt(s: HuntState, delta: number) {
   s.skillReadyAt += delta;
   if (s.nextWaveAt !== null) s.nextWaveAt += delta;
   for (const m of s.monsters) m.nextAt += delta;
+}
+
+/** Peça do conjunto da região; 70% das vezes uma que a classe usa (seu tipo de armadura ou joias). */
+export function gearDrop(s: Pick<HuntState, 'regionId' | 'classId'>, chance: number, rng: Rng): string | null {
+  const t = GEAR_TIERS.findIndex((g) => g.region === s.regionId);
+  if (t < 0 || rng() >= chance) return null;
+  const all = GEAR_BY_TIER[t];
+  const mine = all.filter((id) => { const d = ITEMS[id]; return (!d.armor || d.armor === CLASS_ARMOR[s.classId]) && (!d.classes || d.classes.includes(s.classId)); });
+  const pool = rng() < 0.7 ? mine : all;
+  return pool[Math.floor(rng() * pool.length)];
 }

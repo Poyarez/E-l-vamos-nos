@@ -2,10 +2,16 @@ export type Rarity = 'comum' | 'incomum' | 'raro' | 'epico' | 'lendario';
 import type { ClassId } from './classes.ts';
 import type { TalentStat } from './talents.ts';
 import { BUILD_ITEMS, BUILD_RECIPES } from './classItems.ts';
+import { GEAR_ITEMS, GEAR_RECIPES, type ArmorType, type GearSlot } from './gear.ts';
 
 export type ItemKind = 'material' | 'consumivel' | 'arma' | 'armadura' | 'amuleto';
-export type Slot = 'arma' | 'armadura' | 'amuleto';
-export const SLOTS: Slot[] = ['arma', 'armadura', 'amuleto'];
+export type Slot = 'arma' | 'peito' | 'amuleto' | GearSlot;
+/** ordem da ficha: coluna esquerda, coluna direita, mãos */
+export const SLOTS: Slot[] = ['cabeca', 'amuleto', 'ombros', 'capa', 'peito', 'maos', 'cintura', 'pernas', 'pes', 'anel', 'berloque', 'arma', 'secundaria'];
+export const SLOT_NAME: Record<Slot, string> = {
+  cabeca: 'Cabeça', amuleto: 'Pescoço', ombros: 'Ombros', capa: 'Capa', peito: 'Peito', maos: 'Mãos', cintura: 'Cintura',
+  pernas: 'Pernas', pes: 'Pés', anel: 'Anel', berloque: 'Berloque', arma: 'Arma', secundaria: 'Mão secundária',
+};
 
 export interface ItemDef {
   id: string;
@@ -20,6 +26,10 @@ export interface ItemDef {
   bonus?: Partial<Record<TalentStat, number>>;
   /** só estas classes podem equipar */
   classes?: ClassId[];
+  /** espaço quando não é o padrão do tipo (armadura vai no peito, amuleto no pescoço) */
+  slot?: Slot;
+  /** tipo de armadura: cada classe veste o seu e os mais leves */
+  armor?: ArmorType;
   value: number; // ouro pago pela loja ao comprar do jogador
 }
 
@@ -151,14 +161,17 @@ export const RECIPES: { itemId: string; gold: number; mats: Record<string, numbe
   { itemId: 'manto_fundador', gold: 5000, mats: { essencia_ancestral: 15, nucleo_brasa: 10, chifre_demonio: 10, olho_ciclope: 10 } },
 ];
 
-RECIPES.push(...BUILD_RECIPES,
+RECIPES.push(...BUILD_RECIPES, ...GEAR_RECIPES,
   // Alquimia
   { itemId: 'pocao_lavagem', gold: 2, mats: { gosma_lodo: 4, esporo_brilhante: 1 } },
   { itemId: 'pocao_fermentada', gold: 15, mats: { coracao_lodo: 1, cristal_azul: 2, esporo_brilhante: 3 } },
   { itemId: 'elixir_ancestral', gold: 60, mats: { escama_serpente: 2, brasa_viva: 4, pena_sabia: 3 } },
 );
-export const ITEMS = Object.fromEntries([...ITEM_LIST, ...BUILD_ITEMS].map((i) => [i.id, i])) as Record<string, ItemDef>;
+// peças antigas que não são do peito
+for (const [id, slot] of [['capacete_minerador', 'cabeca'], ['elmo_presas', 'cabeca'], ['capa_musgo', 'capa'], ['manto_rei', 'capa'], ['manto_chamas', 'capa'], ['manto_fundador', 'capa']] as const) ITEM_LIST.find((i) => i.id === id)!.slot = slot;
+export const ITEMS = Object.fromEntries([...ITEM_LIST, ...BUILD_ITEMS, ...GEAR_ITEMS].map((i) => [i.id, i])) as Record<string, ItemDef>;
 
 export function slotOf(item: ItemDef): Slot | null {
-  return item.kind === 'arma' || item.kind === 'armadura' || item.kind === 'amuleto' ? item.kind : null;
+  if (item.slot) return item.slot;
+  return item.kind === 'arma' ? 'arma' : item.kind === 'armadura' ? 'peito' : item.kind === 'amuleto' ? 'amuleto' : null;
 }

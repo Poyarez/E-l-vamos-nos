@@ -56,7 +56,7 @@ test('habilidade respeita recarga e pausa empurra relógios', () => {
 });
 
 test('Caverna do Rei Javali: chefe sozinho a cada 6 ondas e fúria com metade da vida', () => {
-  const st = statsFor('guerreiro', 13, { arma: 'machado_presas', armadura: 'elmo_presas' });
+  const st = statsFor('guerreiro', 13, { arma: 'machado_presas', cabeca: 'elmo_presas' });
   const h = newHunt('caverna_rei_javali', 'guerreiro', st, st.maxHp, 0);
   const rng = seededRng(3);
   const ev: HuntEvent[] = [];
@@ -177,7 +177,27 @@ test('profissões: curva de nível e toda receita tem profissão', async () => {
   assert.equal(profLevel(12), 2);
   for (let l = 1; l <= PROF_MAX; l++) assert.equal(profLevel(profXpFor(l)), l);
   assert.equal(profLevel(1e9), PROF_MAX);
-  const per = { ferraria: 0, joalheria: 0, alquimia: 0 };
-  for (const r of RECIPES) per[profOf(ITEMS[r.itemId])]++;
-  assert.ok(per.ferraria > 10 && per.joalheria > 10 && per.alquimia >= 3, JSON.stringify(per));
+  const per: Record<string, number> = {};
+  for (const r of RECIPES) per[profOf(ITEMS[r.itemId])] = (per[profOf(ITEMS[r.itemId])] ?? 0) + 1;
+  assert.ok(per.ferraria > 10 && per.joalheria > 10 && per.alquimia >= 3 && per.couraria > 10 && per.alfaiataria > 10, JSON.stringify(per));
+});
+
+test('equipamento: 13 espaços, tipos de armadura por classe e saque da região', async () => {
+  const { GEAR_BY_TIER, canWear, CLASS_ARMOR } = await import('../shared/gear.ts');
+  const { gearDrop } = await import('../shared/hunt.ts');
+  const { ITEMS, SLOTS, slotOf, RECIPES } = await import('../shared/items.ts');
+  assert.equal(SLOTS.length, 13);
+  assert.equal(slotOf(ITEMS.elmo_presas), 'cabeca');
+  assert.equal(slotOf(ITEMS.armadura_sombria), 'peito');
+  for (const s of SLOTS) assert.ok(Object.values(ITEMS).some((i) => slotOf(i) === s), `ninguém vai em ${s}`);
+  assert.ok(canWear('guerreiro', 'tecido') && canWear('guerreiro', 'placa'));
+  assert.ok(!canWear('mago', 'couro') && !canWear('ladino', 'malha') && canWear('cacador', 'malha'));
+  for (const ids of GEAR_BY_TIER) for (const id of ids) assert.ok(RECIPES.some((r) => r.itemId === id), `${id} sem receita`);
+  const rng = seededRng(7);
+  const got: string[] = [];
+  for (let i = 0; i < 400; i++) { const g = gearDrop({ regionId: 'vulcao_brasa', classId: 'mago' }, 1, rng); if (g) got.push(g); }
+  assert.ok(got.every((id) => GEAR_BY_TIER[4].includes(id)));
+  const mine = got.filter((id) => ITEMS[id].armor === CLASS_ARMOR.mago).length, plate = got.filter((id) => ITEMS[id].armor === 'placa').length;
+  assert.ok(mine > plate * 2, `${mine} tecido x ${plate} placa`);
+  assert.equal(gearDrop({ regionId: 'vulcao_brasa', classId: 'mago' }, 0, rng), null);
 });

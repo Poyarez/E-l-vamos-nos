@@ -71,9 +71,11 @@ export function statsFor(classId: ClassId, level: number, equipped: Partial<Reco
   };
 }
 
+export const DEF_K = 60;
 export function rollDamage(atk: number, def: number, rng: Rng, critChance = 0, forceCrit = false) {
   const crit = forceCrit || rng() < critChance;
-  const raw = atk * (0.85 + rng() * 0.3) * (crit ? 1.75 : 1) - def * 0.5;
+  // defesa reduz em porcentagem (60 de defesa = metade do dano): nunca deixa ninguém imune
+  const raw = atk * (0.85 + rng() * 0.3) * (crit ? 1.75 : 1) * (DEF_K / (DEF_K + Math.max(0, def)));
   return { dmg: Math.max(1, Math.round(raw)), crit };
 }
 

@@ -67,6 +67,8 @@ export type ClientMsg =
   | { type: 'shop.buy'; itemId: string; qty: number }
   | { type: 'shop.sell'; invId: number; qty: number }
   | { type: 'forge'; itemId: string }
+  | { type: 'prof.learn'; prof: string }
+  | { type: 'prof.drop'; prof: string }
   | { type: 'quest.take'; questId: string }
   | { type: 'quest.claim' }
   | { type: 'quest.drop' }

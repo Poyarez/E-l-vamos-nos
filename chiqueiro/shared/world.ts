@@ -27,9 +27,9 @@ export interface RegionDef {
 }
 
 export const MONSTERS: Record<string, MonsterDef> = {
-  lodinho: { id: 'lodinho', name: 'Lodinho', hp: 32, atk: 6, def: 1, attackMs: 1600, xp: 12, gold: [1, 3],
+  lodinho: { id: 'lodinho', name: 'Lodinho', hp: 32, atk: 5, def: 1, attackMs: 1600, xp: 12, gold: [1, 3],
     loot: [{ itemId: 'gosma_lodo', chance: 0.45 }, { itemId: 'pocao_lavagem', chance: 0.06 }, { itemId: 'graveto_afiado', chance: 0.03 }] },
-  cogumelo_bravo: { id: 'cogumelo_bravo', name: 'Cogumelo Rabugento', hp: 44, atk: 8, def: 2, attackMs: 1800, xp: 17, gold: [2, 5],
+  cogumelo_bravo: { id: 'cogumelo_bravo', name: 'Cogumelo Rabugento', hp: 44, atk: 7, def: 2, attackMs: 1800, xp: 17, gold: [2, 5],
     loot: [{ itemId: 'esporo_brilhante', chance: 0.3 }, { itemId: 'colete_sapo', chance: 0.04 }, { itemId: 'pocao_lavagem', chance: 0.08 }, { itemId: 'amuleto_musgo', chance: 0.008 }] },
   lodo_anciao: { id: 'lodo_anciao', name: 'Lodo Ancião', hp: 110, atk: 12, def: 4, attackMs: 2200, xp: 55, gold: [8, 16],
     loot: [{ itemId: 'coracao_lodo', chance: 0.5 }, { itemId: 'adaga_gosmenta', chance: 0.12 }, { itemId: 'capa_musgo', chance: 0.1 }, { itemId: 'cajado_brejo', chance: 0.03 }, { itemId: 'amuleto_musgo', chance: 0.04 }] },

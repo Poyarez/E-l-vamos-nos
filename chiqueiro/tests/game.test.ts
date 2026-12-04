@@ -104,12 +104,26 @@ test('ferraria: forja com materiais e ouro; recusa sem material', () => {
   a.msg({ type: 'hello', token: 'token-da-ferraria-1234567890' });
   a.msg({ type: 'create', name: 'Ferreirinho', classId: 'monge', appearance: { skin: 0, eyes: 0 } });
   const last = () => a.inbox.at(-1)!;
+  a.msg({ type: 'forge', itemId: 'adaga_gosmenta' });
+  assert.match((last() as { message: string }).message, /Aprenda Ferraria/);
+  a.msg({ type: 'prof.learn', prof: 'ferraria' });
+  a.msg({ type: 'prof.learn', prof: 'alquimia' });
+  a.msg({ type: 'prof.learn', prof: 'mineracao' }); // limite de 2
+  assert.match((last() as { message: string }).message, /Só dá para ter 2/);
+  a.msg({ type: 'prof.drop', prof: 'alquimia' });
+  a.msg({ type: 'prof.learn', prof: 'mineracao' });
+  assert.deepEqual((last() as Extract<ServerMsg, { type: 'character' }>).character.professions, { ferraria: 0, mineracao: 0 });
   a.msg({ type: 'forge', itemId: 'adaga_gosmenta' }); // incomum: pede Ferraria nível 2
   assert.match((last() as { message: string }).message, /Precisa de Ferraria nível 2/);
+  a.msg({ type: 'forge', itemId: 'cinto_couro_x' }); // receita desconhecida
+  a.msg({ type: 'forge', itemId: 'eq_0_couro_peito' }); // couraria não aprendida
+  assert.match((last() as { message: string }).message, /Aprenda Couraria/);
+  a.msg({ type: 'prof.drop', prof: 'mineracao' });
+  a.msg({ type: 'prof.learn', prof: 'alquimia' });
   a.msg({ type: 'forge', itemId: 'pocao_lavagem' }); // comum: nível 1 basta, mas falta ouro
   assert.match((last() as { message: string }).message, /Ouro insuficiente/);
   a.close(); // sai da memória salvando; depois o banco ganha ouro e experiência de Ferraria
-  db.raw.exec(`UPDATE characters SET gold = 50, professions = '{"ferraria":12}'`);
+  db.raw.exec(`UPDATE characters SET gold = 50, professions = '{"ferraria":12,"alquimia":0}'`);
   const b = fakeWs(); // recarrega do banco com o ouro novo
   game.connect(b.ws);
   b.msg({ type: 'hello', token: 'token-da-ferraria-1234567890' });

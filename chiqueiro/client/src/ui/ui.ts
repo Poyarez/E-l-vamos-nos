@@ -1,7 +1,8 @@
 // Interface em HTML/CSS sobre o canvas: texto sempre nítido e nunca coberto pela arte.
 import type Phaser from 'phaser';
 import { CLASS_BY_ID } from '../../../shared/classes.ts';
-import { ITEMS, RARITY, RECIPES, SHOP, slotOf, type Slot } from '../../../shared/items.ts';
+import { ITEMS, RARITY, RECIPES, SHOP, SLOT_NAME, slotOf, type Slot } from '../../../shared/items.ts';
+import { ARMOR_NAME, canWear } from '../../../shared/gear.ts';
 import type { CharacterView, GateView } from '../../../shared/protocol.ts';
 import { QUESTS, QUEST_BY_ID } from '../../../shared/quests.ts';
 import { TITLES, titleFor } from '../../../shared/titles.ts';
@@ -9,7 +10,7 @@ import { respecCost, SKILL_RANK_BONUS, STAT_LABEL, TALENT_START, TALENTS, TIER_R
 import { MONSTERS } from '../../../shared/world.ts';
 import { identityToken, net, useIdentity } from '../game/net.ts';
 import { portrait } from '../pack/assets.ts';
-import { PROF_IDS, PROF_MAX, PROF_REQ, PROF_XP, PROFESSIONS, profLevel, profOf, profXpFor, type ProfId } from '../../../shared/professions.ts';
+import { GATHER_XP, gatherChance, PROF_IDS, PROF_LIMIT, PROF_MAX, PROF_REQ, PROF_XP, PROFESSIONS, profLevel, profOf, profXpFor, type ProfId } from '../../../shared/professions.ts';
 
 export const root = document.getElementById('ui')!;
 
@@ -127,7 +128,7 @@ export function characterPanel() {
       <div class="stat"><span>Abates</span><b>${c.kills}</b></div>
     </div>
     <div class="skillbox"><b>${esc(cls.skill.name)}</b><br>${esc(cls.skill.description)} <small>(recarga ${cls.skill.cooldownMs / 1000}s)</small></div>
-    <p><b>Arma:</b> ${esc(c.equipped.arma ? ITEMS[c.equipped.arma].name : 'mãos limpas')} · <b>Armadura:</b> ${esc(c.equipped.armadura ? ITEMS[c.equipped.armadura].name : 'túnica de classe')}</p>
+    <p><b>Arma:</b> ${esc(c.equipped.arma ? ITEMS[c.equipped.arma].name : 'mãos limpas')} · <b>Peito:</b> ${esc(c.equipped.peito ? ITEMS[c.equipped.peito].name : 'túnica de classe')}</p>
     <details class="recover"><summary>📱 Jogar em outro aparelho</summary>
       <p>Seu porquinho fica salvo neste navegador. Para continuar no celular ou em outro PC, copie o código e use “Já tenho um porquinho” na tela de criação.
       <b>Não mostre este código na live:</b> quem tiver o código controla o seu personagem.</p>
@@ -157,8 +158,11 @@ function itemStats(d: (typeof ITEMS)[string]) {
   return parts.join(' · ');
 }
 
-const ICON: Record<string, string> = { arma: '⚔️', armadura: '🛡️', amuleto: '📿', consumivel: '🧪', material: '💎' };
-const SLOT_NAME: Record<Slot, string> = { arma: 'Arma', armadura: 'Armadura', amuleto: 'Amuleto' };
+const ICON: Record<string, string> = { arma: '⚔️', armadura: '🛡️', amuleto: '📿', consumivel: '🧪', material: '💎',
+  peito: '🥋', cabeca: '⛑️', ombros: '🦺', capa: '🧣', maos: '🧤', cintura: '🎗️', pernas: '👖', pes: '👢', secundaria: '🛡️', anel: '💍', berloque: '🔮' };
+const iconOf = (d: (typeof ITEMS)[string]) => ICON[slotOf(d) ?? d.kind] ?? ICON[d.kind];
+/** item que a classe não pode usar: restrição de classe ou armadura pesada demais */
+const cantUse = (d: (typeof ITEMS)[string], cls: Parameters<typeof canWear>[0]) => (!!d.classes && !d.classes.includes(cls)) || !canWear(cls, d.armor);
 const pct = (v: number) => `${Math.round(v * 100)}%`;
 
 /** Ficha do personagem: porquinho com os espaços de equipamento em volta, atributos ao lado e a mochila embaixo. */
@@ -174,7 +178,7 @@ export function inventoryPanel() {
     const slotBox = (slot: Slot) => {
       const id = c.equipped[slot], d = id ? ITEMS[id] : null;
       return `<button class="slot ${slot}" ${d ? `data-un="${slot}"` : 'disabled'} style="${d ? `border-color:${RARITY[d.rarity].color}` : ''}" title="${esc(d ? `${d.name}: ${itemStats(d)} (toque para tirar)` : `${SLOT_NAME[slot]} vazio`)}">
-        <span class="ic">${d ? ICON[d.kind] : `<span class="ghost">${ICON[slot]}</span>`}</span><span class="sn">${esc(d ? d.name : SLOT_NAME[slot])}</span></button>`;
+        <span class="ic">${d ? iconOf(d) : `<span class="ghost">${ICON[slot]}</span>`}</span><span class="sn">${esc(SLOT_NAME[slot])}</span></button>`;
     };
     const st = c.stats;
     const row = (k: string, v: string, good = false) => `<div class="srow"><span>${k}</span><b${good ? ' class="up"' : ''}>${v}</b></div>`;
@@ -182,22 +186,22 @@ export function inventoryPanel() {
     const pick = bag.find((i) => i.id === sel);
     const detail = (() => {
       if (!pick) return '<p class="hint">Escolha um item da mochila.</p>';
-      const d = ITEMS[pick.itemId], slot = slotOf(d), wrong = !!d.classes && !d.classes.includes(c.classId);
+      const d = ITEMS[pick.itemId], slot = slotOf(d), wrong = cantUse(d, c.classId);
       const cur = slot && c.equipped[slot] ? ITEMS[c.equipped[slot]!] : null;
       const diff = (a = 0, b = 0, n: string) => (a - b ? `<span class="${a > b ? 'up' : 'down'}">${a > b ? '+' : ''}${a - b} ${n}</span>` : '');
       const cmp = slot && !wrong ? [diff(d.atk, cur?.atk, 'ataque'), diff(d.def, cur?.def, 'defesa')].filter(Boolean).join(' · ') : '';
-      return `<div class="pick" style="border-color:${RARITY[d.rarity].color}"><b>${ICON[d.kind]} ${esc(d.name)}${pick.qty > 1 ? ` ×${pick.qty}` : ''}</b>
+      return `<div class="pick" style="border-color:${RARITY[d.rarity].color}"><b>${iconOf(d)} ${esc(d.name)}${pick.qty > 1 ? ` ×${pick.qty}` : ''}</b>
         <span class="rar" style="color:${RARITY[d.rarity].color}">${RARITY[d.rarity].name}${itemStats(d) ? ` · ${esc(itemStats(d))}` : ''}</span>
         <span class="d">${esc(d.description)}</span>
         ${cmp ? `<span class="cmp">Comparado com ${esc(cur ? cur.name : 'nada equipado')}: ${cmp}</span>` : ''}
-        ${wrong ? '<span class="down">Sua classe não pode usar.</span>' : slot ? `<button class="btn green" data-eq="${pick.id}">Equipar ${SLOT_NAME[slot].toLowerCase()}</button>` : ''}</div>`;
+        ${wrong ? `<span class="down">${d.armor && !canWear(c.classId, d.armor) ? `Sua classe não veste ${ARMOR_NAME[d.armor].toLowerCase()}.` : 'Sua classe não pode usar.'}</span>` : slot ? `<button class="btn green" data-eq="${pick.id}">Equipar ${SLOT_NAME[slot].toLowerCase()}</button>` : ''}</div>`;
     })();
     const img = game ? portrait(game, c.classId, c.appearance.skin) : null;
     body.innerHTML = `<div class="sheet">
       <div class="doll">
         <div class="doll-head">${esc(c.name)} · <b>${esc(cls.name)}</b> nível ${c.level}</div>
-        <div class="doll-body">${slotBox('arma')}<div class="figure">${img ? `<img src="${img.src}" alt="${esc(c.name)}" style="--px:${Math.round(150 / img.tall)}px;margin-bottom:calc(var(--px) * ${(img.foot - 1).toFixed(3)} + 10px)">` : classEmblem(c.classId)}</div>${slotBox('armadura')}</div>
-        <div class="doll-foot">${slotBox('amuleto')}</div>
+        <div class="doll-body"><div class="scol">${(['cabeca', 'amuleto', 'ombros', 'capa', 'peito', 'secundaria'] as Slot[]).map(slotBox).join('')}</div><div class="figure">${img ? `<img src="${img.src}" alt="${esc(c.name)}" style="--px:${Math.round(150 / img.tall)}px;margin-bottom:calc(var(--px) * ${(img.foot - 1).toFixed(3)} + 10px)">` : classEmblem(c.classId)}</div><div class="scol">${(['maos', 'cintura', 'pernas', 'pes', 'anel', 'berloque'] as Slot[]).map(slotBox).join('')}</div></div>
+        <div class="doll-foot">${slotBox('arma')}</div>
       </div>
       <div class="sstats">
         <h3>Geral</h3>${row('Vida', String(st.maxHp))}${row('Ataque', String(st.atk))}${row('Defesa', String(st.def))}
@@ -206,13 +210,13 @@ export function inventoryPanel() {
         ${row('Vida entre ondas', `+${pct(st.regen)}`, st.regen > 0)}${row('Ouro', `×${st.goldMul.toFixed(2)}`, st.goldMul > 1)}${row('Experiência', `×${st.xpMul.toFixed(2)}`, st.xpMul > 1)}
         <h3>Habilidade</h3><div class="srow"><span>${esc(c.activeSkill.name)}</span><b>${c.activeSkill.cooldownMs / 1000}s</b></div>
         <div class="srow"><span>Ouro</span><b>🪙 ${c.gold}</b></div>
-        <h3>Profissões</h3>${PROF_IDS.map((p) => row(`${PROFESSIONS[p].icon} ${PROFESSIONS[p].name}`, `nível ${profLevel(c.professions[p])}`)).join('')}
+        <h3>Profissões</h3>${PROF_IDS.filter((p) => p in c.professions).map((p) => row(`${PROFESSIONS[p].icon} ${PROFESSIONS[p].name}`, `nível ${profLevel(c.professions[p])}`)).join('')}
       </div>
     </div>
     <h3 class="bagh">Mochila <small>(${bag.length})</small></h3>
-    ${bag.length ? `<div class="bag">${bag.map((i) => { const d = ITEMS[i.itemId]; const wrong = !!d.classes && !d.classes.includes(c.classId);
+    ${bag.length ? `<div class="bag">${bag.map((i) => { const d = ITEMS[i.itemId]; const wrong = cantUse(d, c.classId);
       return `<button class="cell ${i.id === sel ? 'on' : ''} ${wrong ? 'no' : ''}" data-sel="${i.id}" style="border-color:${RARITY[d.rarity].color}" title="${esc(d.name)}" aria-label="${esc(d.name)}${i.qty > 1 ? ` ×${i.qty}` : ''}">
-        <span class="ic">${ICON[d.kind]}</span>${i.qty > 1 ? `<span class="q">${i.qty}</span>` : ''}${slotOf(d) && !wrong ? '<span class="eqd">E</span>' : ''}</button>`; }).join('')}</div>` : '<p class="hint">Sua mochila está vazia. Vá caçar!</p>'}
+        <span class="ic">${iconOf(d)}</span>${i.qty > 1 ? `<span class="q">${i.qty}</span>` : ''}${slotOf(d) && !wrong ? '<span class="eqd">E</span>' : ''}</button>`; }).join('')}</div>` : '<p class="hint">Sua mochila está vazia. Vá caçar!</p>'}
     ${detail}`;
   };
   body.addEventListener('click', (e) => {
@@ -284,28 +288,34 @@ export function shopPanel(npcHtml: string) {
 
 // ---------- ferraria ----------
 export function forgePanel(npcHtml: string) {
-  const body = panel('Ferraria da Brasa', '', 'Materiais das caçadas + ouro viram itens. Cada item criado dá experiência na profissão dele; itens mais raros pedem mais nível.');
+  const body = panel('Oficina de Profissões', '', `Cada porquinho aprende só ${PROF_LIMIT} profissões: escolha bem. Coleta dá materiais extras nas caçadas; as outras transformam materiais + ouro em itens.`);
   body.closest('.panel')?.classList.add('wide');
-  let tab: ProfId = 'ferraria';
+  let tab: ProfId = (Object.keys(net.character?.professions ?? {})[0] as ProfId) ?? 'ferraria';
   const draw = () => {
     const c = net.character;
     if (!c) return;
     const lv = (p: ProfId) => profLevel(c.professions[p]);
-    const tabs = PROF_IDS.map((p) => `<button role="tab" class="ptab" data-tab="${p}" aria-selected="${p === tab}">${PROFESSIONS[p].icon} ${PROFESSIONS[p].name} <small>nv ${lv(p)}</small></button>`).join('');
-    const xp = c.professions[tab] ?? 0, L = lv(tab), lo = profXpFor(L), hi = profXpFor(L + 1);
-    const head = `<div class="ptabs" role="tablist">${tabs}</div><div class="phead"><b>${PROFESSIONS[tab].icon} ${PROFESSIONS[tab].name} nível ${L}</b>${L < PROF_MAX ? ` · ${xp - lo}/${hi - lo} XP para o nível ${L + 1}` : ' · nível máximo'}<br><small>${PROFESSIONS[tab].description}</small>
-      ${L < PROF_MAX ? `<div class="bar"><i style="width:${((xp - lo) / (hi - lo)) * 100}%"></i></div>` : ''}</div>`;
+    const known = (p: ProfId) => p in c.professions, nKnown = Object.keys(c.professions).length;
+    const tabs = PROF_IDS.map((p) => `<button role="tab" class="ptab${known(p) ? ' known' : ''}" data-tab="${p}" aria-selected="${p === tab}">${PROFESSIONS[p].icon} ${PROFESSIONS[p].name} <small>${known(p) ? `nv ${lv(p)}` : '—'}</small></button>`).join('');
+    const xp = c.professions[tab] ?? 0, L = lv(tab), lo = profXpFor(L), hi = profXpFor(L + 1), P = PROFESSIONS[tab];
+    const status = known(tab)
+      ? `<b>${P.icon} ${P.name} nível ${L}</b>${L < PROF_MAX ? ` · ${xp - lo}/${hi - lo} XP para o nível ${L + 1}` : ' · nível máximo'} <button class="btn paper sm" data-drop="${tab}">Abandonar</button>`
+      : `<b>${P.icon} ${P.name}</b> · você não sabe ${nKnown >= PROF_LIMIT ? `(já tem ${PROF_LIMIT}: abandone uma para aprender)` : ''} <button class="btn green sm" data-learn="${tab}" ${nKnown >= PROF_LIMIT ? 'disabled' : ''}>Aprender</button>`;
+    const gatherInfo = P.gather ? `<p class="hint">Coleta: cada material de ${P.name.toLowerCase()} que cair tem ${Math.round(gatherChance(known(tab) ? L : 1) * 100)}% de chance de vir em dobro, e cada um dá ${GATHER_XP} XP. Sobe sozinho enquanto você caça.</p>` : '';
+    const head = `<div class="ptabs" role="tablist">${tabs}</div><div class="phead">${status}<br><small>${P.description}</small>
+      ${known(tab) && L < PROF_MAX ? `<div class="bar"><i style="width:${((xp - lo) / (hi - lo)) * 100}%"></i></div>` : ''}</div>${gatherInfo}`;
     const have = (id: string) => c.inventory.filter((i) => i.itemId === id && !i.equipped).reduce((n, i) => n + i.qty, 0);
     // itens de outras classes não aparecem; os da sua classe vêm primeiro
     const mine = (r: (typeof RECIPES)[number]) => (ITEMS[r.itemId].classes ? 0 : 1);
     const cards = RECIPES.filter((r) => profOf(ITEMS[r.itemId]) === tab && (!ITEMS[r.itemId].classes || ITEMS[r.itemId].classes!.includes(c.classId)))
       .sort((a, b) => mine(a) - mine(b) || PROF_REQ[ITEMS[a.itemId].rarity] - PROF_REQ[ITEMS[b.itemId].rarity]).map((r) => {
-      const d = ITEMS[r.itemId], need = PROF_REQ[d.rarity], locked = L < need;
+      const d = ITEMS[r.itemId], need = PROF_REQ[d.rarity], locked = !known(tab) || L < need;
       const ok = !locked && c.gold >= r.gold && Object.entries(r.mats).every(([id, n]) => have(id) >= n);
       const mats = Object.entries(r.mats).map(([id, n]) => `<li class="${have(id) >= n ? 'ok' : 'no'}">${esc(ITEMS[id].name)} ${have(id)}/${n}</li>`).join('');
       const bonus = itemStats(d);
       return `<div class="item${locked ? ' locked' : ''}"><span class="n">${esc(d.name)}</span><span class="r rar" style="color:${RARITY[d.rarity].color}">${RARITY[d.rarity].name}${bonus ? ` · ${bonus}` : ''}${d.heal ? ` · cura ${Math.round(d.heal * 100)}%` : ''}</span>
         <ul class="mats">${mats}<li class="${c.gold >= r.gold ? 'ok' : 'no'}">🪙 ${c.gold}/${r.gold}</li></ul>
+        ${d.armor && !canWear(c.classId, d.armor) ? `<span class="d">Você não veste ${ARMOR_NAME[d.armor].toLowerCase()} (dá para vender)</span>` : ''}
         ${locked ? `<span class="no">🔒 ${PROFESSIONS[tab].name} nível ${need}</span>` : `<span class="d">+${PROF_XP[d.rarity]} XP de ${PROFESSIONS[tab].name}</span>`}
         <button class="btn green" data-forge="${r.itemId}" ${ok ? '' : 'disabled'}>Criar</button></div>`;
     }).join('');
@@ -315,6 +325,8 @@ export function forgePanel(npcHtml: string) {
     const b = (e.target as HTMLElement).closest('button');
     if (b?.dataset.forge && !b.disabled) net.send({ type: 'forge', itemId: b.dataset.forge });
     if (b?.dataset.tab) { tab = b.dataset.tab as ProfId; draw(); }
+    if (b?.dataset.learn && !b.disabled) net.send({ type: 'prof.learn', prof: b.dataset.learn });
+    if (b?.dataset.drop && confirm(`Abandonar ${PROFESSIONS[b.dataset.drop as ProfId].name}? Toda a prática se perde.`)) net.send({ type: 'prof.drop', prof: b.dataset.drop });
   });
   const onChar = () => { if (body.isConnected) draw(); else net.off('character', onChar); };
   net.on('character', onChar);

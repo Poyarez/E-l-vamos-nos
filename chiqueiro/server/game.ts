@@ -10,7 +10,8 @@ import { QUEST_BY_ID } from '../shared/quests.ts';
 import { TITLES } from '../shared/titles.ts';
 import { activeSkill, canLearn, NODE_BY_ID, respecCost, spentPoints, talentPoints, type Talents } from '../shared/talents.ts';
 import { CLASS_BY_ID } from '../shared/classes.ts';
-import { PROF_REQ, PROF_XP, PROFESSIONS, profLevel, profOf } from '../shared/professions.ts';
+import { GATHER, GATHER_XP, gatherChance, PROF_LIMIT, PROF_REQ, PROF_XP, PROFESSIONS, profLevel, profOf, type ProfId } from '../shared/professions.ts';
+import { ARMOR_NAME, canWear } from '../shared/gear.ts';
 import type { Appearance, CharacterView, ClientMsg, HuntView, PresenceView, ServerMsg } from '../shared/protocol.ts';
 import type { Db, CharacterRow } from './db.ts';
 import type { LiveGate } from './livegate.ts';
@@ -223,7 +224,7 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
   /** Aplica recompensas dos eventos ao personagem e envia tudo ao dono. */
   function deliver(c: LiveChar, events: HuntEvent[]) {
     if (!events.length || !c.hunt) return;
-    let changed = false;
+    let changed = false, profDirty = false;
     for (const e of events) {
       if (e.t !== 'kill') continue;
       const q = db.getQuest(c.row.id);
@@ -239,6 +240,17 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
       const title = TITLES.find((t) => t.kills === r.kills);
       if (title) { announce('level', `${r.name} agora é ${title.name}!`); toChar(c, { type: 'notice', text: `Novo título da Guilda: ${title.name}!` }); }
       r.gold += e.gold;
+      // coleta: quem aprendeu a profissão tira um material a mais e ganha prática
+      for (const it of [...e.loot]) {
+        const g = GATHER[it];
+        if (!g || !(g in c.professions)) continue;
+        const before = profLevel(c.professions[g]);
+        if (Math.random() < gatherChance(before)) e.loot.push(it);
+        c.professions[g] += GATHER_XP;
+        const after = profLevel(c.professions[g]);
+        if (after > before) toChar(c, { type: 'notice', text: `${PROFESSIONS[g].icon} ${PROFESSIONS[g].name} subiu para o nível ${after}!` });
+        profDirty = true;
+      }
       db.tx(() => { for (const it of e.loot) db.addItem(r.id, it); });
       for (const it of e.loot) {
         const rar = ITEMS[it].rarity;
@@ -259,6 +271,7 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
     toChar(c, { type: 'hunt.events', events, hp: h.hp, serverNow: now(), skillReadyAt: h.skillReadyAt });
     if (changed) {
       persist(c);
+      if (profDirty) db.saveProfessions(c.row.id, c.professions);
       toChar(c, { type: 'character', character: view(c) });
     }
     if (h.ended === 'derrota') {
@@ -449,6 +462,8 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
           if (!it || !slot) return fail(ws, 'Item não pode ser equipado.');
           const only = ITEMS[it.itemId].classes;
           if (only && !only.includes(c.row.class_id)) return fail(ws, `Só ${only.map((k) => CLASS_BY_ID[k].name).join(', ')} pode usar esse item.`);
+          const armor = ITEMS[it.itemId].armor;
+          if (!canWear(c.row.class_id, armor)) return fail(ws, `${CLASS_BY_ID[c.row.class_id].name} não veste armadura de ${ARMOR_NAME[armor!].toLowerCase()}.`);
           db.tx(() => {
             for (const o of inv) if (o.equipped && slotOf(ITEMS[o.itemId]) === slot) db.setEquipped(o.id, false);
             db.setEquipped(it.id, true);
@@ -490,6 +505,7 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
         if (!rec) return fail(ws, 'A Ferreira Brasa não conhece essa receita.');
         const r = c.row;
         const it0 = ITEMS[rec.itemId], prof = profOf(it0), need = PROF_REQ[it0.rarity];
+        if (!(prof in c.professions)) return fail(ws, `Aprenda ${PROFESSIONS[prof].name} na Oficina de Profissões (Ferreira Brasa) primeiro.`);
         if (profLevel(c.professions[prof]) < need) return fail(ws, `Precisa de ${PROFESSIONS[prof].name} nível ${need}.`);
         if (r.gold < rec.gold) return fail(ws, `Ouro insuficiente: custa ${rec.gold}.`);
         const inv = db.listInventory(r.id);
@@ -508,6 +524,22 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
         if (after > before) send(ws, { type: 'notice', text: `${PROFESSIONS[prof].icon} ${PROFESSIONS[prof].name} subiu para o nível ${after}!` });
         const it = ITEMS[rec.itemId];
         if (it.rarity !== 'comum' && it.rarity !== 'incomum') announce('loot', `${r.name} forjou ${it.name} (${RARITY[it.rarity].name})!`);
+        return toChar(c, { type: 'character', character: view(c) });
+      }
+      case 'prof.learn':
+      case 'prof.drop': {
+        const p = msg.prof as ProfId;
+        if (!PROFESSIONS[p]) return fail(ws, 'Profissão desconhecida.');
+        if (msg.type === 'prof.learn') {
+          if (p in c.professions) return fail(ws, `Você já sabe ${PROFESSIONS[p].name}.`);
+          if (Object.keys(c.professions).length >= PROF_LIMIT) return fail(ws, `Só dá para ter ${PROF_LIMIT} profissões. Abandone uma primeiro.`);
+          c.professions[p] = 0;
+        } else {
+          if (!(p in c.professions)) return fail(ws, `Você não sabe ${PROFESSIONS[p].name}.`);
+          delete c.professions[p];
+        }
+        db.saveProfessions(c.row.id, c.professions);
+        send(ws, { type: 'notice', text: msg.type === 'prof.learn' ? `${PROFESSIONS[p].icon} Você aprendeu ${PROFESSIONS[p].name}!` : `Você abandonou ${PROFESSIONS[p].name}. A prática se perdeu.` });
         return toChar(c, { type: 'character', character: view(c) });
       }
       case 'quest.take': {

@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.13.0 — 2026-12-04
+
+- **Equipamento como nos MMOs: 13 espaços.** Cabeça, pescoço, ombros, capa, peito, mãos, cintura, pernas, pés, anel, berloque, arma e mão secundária, em volta do porquinho na ficha do Inventário.
+- **Tipos de armadura:** tecido (Mago, Bruxo, Sacerdote), couro (Ladino, Druida, Monge), malha (Caçador, Xamã) e placas (Guerreiro, Paladino). Cada classe veste o seu tipo e os mais leves. Mão secundária: escudo (Guerreiro, Paladino, Xamã), grimório (Mago, Bruxo, Sacerdote, Druida) ou punhal (Ladino, Caçador, Monge).
+- **Um conjunto por região** (6 regiões, 216 peças novas), da raridade comum à épica. Caem dos monstros da região (3%, elites 12%, chefes 50%, quase sempre do seu tipo de armadura) e as profissões criam.
+- **8 profissões, só 2 por porquinho.** Criação: Ferraria (placas, malha, armas, escudos, punhais), Couraria (couro), Alfaiataria (tecido, capas, grimórios), Joalheria (anéis, berloques, amuletos, relíquias) e Alquimia (poções). Coleta: Mineração, Esfolamento e Herbalismo dão uma unidade a mais do material que cai (25% a 75% conforme o nível) e sobem sozinhas enquanto você caça. Aprenda e abandone na **Oficina de Profissões** (Ferreira Brasa); abandonar perde a prática.
+- **Dificuldade maior.** A defesa agora reduz o dano em porcentagem (60 de defesa = metade do dano) em vez de subtrair, então ninguém fica imune. Pela simulação, sem equipamento as regiões a partir das Minas derrubam quase todo mundo; com o conjunto da região anterior dá para avançar; com o da região atual e talentos, fica estável. O Bosque dos Lodos ficou um pouco mais fácil para quem está começando.
+- **Talentos mais profundos:** 51 pontos no nível 60 (não dá para completar 2 ramos), um nó de **escolha exclusiva** por ramo (é um ou outro) e uma **maestria** final com um preço (um atributo negativo). Pontos de quem já tinha talentos voltam de graça para redistribuir.
+- Inventário em ficha, no estilo dos MMOs: atributos completos ao lado, mochila em grade e comparação com o item equipado.
+- Quem já tinha um porquinho: a armadura antiga vai para o peito; capacete e elmo para a cabeça; mantos e capa para a capa.
+
 ## 0.12.0 — 2026-12-04
 
 - Live e chat dentro do jogo: janela ao lado do jogo (embaixo no celular) com o vídeo e o chat oficiais da Twitch ou da Kick, trocando por abas. O jogo encolhe para caber ao lado. Não recarrega ao ir da vila para a caçada; fechar tira o vídeo (sem som de fundo). Aberta por padrão no computador, fechada no celular; o jogo lembra a escolha.
