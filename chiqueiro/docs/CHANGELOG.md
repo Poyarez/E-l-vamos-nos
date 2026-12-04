@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.14.0 — 2026-12-04
+
+- **Casa de Leilões** (botão ⚖️ Leilão): os jogadores vendem itens entre si. O preço é pelo lote inteiro, quem vende paga 5% de taxa (o ouro sai da economia), até 10 anúncios por porquinho e dá para cancelar e receber o item de volta. Quem vende recebe o ouro mesmo offline. A busca mostra quando um item serve para a sua classe.
+- **Profissões que se completam.** Cada profissão de criação faz um componente: Lingote Temperado (Ferraria), Couro Curtido (Couraria), Linha Encantada (Alfaiataria), Gema Lapidada (Joalheria) e Óleo Arcano (Alquimia), um por região a partir da Caverna.
+- A partir da Caverna, as peças pedem o componente de **outra** profissão: Ferraria precisa de Couro Curtido, Couraria de Linha Encantada, Alfaiataria de Gema Lapidada e Joalheria de Lingote Temperado. A partir do Vulcão, todas pedem também Óleo Arcano, e o Elixir Ancestral pede Gema Lapidada. Com só 2 profissões ninguém fecha o ciclo sozinho: o resto vem do Leilão.
+- Na Oficina, o componente que vem de outra profissão aparece marcado com ⚖️ e o nome dela.
+
 ## 0.13.0 — 2026-12-04
 
 - **Equipamento como nos MMOs: 13 espaços.** Cabeça, pescoço, ombros, capa, peito, mãos, cintura, pernas, pés, anel, berloque, arma e mão secundária, em volta do porquinho na ficha do Inventário.

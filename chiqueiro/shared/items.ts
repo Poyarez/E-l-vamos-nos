@@ -30,6 +30,8 @@ export interface ItemDef {
   slot?: Slot;
   /** tipo de armadura: cada classe veste o seu e os mais leves */
   armor?: ArmorType;
+  /** profissão que cria (quando não dá para deduzir pelo tipo) */
+  prof?: string;
   value: number; // ouro pago pela loja ao comprar do jogador
 }
 
@@ -165,7 +167,7 @@ RECIPES.push(...BUILD_RECIPES, ...GEAR_RECIPES,
   // Alquimia
   { itemId: 'pocao_lavagem', gold: 2, mats: { gosma_lodo: 4, esporo_brilhante: 1 } },
   { itemId: 'pocao_fermentada', gold: 15, mats: { coracao_lodo: 1, cristal_azul: 2, esporo_brilhante: 3 } },
-  { itemId: 'elixir_ancestral', gold: 60, mats: { escama_serpente: 2, brasa_viva: 4, pena_sabia: 3 } },
+  { itemId: 'elixir_ancestral', gold: 60, mats: { escama_serpente: 2, brasa_viva: 4, pena_sabia: 3, comp_joalheria_5: 1 } },
 );
 // peças antigas que não são do peito
 for (const [id, slot] of [['capacete_minerador', 'cabeca'], ['elmo_presas', 'cabeca'], ['capa_musgo', 'capa'], ['manto_rei', 'capa'], ['manto_chamas', 'capa'], ['manto_fundador', 'capa']] as const) ITEM_LIST.find((i) => i.id === id)!.slot = slot;

@@ -51,14 +51,36 @@ export const GEAR_RECIPES: { itemId: string; gold: number; mats: Record<string, 
 export const GEAR_BY_TIER: string[][] = GEAR_TIERS.map(() => []);
 export const GEAR_SLOT: Record<string, GearSlot> = {};
 
+// Componentes: cada profissão de criação faz um, e as peças de nível alto pedem o de OUTRA profissão.
+// Com só 2 profissões ninguém fecha o ciclo sozinho: o resto vem do Leilão.
+type Crafter = 'ferraria' | 'couraria' | 'alfaiataria' | 'joalheria' | 'alquimia';
+export const COMPONENT_NAME: Record<Crafter, string> = {
+  ferraria: 'Lingote Temperado', couraria: 'Couro Curtido', alfaiataria: 'Linha Encantada', joalheria: 'Gema Lapidada', alquimia: 'Óleo Arcano',
+};
+/** quem cria a peça → componente de quem ela precisa */
+export const NEEDS: Record<Exclude<Crafter, 'alquimia'>, Crafter> = { ferraria: 'couraria', couraria: 'alfaiataria', alfaiataria: 'joalheria', joalheria: 'ferraria' };
+/** a partir de qual região os componentes entram nas receitas (Caverna); Óleo Arcano a partir do Vulcão */
+export const COMPONENT_FROM = 2, OIL_FROM = 4;
+export const componentId = (p: Crafter, t: number) => `comp_${p}_${t}`;
+const crafterOf = (it: ItemDef): Exclude<Crafter, 'alquimia'> =>
+  it.kind === 'amuleto' ? 'joalheria' : it.armor === 'couro' ? 'couraria' : it.armor === 'tecido' || it.slot === 'capa' || it.id.includes('grimorio') ? 'alfaiataria' : 'ferraria';
+
 const v = (x: number) => Math.max(1, Math.round(x));
 GEAR_TIERS.forEach((tier, t) => {
   const [m0, m1, m2] = tier.mats;
+  if (t >= COMPONENT_FROM) for (const p of Object.keys(COMPONENT_NAME) as Crafter[]) {
+    const id = componentId(p, t);
+    GEAR_ITEMS.push({ id, name: `${COMPONENT_NAME[p]} ${tier.suffix}`, kind: 'material', rarity: tier.rarity, value: v(4 * (t + 1) ** 2), prof: p,
+      description: `Componente feito por ${p === 'ferraria' ? 'Ferraria' : p === 'couraria' ? 'Couraria' : p === 'alfaiataria' ? 'Alfaiataria' : p === 'joalheria' ? 'Joalheria' : 'Alquimia'}. Outras profissões precisam dele: venda no Leilão.` });
+    GEAR_RECIPES.push({ itemId: id, gold: v(5 * (t + 1) ** 2), mats: { [m0]: 6, [m1]: 2 } });
+  }
   const add = (it: ItemDef, slot: GearSlot, w: number) => {
     GEAR_ITEMS.push(it);
     GEAR_SLOT[it.id] = slot;
     GEAR_BY_TIER[t].push(it.id);
-    GEAR_RECIPES.push({ itemId: it.id, gold: v(8 * (t + 1) ** 2 * (0.5 + w * 2)), mats: { [m0]: v(4 + w * 20), [m1]: v(1 + w * 8), ...(t >= 3 && w >= 0.3 ? { [m2]: 1 } : {}) } });
+    const big = w >= 0.3 ? 2 : 1;
+    GEAR_RECIPES.push({ itemId: it.id, gold: v(8 * (t + 1) ** 2 * (0.5 + w * 2)), mats: { [m0]: v(4 + w * 20), [m1]: v(1 + w * 8), ...(t >= 3 && w >= 0.3 ? { [m2]: 1 } : {}),
+      ...(t >= COMPONENT_FROM ? { [componentId(NEEDS[crafterOf(it)], t)]: big } : {}), ...(t >= OIL_FROM ? { [componentId('alquimia', t)]: 1 } : {}) } });
   };
   const value = v(3 * (t + 1) ** 2);
   for (const a of ARMOR_ORDER) ARMOR_SLOTS.forEach((slot, i) => {

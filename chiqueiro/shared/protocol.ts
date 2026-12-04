@@ -69,6 +69,10 @@ export type ClientMsg =
   | { type: 'forge'; itemId: string }
   | { type: 'prof.learn'; prof: string }
   | { type: 'prof.drop'; prof: string }
+  | { type: 'auction.list' }
+  | { type: 'auction.sell'; invId: number; qty: number; price: number }
+  | { type: 'auction.buy'; id: number }
+  | { type: 'auction.cancel'; id: number }
   | { type: 'quest.take'; questId: string }
   | { type: 'quest.claim' }
   | { type: 'quest.drop' }
@@ -89,4 +93,8 @@ export type ServerMsg =
   | { type: 'chat'; id: number; text: string }
   | { type: 'login.code'; code: string }
   | { type: 'login.account'; platform: string; user: string }
+  | { type: 'auctions'; list: AuctionView[] }
   | { type: 'error'; message: string };
+
+/** Anúncio do Leilão: preço é pelo lote inteiro */
+export interface AuctionView { id: number; itemId: string; qty: number; price: number; seller: string; mine: boolean }

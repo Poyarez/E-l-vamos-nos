@@ -12,8 +12,12 @@ import { activeSkill, canLearn, NODE_BY_ID, respecCost, spentPoints, talentPoint
 import { CLASS_BY_ID } from '../shared/classes.ts';
 import { GATHER, GATHER_XP, gatherChance, PROF_LIMIT, PROF_REQ, PROF_XP, PROFESSIONS, profLevel, profOf, type ProfId } from '../shared/professions.ts';
 import { ARMOR_NAME, canWear } from '../shared/gear.ts';
-import type { Appearance, CharacterView, ClientMsg, HuntView, PresenceView, ServerMsg } from '../shared/protocol.ts';
+import type { Appearance, AuctionView, CharacterView, ClientMsg, HuntView, PresenceView, ServerMsg } from '../shared/protocol.ts';
 import type { Db, CharacterRow } from './db.ts';
+
+export const AUCTION_MAX_LISTINGS = 10, AUCTION_MAX_PRICE = 1_000_000;
+/** taxa de 5% sobre a venda: tira ouro da economia */
+export const auctionFee = (price: number) => Math.floor(price * 0.05);
 import type { LiveGate } from './livegate.ts';
 import type { ChatMsg } from './chat.ts';
 
@@ -204,6 +208,8 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
     else if (s.char?.rest) send(s.ws, { type: 'hunt.state', hunt: null, restUntil: s.char.rest.at });
   }
 
+  const auctions = (me: number): AuctionView[] => db.listAuctions().map((a) => ({ id: a.id, itemId: a.item_id, qty: a.qty, price: a.price, seller: a.seller, mine: a.seller_id === me }))
+    .filter((a) => ITEMS[a.itemId]); // item removido do jogo: some da lista
   function persist(c: LiveChar) { db.saveCharacter({ id: c.row.id, level: c.row.level, xp: c.row.xp, gold: c.row.gold, kills: c.row.kills }); }
 
   function endHunt(c: LiveChar, reason?: string) {
@@ -541,6 +547,51 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
         db.saveProfessions(c.row.id, c.professions);
         send(ws, { type: 'notice', text: msg.type === 'prof.learn' ? `${PROFESSIONS[p].icon} Você aprendeu ${PROFESSIONS[p].name}!` : `Você abandonou ${PROFESSIONS[p].name}. A prática se perdeu.` });
         return toChar(c, { type: 'character', character: view(c) });
+      }
+      case 'auction.list':
+        return send(ws, { type: 'auctions', list: auctions(c.row.id) });
+      case 'auction.sell': {
+        const { invId, qty, price } = msg;
+        if (!Number.isSafeInteger(qty) || !Number.isSafeInteger(price) || qty < 1 || price < 1 || price > AUCTION_MAX_PRICE) return fail(ws, 'Quantidade ou preço inválido.');
+        if (db.countAuctions(c.row.id) >= AUCTION_MAX_LISTINGS) return fail(ws, `No máximo ${AUCTION_MAX_LISTINGS} anúncios por porquinho.`);
+        const it = db.listInventory(c.row.id).find((i) => i.id === invId);
+        if (!it) return fail(ws, 'Item não encontrado.');
+        if (it.equipped) return fail(ws, 'Desequipe o item antes de anunciar.');
+        if (it.qty < qty) return fail(ws, `Você só tem ${it.qty}.`);
+        db.tx(() => { if (!db.consume(c.row.id, it.id, qty)) throw new Error('item'); db.addAuction(c.row.id, it.itemId, qty, price); });
+        send(ws, { type: 'notice', text: `⚖️ ${ITEMS[it.itemId].name}${qty > 1 ? ` ×${qty}` : ''} anunciado por ${price} de ouro.` });
+        toChar(c, { type: 'character', character: view(c) });
+        return send(ws, { type: 'auctions', list: auctions(c.row.id) });
+      }
+      case 'auction.buy':
+      case 'auction.cancel': {
+        if (!Number.isSafeInteger(msg.id)) return fail(ws, 'Anúncio inválido.');
+        const a = db.getAuction(msg.id);
+        if (!a) { send(ws, { type: 'auctions', list: auctions(c.row.id) }); return fail(ws, 'Esse anúncio já saiu do Leilão.'); }
+        const r = c.row;
+        if (msg.type === 'auction.cancel') {
+          if (a.seller_id !== r.id) return fail(ws, 'Esse anúncio não é seu.');
+          db.tx(() => { db.delAuction(a.id); db.addItem(r.id, a.item_id, a.qty); });
+        } else {
+          if (a.seller_id === r.id) return fail(ws, 'Esse anúncio é seu: cancele em vez de comprar.');
+          if (r.gold < a.price) return fail(ws, `Ouro insuficiente: custa ${a.price}.`);
+          const net = a.price - auctionFee(a.price), seller = chars.get(a.seller_id);
+          db.tx(() => {
+            db.delAuction(a.id);
+            r.gold -= a.price;
+            persist(c);
+            db.addItem(r.id, a.item_id, a.qty);
+            if (seller) { seller.row.gold += net; persist(seller); } else db.addGoldOffline(a.seller_id, net);
+          });
+          const name = `${ITEMS[a.item_id].name}${a.qty > 1 ? ` ×${a.qty}` : ''}`;
+          send(ws, { type: 'notice', text: `⚖️ Você comprou ${name} por ${a.price} de ouro.` });
+          if (seller) {
+            toChar(seller, { type: 'notice', text: `⚖️ ${r.name} comprou seu ${name}: +${net} de ouro (taxa do Leilão: ${auctionFee(a.price)}).` });
+            toChar(seller, { type: 'character', character: view(seller) });
+          }
+        }
+        toChar(c, { type: 'character', character: view(c) });
+        return send(ws, { type: 'auctions', list: auctions(r.id) });
       }
       case 'quest.take': {
         const def = QUEST_BY_ID[msg.questId];

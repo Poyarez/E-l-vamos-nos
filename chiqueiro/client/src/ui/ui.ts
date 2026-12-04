@@ -3,7 +3,7 @@ import type Phaser from 'phaser';
 import { CLASS_BY_ID } from '../../../shared/classes.ts';
 import { ITEMS, RARITY, RECIPES, SHOP, SLOT_NAME, slotOf, type Slot } from '../../../shared/items.ts';
 import { ARMOR_NAME, canWear } from '../../../shared/gear.ts';
-import type { CharacterView, GateView } from '../../../shared/protocol.ts';
+import type { AuctionView, CharacterView, GateView } from '../../../shared/protocol.ts';
 import { QUESTS, QUEST_BY_ID } from '../../../shared/quests.ts';
 import { TITLES, titleFor } from '../../../shared/titles.ts';
 import { respecCost, SKILL_RANK_BONUS, STAT_LABEL, TALENT_START, TALENTS, TIER_REQ, type TalentNode } from '../../../shared/talents.ts';
@@ -66,12 +66,14 @@ export function mountHud(opts: { menu: boolean }) {
       <button class="btn paper" data-a="char">🐷 <span class="label">Personagem</span></button>
       <button class="btn paper" data-a="inv">🎒 <span class="label">Inventário</span></button>
       <button class="btn paper" data-a="tal">🌳 <span class="label">Talentos</span></button>
+      <button class="btn paper" data-a="auc">⚖️ <span class="label">Leilão</span></button>
       <button class="btn paper" data-a="cred">📜 <span class="label">Créditos</span></button></div>`) : null;
   menu?.addEventListener('click', (e) => {
     const a = (e.target as HTMLElement).closest('button')?.dataset.a;
     if (a === 'char') characterPanel();
     if (a === 'inv') inventoryPanel();
     if (a === 'tal') talentsPanel();
+    if (a === 'auc') auctionPanel();
     if (a === 'cred') void creditsPanel();
   });
   const render = () => { renderCard(card, net.character); renderGate(gate, net.gate, net.devGate); };
@@ -286,6 +288,72 @@ export function shopPanel(npcHtml: string) {
   draw();
 }
 
+// ---------- leilão ----------
+/** Casa de Leilões: jogadores vendem entre si. Preço é pelo lote; 5% de taxa sai da venda. */
+export function auctionPanel() {
+  const body = panel('Casa de Leilões', '', 'Venda o que sua profissão faz e compre o que ela não faz. O preço é pelo lote inteiro; quem vende paga 5% de taxa. Até 10 anúncios por porquinho.');
+  body.closest('.panel')?.classList.add('wide');
+  let tab: 'buy' | 'sell' = 'buy', q = '', list: AuctionView[] = [];
+  const pick = { inv: 0, qty: 1, price: 0 };
+  const draw = () => {
+    const c = net.character;
+    if (!c) return;
+    const tabs = `<div class="ptabs" role="tablist"><button role="tab" class="ptab" data-tab="buy" aria-selected="${tab === 'buy'}">🛒 Comprar</button><button role="tab" class="ptab" data-tab="sell" aria-selected="${tab === 'sell'}">📦 Vender <small>(${list.filter((a) => a.mine).length}/10)</small></button></div>
+      <p class="shop-gold">Seu ouro: <b>🪙 ${c.gold}</b></p>`;
+    const line = (a: AuctionView) => {
+      const d = ITEMS[a.itemId], use = !cantUse(d, c.classId) && !!slotOf(d), p = d.prof as ProfId | undefined;
+      return `<div class="item"><span class="n">${iconOf(d)} ${esc(d.name)}${a.qty > 1 ? ` ×${a.qty}` : ''}</span>
+        <span class="r rar" style="color:${RARITY[d.rarity].color}">${RARITY[d.rarity].name}${itemStats(d) ? ` · ${esc(itemStats(d))}` : ''}${p ? ` · componente de ${PROFESSIONS[p].name}` : ''}</span>
+        <span class="d">${a.mine ? 'Seu anúncio' : `Vendido por <b>${esc(a.seller)}</b>`}${use ? ' · <span class="up">serve para você</span>' : ''}</span>
+        <span class="row"><b>🪙 ${a.price}</b>${a.qty > 1 ? ` <small>(${Math.round(a.price / a.qty)} cada)</small>` : ''}
+        ${a.mine ? `<button class="btn paper sm" data-cancel="${a.id}">Cancelar</button>` : `<button class="btn green sm" data-buy="${a.id}" ${c.gold >= a.price ? '' : 'disabled'}>Comprar</button>`}</span></div>`;
+    };
+    let html = tabs;
+    if (tab === 'buy') {
+      const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+      const shown = list.filter((a) => !a.mine && words.every((w) => ITEMS[a.itemId].name.toLowerCase().includes(w)));
+      html += `<input class="search" type="search" placeholder="Procurar (ex.: couro, gema, anel)" aria-label="Procurar no Leilão" value="${esc(q)}">
+        ${shown.length ? `<div class="inv">${shown.map(line).join('')}</div>` : `<p class="hint">${list.some((a) => !a.mine) ? 'Nada com esse nome.' : 'Ninguém anunciou nada ainda. Seja o primeiro!'}</p>`}`;
+    } else {
+      const bag = c.inventory.filter((i) => !i.equipped);
+      const it = bag.find((i) => i.id === pick.inv) ?? bag[0];
+      if (it && it.id !== pick.inv) { pick.inv = it.id; pick.qty = it.qty; pick.price = ITEMS[it.itemId].value * it.qty * 2; }
+      const mine = list.filter((a) => a.mine);
+      html += it ? `<div class="sellform"><label>Item <select data-f="inv">${bag.map((i) => `<option value="${i.id}" ${i.id === it.id ? 'selected' : ''}>${esc(ITEMS[i.itemId].name)}${i.qty > 1 ? ` (tem ${i.qty})` : ''}</option>`).join('')}</select></label>
+          <label>Quantidade <input type="number" data-f="qty" min="1" max="${it.qty}" value="${pick.qty}"></label>
+          <label>Preço do lote 🪙 <input type="number" data-f="price" min="1" value="${pick.price}"></label>
+          <button class="btn green" data-sell="1" ${mine.length >= 10 ? 'disabled' : ''}>Anunciar</button>
+          <small>Na loja ele vale ${ITEMS[it.itemId].value * pick.qty}. Você recebe ${pick.price - Math.floor(pick.price * 0.05)} se vender.</small></div>`
+        : '<p class="hint">Mochila vazia. Itens equipados não aparecem aqui.</p>';
+      html += `<h3>Seus anúncios</h3>${mine.length ? `<div class="inv">${mine.map(line).join('')}</div>` : '<p class="hint">Nenhum anúncio.</p>'}`;
+    }
+    body.innerHTML = html;
+  };
+  body.addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest('button');
+    if (!b || b.disabled) return;
+    if (b.dataset.tab) { tab = b.dataset.tab as typeof tab; draw(); }
+    if (b.dataset.buy) net.send({ type: 'auction.buy', id: Number(b.dataset.buy) });
+    if (b.dataset.cancel) net.send({ type: 'auction.cancel', id: Number(b.dataset.cancel) });
+    if (b.dataset.sell) net.send({ type: 'auction.sell', invId: pick.inv, qty: pick.qty, price: pick.price });
+  });
+  body.addEventListener('input', (e) => {
+    const t = e.target as HTMLInputElement;
+    if (t.classList.contains('search')) { q = t.value; draw(); body.querySelector<HTMLInputElement>('.search')?.focus(); return; }
+    const f = t.dataset.f;
+    if (f === 'inv') { pick.inv = -1; const it = net.character?.inventory.find((i) => i.id === Number(t.value)); if (it) { pick.inv = it.id; pick.qty = it.qty; pick.price = ITEMS[it.itemId].value * it.qty * 2; } draw(); }
+    if (f === 'qty') pick.qty = Math.max(1, Math.floor(Number(t.value) || 1));
+    if (f === 'price') pick.price = Math.max(1, Math.floor(Number(t.value) || 1));
+  });
+  // não redesenha enquanto a pessoa digita (a caçada manda atualizações o tempo todo)
+  const onChar = () => { if (!body.isConnected) { net.off('character', onChar); net.off('auctions', onList); } else if (!body.contains(document.activeElement) || !(document.activeElement instanceof HTMLInputElement || document.activeElement instanceof HTMLSelectElement)) draw(); };
+  const onList = (m: { list: AuctionView[] }) => { list = m.list; onChar(); };
+  net.on('character', onChar);
+  net.on('auctions', onList);
+  net.send({ type: 'auction.list' });
+  draw();
+}
+
 // ---------- ferraria ----------
 export function forgePanel(npcHtml: string) {
   const body = panel('Oficina de Profissões', '', `Cada porquinho aprende só ${PROF_LIMIT} profissões: escolha bem. Coleta dá materiais extras nas caçadas; as outras transformam materiais + ouro em itens.`);
@@ -311,7 +379,8 @@ export function forgePanel(npcHtml: string) {
       .sort((a, b) => mine(a) - mine(b) || PROF_REQ[ITEMS[a.itemId].rarity] - PROF_REQ[ITEMS[b.itemId].rarity]).map((r) => {
       const d = ITEMS[r.itemId], need = PROF_REQ[d.rarity], locked = !known(tab) || L < need;
       const ok = !locked && c.gold >= r.gold && Object.entries(r.mats).every(([id, n]) => have(id) >= n);
-      const mats = Object.entries(r.mats).map(([id, n]) => `<li class="${have(id) >= n ? 'ok' : 'no'}">${esc(ITEMS[id].name)} ${have(id)}/${n}</li>`).join('');
+      const from = (id: string) => { const p = ITEMS[id].prof as ProfId | undefined; return p && p !== tab ? ` <small title="Feito por ${PROFESSIONS[p].name}: compre no Leilão">⚖️ ${PROFESSIONS[p].name}</small>` : ''; };
+      const mats = Object.entries(r.mats).map(([id, n]) => `<li class="${have(id) >= n ? 'ok' : 'no'}">${esc(ITEMS[id].name)} ${have(id)}/${n}${from(id)}</li>`).join('');
       const bonus = itemStats(d);
       return `<div class="item${locked ? ' locked' : ''}"><span class="n">${esc(d.name)}</span><span class="r rar" style="color:${RARITY[d.rarity].color}">${RARITY[d.rarity].name}${bonus ? ` · ${bonus}` : ''}${d.heal ? ` · cura ${Math.round(d.heal * 100)}%` : ''}</span>
         <ul class="mats">${mats}<li class="${c.gold >= r.gold ? 'ok' : 'no'}">🪙 ${c.gold}/${r.gold}</li></ul>

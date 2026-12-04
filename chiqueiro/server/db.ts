@@ -55,6 +55,14 @@ const MIGRATIONS = [
   `ALTER TABLE characters ADD COLUMN talents TEXT NOT NULL DEFAULT '{}';
    ALTER TABLE characters ADD COLUMN skill TEXT;`,
   `ALTER TABLE characters ADD COLUMN professions TEXT NOT NULL DEFAULT '{}';`,
+  `CREATE TABLE auctions (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     seller_id INTEGER NOT NULL REFERENCES characters(id) ON DELETE CASCADE,
+     item_id TEXT NOT NULL,
+     qty INTEGER NOT NULL,
+     price INTEGER NOT NULL,
+     created_at TEXT NOT NULL DEFAULT (datetime('now'))
+   );`,
 ];
 
 export type Db = ReturnType<typeof openDb>;
@@ -96,6 +104,12 @@ export function openDb(path: string) {
     top: db.prepare('SELECT id, name, class_id, level, xp, kills FROM characters ORDER BY level DESC, xp DESC, id ASC LIMIT ?'),
     count: db.prepare('SELECT COUNT(*) AS n FROM characters'),
     gateLog: db.prepare('INSERT INTO livegate_log (platform, status, error) VALUES (?, ?, ?)'),
+    aucList: db.prepare('SELECT a.id, a.seller_id, c.name AS seller, a.item_id, a.qty, a.price FROM auctions a JOIN characters c ON c.id = a.seller_id ORDER BY a.id DESC LIMIT 300'),
+    aucGet: db.prepare('SELECT id, seller_id, item_id, qty, price FROM auctions WHERE id = ?'),
+    aucAdd: db.prepare('INSERT INTO auctions (seller_id, item_id, qty, price) VALUES (?, ?, ?, ?)'),
+    aucDel: db.prepare('DELETE FROM auctions WHERE id = ?'),
+    aucCount: db.prepare('SELECT COUNT(*) AS n FROM auctions WHERE seller_id = ?'),
+    addGold: db.prepare('UPDATE characters SET gold = gold + ? WHERE id = ?'),
   };
 
   function tx<T>(fn: () => T): T {
@@ -163,6 +177,13 @@ export function openDb(path: string) {
     setSetting: (key: string, value: string | null) => { if (value === null) q.delSetting.run(key); else q.setSetting.run(key, value); },
     top: (n: number) => q.top.all(n) as { id: number; name: string; class_id: ClassId; level: number; xp: number; kills: number }[],
     countCharacters: () => (q.count.get() as { n: number }).n,
+    listAuctions: () => (q.aucList.all() as { id: number; seller_id: number; seller: string; item_id: string; qty: number; price: number }[]),
+    getAuction: (id: number) => q.aucGet.get(id) as { id: number; seller_id: number; item_id: string; qty: number; price: number } | undefined,
+    addAuction: (seller: number, itemId: string, qty: number, price: number) => q.aucAdd.run(seller, itemId, qty, price),
+    delAuction: (id: number) => q.aucDel.run(id),
+    countAuctions: (seller: number) => (q.aucCount.get(seller) as { n: number }).n,
+    /** ouro para quem não está carregado na memória (vendedor offline) */
+    addGoldOffline: (id: number, n: number) => q.addGold.run(n, id),
     close: () => db.close(),
   };
 }

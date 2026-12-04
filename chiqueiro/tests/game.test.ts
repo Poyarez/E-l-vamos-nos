@@ -343,3 +343,69 @@ test('itens de build: relíquia só da própria classe, bônus entram nos atribu
   assert.ok(after.activeSkill.power > before.activeSkill.power, 'e poder de habilidade');
   assert.equal(ITEMS.reliquia_mago_fogo.kind, 'amuleto');
 });
+
+test('leilão: anunciar, comprar com taxa (vendedor online e offline) e cancelar', () => {
+  const db = openDb(':memory:');
+  const game = createGame({ db, gate: new LiveGate([]), rng: seededRng(1), log: () => {} });
+  const join = (token: string, name: string) => {
+    const w = fakeWs(); game.connect(w.ws);
+    w.msg({ type: 'hello', token }); w.msg({ type: 'create', name, classId: 'guerreiro', appearance: { skin: 0, eyes: 0 } });
+    return w;
+  };
+  const err = (w: ReturnType<typeof fakeWs>) => (w.inbox.filter((m) => m.type === 'error').at(-1) as { message: string }).message;
+  const chr = (w: ReturnType<typeof fakeWs>) => (w.inbox.filter((m) => m.type === 'character' || m.type === 'welcome').at(-1) as Extract<ServerMsg, { type: 'character' }>).character;
+  const list = (w: ReturnType<typeof fakeWs>) => (w.inbox.filter((m) => m.type === 'auctions').at(-1) as Extract<ServerMsg, { type: 'auctions' }>).list;
+  const s = join('token-do-vendedor-1234567890', 'Vendedor');
+  const b = join('token-do-comprador-123456789', 'Comprador');
+  s.close(); b.close();
+  db.raw.exec(`UPDATE characters SET gold = 100`);
+  db.addItem(1, 'comp_couraria_2', 3);
+  const s2 = fakeWs(); game.connect(s2.ws); s2.msg({ type: 'hello', token: 'token-do-vendedor-1234567890' });
+  const b2 = fakeWs(); game.connect(b2.ws); b2.msg({ type: 'hello', token: 'token-do-comprador-123456789' });
+  const stack = chr(s2).inventory.find((i) => i.itemId === 'comp_couraria_2')!;
+  s2.msg({ type: 'auction.sell', invId: stack.id, qty: 5, price: 40 });
+  assert.match(err(s2), /só tem 3/);
+  s2.msg({ type: 'auction.sell', invId: stack.id, qty: 2, price: 0 });
+  assert.match(err(s2), /inválido/);
+  s2.msg({ type: 'auction.sell', invId: stack.id, qty: 2, price: 40 });
+  assert.equal(chr(s2).inventory.find((i) => i.itemId === 'comp_couraria_2')?.qty, 1);
+  const [ad] = list(s2);
+  assert.deepEqual({ ...ad, id: 0 }, { id: 0, itemId: 'comp_couraria_2', qty: 2, price: 40, seller: 'Vendedor', mine: true });
+  s2.msg({ type: 'auction.buy', id: ad.id });
+  assert.match(err(s2), /é seu/);
+  b2.msg({ type: 'auction.buy', id: ad.id });
+  assert.equal(chr(b2).gold, 60);
+  assert.equal(chr(b2).inventory.find((i) => i.itemId === 'comp_couraria_2')?.qty, 2);
+  assert.equal(chr(s2).gold, 100 + 40 - 2, 'vendedor online recebe menos 5% de taxa');
+  b2.msg({ type: 'auction.buy', id: ad.id });
+  assert.match(err(b2), /já saiu/);
+  // vendedor offline recebe no banco
+  const left = chr(s2).inventory.find((i) => i.itemId === 'comp_couraria_2')!;
+  s2.msg({ type: 'auction.sell', invId: left.id, qty: 1, price: 20 });
+  const ad2 = list(s2)[0];
+  s2.close();
+  b2.msg({ type: 'auction.buy', id: ad2.id });
+  assert.equal(db.findById(1)!.gold, 138 + 19);
+  // cancelar devolve o item
+  const mine = chr(b2).inventory.find((i) => i.itemId === 'comp_couraria_2')!;
+  b2.msg({ type: 'auction.sell', invId: mine.id, qty: 3, price: 99 });
+  const ad3 = list(b2)[0];
+  b2.msg({ type: 'auction.cancel', id: ad3.id });
+  assert.equal(chr(b2).inventory.find((i) => i.itemId === 'comp_couraria_2')?.qty, 3);
+  assert.equal(list(b2).length, 0);
+  db.close();
+});
+
+test('profissões se completam: peças altas pedem componente de outra profissão', async () => {
+  const { RECIPES, ITEMS } = await import('../shared/items.ts');
+  const { profOf } = await import('../shared/professions.ts');
+  const { GEAR_BY_TIER } = await import('../shared/gear.ts');
+  for (const id of [...GEAR_BY_TIER[2], ...GEAR_BY_TIER[5]]) {
+    const r = RECIPES.find((x) => x.itemId === id)!, me = profOf(ITEMS[id]);
+    const comps = Object.keys(r.mats).filter((m) => m.startsWith('comp_'));
+    assert.ok(comps.length >= 1, `${id} sem componente`);
+    for (const m of comps) assert.notEqual(profOf(ITEMS[m]), me, `${id} pede componente da própria profissão`);
+  }
+  assert.ok(Object.keys(RECIPES.find((x) => x.itemId === GEAR_BY_TIER[5][0])!.mats).includes('comp_alquimia_5'));
+  assert.ok(!Object.keys(RECIPES.find((x) => x.itemId === GEAR_BY_TIER[1][0])!.mats).some((m) => m.startsWith('comp_')), 'começo continua sozinho');
+});

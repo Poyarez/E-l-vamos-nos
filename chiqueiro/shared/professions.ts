@@ -30,6 +30,7 @@ export const PROF_REQ: Record<Rarity, number> = { comum: 1, incomum: 2, raro: 4,
 export const PROF_XP: Record<Rarity, number> = { comum: 10, incomum: 25, raro: 60, epico: 150, lendario: 300 };
 
 export function profOf(it: ItemDef): ProfId {
+  if (it.prof) return it.prof as ProfId;
   if (it.kind === 'amuleto') return 'joalheria';
   if (it.kind === 'consumivel') return 'alquimia';
   if (it.armor === 'couro') return 'couraria';
