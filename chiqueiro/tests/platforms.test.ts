@@ -117,3 +117,9 @@ test('painel admin: senha, chave manual liga o mundo, aviso vai ao mural; overla
     assert.equal((await fetch(base + '/%E0%A4%A')).status, 404, 'URL malformada não derruba o servidor');
   } finally { await srv.close(); }
 });
+
+test('configurar-pc: mergeEnv troca e acrescenta chaves sem apagar o resto', async () => {
+  const { mergeEnv } = await import('../tools/configurar-pc.mjs');
+  const out = mergeEnv('# senha\nADMIN_TOKEN=abc123456789\nTWITCH_CLIENT_ID=\nPORT=8787', { TWITCH_CLIENT_ID: 'id1', KICK_CLIENT_ID: 'k1', KICK_CHANNEL: undefined });
+  assert.equal(out, '# senha\nADMIN_TOKEN=abc123456789\nTWITCH_CLIENT_ID=id1\nPORT=8787\nKICK_CLIENT_ID=k1');
+});

@@ -13,6 +13,16 @@ Guia para rodar o jogo **no seu PC** durante a live, com um link público para o
    - Sem esse zip, o jogo funciona com os porquinhos LPC.
    - Para gerar você mesmo: extraia o bundle em `chiqueiro/vendor/cute_fantasy/`, instale o Python e rode `pip install pillow numpy` e `python tools/build_cf_pigs.py`.
 
+## Atalho: Twitch, Kick e OBS de uma vez (`configurar-pc.bat`)
+
+Se você já tem o **POY LIVE** no PC (`Desktop\POY LIVE\sistema\config.json` com o bloco `login` preenchido):
+1. Abra o **OBS** e ligue **Ferramentas → Configurações do servidor WebSocket → Ativar servidor WebSocket**.
+2. Dê dois cliques em **`configurar-pc.bat`**. Ele:
+   - copia o Client ID e o Client Secret da Twitch e da Kick do POY LIVE para o `.env` do jogo (sem mostrar na tela);
+   - cria na cena atual do OBS a fonte de navegador **🐷 Chiqueiro RPG (overlay)** (`http://localhost:8787/overlay.html`, 1920×1080).
+3. Se o POY LIVE estiver em outra pasta, arraste o `config.json` dele em cima do `configurar-pc.bat`.
+4. Rodar de novo não duplica a fonte.
+
 ## Antes de cada live
 
 1. Abra a pasta `chiqueiro` e dê dois cliques em **`iniciar-live.bat`** (no Mac/Linux: `./iniciar-live.sh`).

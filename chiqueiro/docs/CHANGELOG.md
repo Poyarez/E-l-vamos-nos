@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.8.1 — 2026-12-04
+- `configurar-pc.bat`: copia as chaves da Twitch e da Kick do POY LIVE para o `.env` e cria a fonte do overlay no OBS pela WebSocket do OBS. 31 testes.
+
 ## 0.8.0 — 2026-12-03 (conteúdo para o mês)
 - **Progressão mais longa:** a curva de XP passou de `60·N^1,55` para `100·N^2,3`. Pela simulação: nível 5 na 1ª hora, nível 10 em ~2–4 h de live, nível 30 em ~20–30 h e nível 60 em ~100 h. As recompensas de XP das missões acompanham a curva. Ninguém perde nível.
 - **Fortaleza dos Porcos Sombrios** (nível 15+): Caveira Sombria, Olho Vigia, Alma Penada e o chefe **Ciclope Demônio**.
