@@ -72,6 +72,8 @@ const MIGRATIONS = [
      participants TEXT NOT NULL
    );`,
   `ALTER TABLE characters ADD COLUMN feats TEXT NOT NULL DEFAULT '{}';`,
+  `ALTER TABLE inventory ADD COLUMN plus INTEGER NOT NULL DEFAULT 0;
+   ALTER TABLE auctions ADD COLUMN plus INTEGER NOT NULL DEFAULT 0;`,
 ];
 
 export type Db = ReturnType<typeof openDb>;
@@ -99,10 +101,11 @@ export function openDb(path: string) {
     insert: db.prepare(`INSERT INTO characters (platform, platform_user_id, name, name_key, class_id, appearance)
                         VALUES (?, ?, ?, ?, ?, ?)`),
     save: db.prepare(`UPDATE characters SET level = ?, xp = ?, gold = ?, kills = ?, updated_at = datetime('now') WHERE id = ?`),
-    inv: db.prepare('SELECT id, item_id, qty, equipped FROM inventory WHERE character_id = ? ORDER BY id'),
+    inv: db.prepare('SELECT id, item_id, qty, equipped, plus FROM inventory WHERE character_id = ? ORDER BY id'),
+    invSetPlus: db.prepare('UPDATE inventory SET plus = ? WHERE id = ?'),
     invStack: db.prepare('SELECT id FROM inventory WHERE character_id = ? AND item_id = ? AND equipped = 0'),
     invAddQty: db.prepare('UPDATE inventory SET qty = qty + ? WHERE id = ?'),
-    invInsert: db.prepare('INSERT INTO inventory (character_id, item_id, qty) VALUES (?, ?, ?)'),
+    invInsert: db.prepare('INSERT INTO inventory (character_id, item_id, qty, plus) VALUES (?, ?, ?, ?)'),
     invDelete: db.prepare('DELETE FROM inventory WHERE id = ?'),
     invSetEquipped: db.prepare('UPDATE inventory SET equipped = ? WHERE id = ?'),
     questGet: db.prepare('SELECT quest_id, progress FROM quests WHERE character_id = ?'),
@@ -114,9 +117,9 @@ export function openDb(path: string) {
     top: db.prepare('SELECT id, name, class_id, level, xp, kills FROM characters ORDER BY level DESC, xp DESC, id ASC LIMIT ?'),
     count: db.prepare('SELECT COUNT(*) AS n FROM characters'),
     gateLog: db.prepare('INSERT INTO livegate_log (platform, status, error) VALUES (?, ?, ?)'),
-    aucList: db.prepare('SELECT a.id, a.seller_id, c.name AS seller, a.item_id, a.qty, a.price FROM auctions a JOIN characters c ON c.id = a.seller_id ORDER BY a.id DESC LIMIT 300'),
-    aucGet: db.prepare('SELECT id, seller_id, item_id, qty, price FROM auctions WHERE id = ?'),
-    aucAdd: db.prepare('INSERT INTO auctions (seller_id, item_id, qty, price) VALUES (?, ?, ?, ?)'),
+    aucList: db.prepare('SELECT a.id, a.seller_id, c.name AS seller, a.item_id, a.qty, a.price, a.plus FROM auctions a JOIN characters c ON c.id = a.seller_id ORDER BY a.id DESC LIMIT 300'),
+    aucGet: db.prepare('SELECT id, seller_id, item_id, qty, price, plus FROM auctions WHERE id = ?'),
+    aucAdd: db.prepare('INSERT INTO auctions (seller_id, item_id, qty, price, plus) VALUES (?, ?, ?, ?, ?)'),
     aucDel: db.prepare('DELETE FROM auctions WHERE id = ?'),
     aucCount: db.prepare('SELECT COUNT(*) AS n FROM auctions WHERE seller_id = ?'),
     addGold: db.prepare('UPDATE characters SET gold = gold + ? WHERE id = ?'),
@@ -130,20 +133,20 @@ export function openDb(path: string) {
   }
 
   function listInventory(charId: number): InventoryItem[] {
-    return (q.inv.all(charId) as { id: number; item_id: string; qty: number; equipped: number }[])
-      .map((r) => ({ id: r.id, itemId: r.item_id, qty: r.qty, equipped: r.equipped === 1 }));
+    return (q.inv.all(charId) as { id: number; item_id: string; qty: number; equipped: number; plus: number }[])
+      .map((r) => ({ id: r.id, itemId: r.item_id, qty: r.qty, equipped: r.equipped === 1, plus: r.plus }));
   }
 
-  function addItem(charId: number, itemId: string, qty = 1) {
+  function addItem(charId: number, itemId: string, qty = 1, plus = 0) {
     const def = ITEMS[itemId];
     if (!def) throw new Error(`item desconhecido: ${itemId}`);
     if (slotOf(def)) {
-      for (let i = 0; i < qty; i++) q.invInsert.run(charId, itemId, 1);
+      for (let i = 0; i < qty; i++) q.invInsert.run(charId, itemId, 1, plus);
       return;
     }
     const row = q.invStack.get(charId, itemId) as { id: number } | undefined;
     if (row) q.invAddQty.run(qty, row.id);
-    else q.invInsert.run(charId, itemId, qty);
+    else q.invInsert.run(charId, itemId, qty, 0);
   }
 
   return {
@@ -178,6 +181,7 @@ export function openDb(path: string) {
       return true;
     },
     setEquipped: (invId: number, on: boolean) => q.invSetEquipped.run(on ? 1 : 0, invId),
+    setPlus: (invId: number, plus: number) => q.invSetPlus.run(plus, invId),
     logGate: (platform: string, status: string, error: string | null) => q.gateLog.run(platform, status, error),
     getQuest: (charId: number) => {
       const r = q.questGet.get(charId) as { quest_id: string; progress: number } | undefined;
@@ -190,9 +194,9 @@ export function openDb(path: string) {
     setSetting: (key: string, value: string | null) => { if (value === null) q.delSetting.run(key); else q.setSetting.run(key, value); },
     top: (n: number) => q.top.all(n) as { id: number; name: string; class_id: ClassId; level: number; xp: number; kills: number }[],
     countCharacters: () => (q.count.get() as { n: number }).n,
-    listAuctions: () => (q.aucList.all() as { id: number; seller_id: number; seller: string; item_id: string; qty: number; price: number }[]),
-    getAuction: (id: number) => q.aucGet.get(id) as { id: number; seller_id: number; item_id: string; qty: number; price: number } | undefined,
-    addAuction: (seller: number, itemId: string, qty: number, price: number) => q.aucAdd.run(seller, itemId, qty, price),
+    listAuctions: () => (q.aucList.all() as { id: number; seller_id: number; seller: string; item_id: string; qty: number; price: number; plus: number }[]),
+    getAuction: (id: number) => q.aucGet.get(id) as { id: number; seller_id: number; item_id: string; qty: number; price: number; plus: number } | undefined,
+    addAuction: (seller: number, itemId: string, qty: number, price: number, plus = 0) => q.aucAdd.run(seller, itemId, qty, price, plus),
     delAuction: (id: number) => q.aucDel.run(id),
     countAuctions: (seller: number) => (q.aucCount.get(seller) as { n: number }).n,
     /** ouro para quem não está carregado na memória (vendedor offline) */

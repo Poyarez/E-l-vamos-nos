@@ -6,6 +6,7 @@ import { ARMOR_NAME, canWear } from '../../../shared/gear.ts';
 import type { AuctionView, CharacterView, GateView, RaidRecord, RaidView } from '../../../shared/protocol.ts';
 import { REGION_BY_ID } from '../../../shared/world.ts';
 import { ACHIEVEMENTS, STAT_NAME } from '../../../shared/achievements.ts';
+import { plusStat, UPGRADE_CHANCE, UPGRADE_MAX, upgradeCost } from '../../../shared/upgrade.ts';
 import { QUESTS, QUEST_BY_ID } from '../../../shared/quests.ts';
 import { TITLES, titleFor } from '../../../shared/titles.ts';
 import { respecCost, SKILL_RANK_BONUS, STAT_LABEL, TALENT_START, TALENTS, TIER_REQ, type TalentNode } from '../../../shared/talents.ts';
@@ -187,8 +188,9 @@ export function inventoryPanel() {
     const cls = CLASS_BY_ID[c.classId];
     const slotBox = (slot: Slot) => {
       const id = c.equipped[slot], d = id ? ITEMS[id] : null;
+      const p = c.inventory.find((i) => i.equipped && i.itemId === id)?.plus ?? 0;
       return `<button class="slot ${slot}" ${d ? `data-un="${slot}"` : 'disabled'} style="${d ? `border-color:${RARITY[d.rarity].color}` : ''}" title="${esc(d ? `${d.name}: ${itemStats(d)} (toque para tirar)` : `${SLOT_NAME[slot]} vazio`)}">
-        <span class="ic">${d ? iconOf(d) : `<span class="ghost">${ICON[slot]}</span>`}</span><span class="sn">${esc(SLOT_NAME[slot])}</span></button>`;
+        <span class="ic">${d ? iconOf(d) : `<span class="ghost">${ICON[slot]}</span>`}</span><span class="sn">${esc(SLOT_NAME[slot])}</span>${p ? `<span class="plus">+${p}</span>` : ''}</button>`;
     };
     const st = c.stats;
     const row = (k: string, v: string, good = false) => `<div class="srow"><span>${k}</span><b${good ? ' class="up"' : ''}>${v}</b></div>`;
@@ -199,11 +201,16 @@ export function inventoryPanel() {
       const d = ITEMS[pick.itemId], slot = slotOf(d), wrong = cantUse(d, c.classId);
       const cur = slot && c.equipped[slot] ? ITEMS[c.equipped[slot]!] : null;
       const diff = (a = 0, b = 0, n: string) => (a - b ? `<span class="${a > b ? 'up' : 'down'}">${a > b ? '+' : ''}${a - b} ${n}</span>` : '');
-      const cmp = slot && !wrong ? [diff(d.atk, cur?.atk, 'ataque'), diff(d.def, cur?.def, 'defesa')].filter(Boolean).join(' · ') : '';
-      return `<div class="pick" style="border-color:${RARITY[d.rarity].color}"><b>${iconOf(d)} ${esc(d.name)}${pick.qty > 1 ? ` ×${pick.qty}` : ''}</b>
+      const curP = c.inventory.find((i) => i.equipped && slot && i.itemId === c.equipped[slot])?.plus ?? 0;
+      const tot = (base = 0, p = 0) => base + plusStat(base, p);
+      const cmp = slot && !wrong ? [diff(tot(d.atk, pick.plus), tot(cur?.atk, curP), 'ataque'), diff(tot(d.def, pick.plus), tot(cur?.def, curP), 'defesa')].filter(Boolean).join(' · ') : '';
+      const up = slot && pick.plus < UPGRADE_MAX ? `<button class="btn paper" data-up="${pick.id}" ${c.gold >= upgradeCost(d, pick.plus) ? '' : 'disabled'}>🔨 Aprimorar para +${pick.plus + 1} · 🪙 ${upgradeCost(d, pick.plus)} · ${Math.round(UPGRADE_CHANCE[pick.plus] * 100)}% de chance</button>` : '';
+      return `<div class="pick" style="border-color:${RARITY[d.rarity].color}"><b>${iconOf(d)} ${esc(d.name)}${pick.plus ? ` +${pick.plus}` : ''}${pick.qty > 1 ? ` ×${pick.qty}` : ''}</b>
         <span class="rar" style="color:${RARITY[d.rarity].color}">${RARITY[d.rarity].name}${itemStats(d) ? ` · ${esc(itemStats(d))}` : ''}</span>
         <span class="d">${esc(d.description)}</span>
         ${cmp ? `<span class="cmp">Comparado com ${esc(cur ? cur.name : 'nada equipado')}: ${cmp}</span>` : ''}
+        ${pick.plus ? `<span class="up">Aprimorado: +${plusStat(d.atk, pick.plus) || plusStat(d.def, pick.plus)} ${d.atk ? 'ataque' : 'defesa'}</span>` : ''}
+        ${up}
         ${wrong ? `<span class="down">${d.armor && !canWear(c.classId, d.armor) ? `Sua classe não veste ${ARMOR_NAME[d.armor].toLowerCase()}.` : 'Sua classe não pode usar.'}</span>` : slot ? `<button class="btn green" data-eq="${pick.id}">Equipar ${SLOT_NAME[slot].toLowerCase()}</button>` : ''}</div>`;
     })();
     const img = game ? portrait(game, c.classId, c.appearance.skin) : null;
@@ -226,7 +233,7 @@ export function inventoryPanel() {
     <h3 class="bagh">Mochila <small>(${bag.length})</small></h3>
     ${bag.length ? `<div class="bag">${bag.map((i) => { const d = ITEMS[i.itemId]; const wrong = cantUse(d, c.classId);
       return `<button class="cell ${i.id === sel ? 'on' : ''} ${wrong ? 'no' : ''}" data-sel="${i.id}" style="border-color:${RARITY[d.rarity].color}" title="${esc(d.name)}" aria-label="${esc(d.name)}${i.qty > 1 ? ` ×${i.qty}` : ''}">
-        <span class="ic">${iconOf(d)}</span>${i.qty > 1 ? `<span class="q">${i.qty}</span>` : ''}${slotOf(d) && !wrong ? '<span class="eqd">E</span>' : ''}</button>`; }).join('')}</div>` : '<p class="hint">Sua mochila está vazia. Vá caçar!</p>'}
+        <span class="ic">${iconOf(d)}</span>${i.plus ? `<span class="plus">+${i.plus}</span>` : ''}${i.qty > 1 ? `<span class="q">${i.qty}</span>` : ''}${slotOf(d) && !wrong ? '<span class="eqd">E</span>' : ''}</button>`; }).join('')}</div>` : '<p class="hint">Sua mochila está vazia. Vá caçar!</p>'}
     ${detail}`;
   };
   body.addEventListener('click', (e) => {
@@ -234,6 +241,7 @@ export function inventoryPanel() {
     if (!b) return;
     if (b.dataset.sel) { sel = Number(b.dataset.sel); draw(); }
     if (b.dataset.eq) { net.send({ type: 'equip', invId: Number(b.dataset.eq) }); sel = null; }
+    if (b.dataset.up && !b.disabled) net.send({ type: 'upgrade', invId: Number(b.dataset.up) });
     if (b.dataset.un) net.send({ type: 'unequip', slot: b.dataset.un as Slot });
   });
   const onChar = () => { if (body.isConnected) draw(); else net.off('character', onChar); };
@@ -382,7 +390,7 @@ export function auctionPanel() {
       <p class="shop-gold">Seu ouro: <b>🪙 ${c.gold}</b></p>`;
     const line = (a: AuctionView) => {
       const d = ITEMS[a.itemId], use = !cantUse(d, c.classId) && !!slotOf(d), p = d.prof as ProfId | undefined;
-      return `<div class="item"><span class="n">${iconOf(d)} ${esc(d.name)}${a.qty > 1 ? ` ×${a.qty}` : ''}</span>
+      return `<div class="item"><span class="n">${iconOf(d)} ${esc(d.name)}${a.plus ? ` +${a.plus}` : ''}${a.qty > 1 ? ` ×${a.qty}` : ''}</span>
         <span class="r rar" style="color:${RARITY[d.rarity].color}">${RARITY[d.rarity].name}${itemStats(d) ? ` · ${esc(itemStats(d))}` : ''}${p ? ` · componente de ${PROFESSIONS[p].name}` : ''}</span>
         <span class="d">${a.mine ? 'Seu anúncio' : `Vendido por <b>${esc(a.seller)}</b>`}${use ? ' · <span class="up">serve para você</span>' : ''}</span>
         <span class="row"><b>🪙 ${a.price}</b>${a.qty > 1 ? ` <small>(${Math.round(a.price / a.qty)} cada)</small>` : ''}

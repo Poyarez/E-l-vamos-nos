@@ -13,6 +13,7 @@ import { CLASS_BY_ID } from '../shared/classes.ts';
 import { GATHER, GATHER_XP, gatherChance, PROF_LIMIT, PROF_REQ, PROF_XP, PROFESSIONS, profLevel, profOf, type ProfId } from '../shared/professions.ts';
 import { ARMOR_NAME, canWear, GEAR_TIERS } from '../shared/gear.ts';
 import { newlyDone, type FeatStat, type Feats } from '../shared/achievements.ts';
+import { UPGRADE_CHANCE, UPGRADE_MAX, upgradeCost } from '../shared/upgrade.ts';
 import { gearDrop } from '../shared/hunt.ts';
 import type { Appearance, AuctionView, CharacterView, ClientMsg, HuntView, PartyMember, PresenceView, RaidView, ServerMsg } from '../shared/protocol.ts';
 import type { Db, CharacterRow } from './db.ts';
@@ -190,7 +191,12 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
     return eq;
   }
 
-  const statsOf = (c: LiveChar) => statsFor(c.row.class_id, c.row.level, equippedOf(c.row.id), c.talents);
+  function plusOf(charId: number) {
+    const p: Partial<Record<Slot, number>> = {};
+    for (const it of db.listInventory(charId)) if (it.equipped && it.plus) p[slotOf(ITEMS[it.itemId])!] = it.plus;
+    return p;
+  }
+  const statsOf = (c: LiveChar) => statsFor(c.row.class_id, c.row.level, equippedOf(c.row.id), c.talents, plusOf(c.row.id));
   const skillOf = (c: LiveChar) => activeSkill(CLASS_BY_ID[c.row.class_id].skill, c.talents, c.row.skill, Object.values(equippedOf(c.row.id)).map((id) => (id ? ITEMS[id]?.bonus ?? {} : {})));
 
   /** Talentos mudaram: grava e, se estiver caçando, a caçada já usa os novos atributos e a nova habilidade. */
@@ -209,7 +215,7 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
   function view(c: LiveChar): CharacterView {
     const r = c.row;
     const equipped = equippedOf(r.id);
-    const s = statsFor(r.class_id, r.level, equipped, c.talents);
+    const s = statsFor(r.class_id, r.level, equipped, c.talents, plusOf(r.id));
     return {
       id: r.id, name: r.name, classId: r.class_id, appearance: c.appearance, platform: r.platform,
       level: r.level, xp: r.xp, xpToNext: xpToNext(r.level), gold: r.gold, kills: r.kills,
@@ -311,7 +317,7 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
     else if (s.char?.rest) send(s.ws, { type: 'hunt.state', hunt: null, restUntil: s.char.rest.at });
   }
 
-  const auctions = (me: number): AuctionView[] => db.listAuctions().map((a) => ({ id: a.id, itemId: a.item_id, qty: a.qty, price: a.price, seller: a.seller, mine: a.seller_id === me }))
+  const auctions = (me: number): AuctionView[] => db.listAuctions().map((a) => ({ id: a.id, itemId: a.item_id, qty: a.qty, price: a.price, seller: a.seller, mine: a.seller_id === me, plus: a.plus }))
     .filter((a) => ITEMS[a.itemId]); // item removido do jogo: some da lista
   function persist(c: LiveChar) { db.saveCharacter({ id: c.row.id, level: c.row.level, xp: c.row.xp, gold: c.row.gold, kills: c.row.kills }); }
 
@@ -734,6 +740,20 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
         return leaveParty(c.row.id);
       case 'raid.history':
         return send(ws, { type: 'raid.history', list: db.raidHistory(10) });
+      case 'upgrade': {
+        if (c.hunt) return fail(ws, 'Aprimore na vila, com a Ferreira Brasa.');
+        const it = db.listInventory(c.row.id).find((i) => i.id === msg.invId);
+        if (!it || !slotOf(ITEMS[it.itemId])) return fail(ws, 'Só equipamentos podem ser aprimorados.');
+        if (it.plus >= UPGRADE_MAX) return fail(ws, `Já está no máximo (+${UPGRADE_MAX}).`);
+        const d = ITEMS[it.itemId], cost = upgradeCost(d, it.plus);
+        if (c.row.gold < cost) return fail(ws, `Ouro insuficiente: custa ${cost}.`);
+        c.row.gold -= cost; // o ouro sai da economia, dando certo ou não
+        const ok = rng() < UPGRADE_CHANCE[it.plus];
+        db.tx(() => { persist(c); if (ok) db.setPlus(it.id, it.plus + 1); });
+        send(ws, { type: 'notice', text: ok ? `🔨 ${d.name} agora é +${it.plus + 1}!` : `💥 O aprimoramento falhou. ${d.name} continua +${it.plus} (o ouro foi embora).` });
+        if (ok && it.plus + 1 >= 4) announce('loot', `${c.row.name} aprimorou ${d.name} para +${it.plus + 1}!`);
+        return toChar(c, { type: 'character', character: view(c) });
+      }
       case 'auction.list':
         return send(ws, { type: 'auctions', list: auctions(c.row.id) });
       case 'auction.sell': {
@@ -744,7 +764,7 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
         if (!it) return fail(ws, 'Item não encontrado.');
         if (it.equipped) return fail(ws, 'Desequipe o item antes de anunciar.');
         if (it.qty < qty) return fail(ws, `Você só tem ${it.qty}.`);
-        db.tx(() => { if (!db.consume(c.row.id, it.id, qty)) throw new Error('item'); db.addAuction(c.row.id, it.itemId, qty, price); });
+        db.tx(() => { if (!db.consume(c.row.id, it.id, qty)) throw new Error('item'); db.addAuction(c.row.id, it.itemId, qty, price, it.plus); });
         send(ws, { type: 'notice', text: `⚖️ ${ITEMS[it.itemId].name}${qty > 1 ? ` ×${qty}` : ''} anunciado por ${price} de ouro.` });
         toChar(c, { type: 'character', character: view(c) });
         return send(ws, { type: 'auctions', list: auctions(c.row.id) });
@@ -757,7 +777,7 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
         const r = c.row;
         if (msg.type === 'auction.cancel') {
           if (a.seller_id !== r.id) return fail(ws, 'Esse anúncio não é seu.');
-          db.tx(() => { db.delAuction(a.id); db.addItem(r.id, a.item_id, a.qty); });
+          db.tx(() => { db.delAuction(a.id); db.addItem(r.id, a.item_id, a.qty, a.plus); });
         } else {
           if (a.seller_id === r.id) return fail(ws, 'Esse anúncio é seu: cancele em vez de comprar.');
           if (r.gold < a.price) return fail(ws, `Ouro insuficiente: custa ${a.price}.`);
@@ -766,7 +786,7 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
             db.delAuction(a.id);
             r.gold -= a.price;
             persist(c);
-            db.addItem(r.id, a.item_id, a.qty);
+            db.addItem(r.id, a.item_id, a.qty, a.plus);
             if (seller) { seller.row.gold += net; persist(seller); } else db.addGoldOffline(a.seller_id, net);
           });
           bump(a.seller_id, 'sold');

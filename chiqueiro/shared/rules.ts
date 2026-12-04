@@ -1,4 +1,5 @@
 // Regras puras do jogo: progressão, atributos, dano e saque. Sem I/O, para rodar no servidor e nos testes.
+import { plusStat } from './upgrade.ts';
 import { CLASS_BY_ID, type ClassId } from './classes.ts';
 import { ITEMS, type Slot } from './items.ts';
 import type { LootEntry } from './world.ts';
@@ -46,16 +47,16 @@ export interface Stats {
   leech: number; dodge: number; regen: number; goldMul: number; xpMul: number;
 }
 
-export function statsFor(classId: ClassId, level: number, equipped: Partial<Record<Slot, string>> = {}, talents: Talents = {}): Stats {
+export function statsFor(classId: ClassId, level: number, equipped: Partial<Record<Slot, string>> = {}, talents: Talents = {}, plus: Partial<Record<Slot, number>> = {}): Stats {
   const c = CLASS_BY_ID[classId];
   const l = level - 1;
   const t = talentBonus(talents, Object.values(equipped).map((id) => (id ? ITEMS[id]?.bonus ?? {} : {})));
   let atk = c.base.atk + c.perLevel.atk * l;
   let def = c.base.def + c.perLevel.def * l;
-  for (const itemId of Object.values(equipped)) {
+  for (const [slot, itemId] of Object.entries(equipped) as [Slot, string | undefined][]) {
     const it = itemId ? ITEMS[itemId] : undefined;
-    atk += it?.atk ?? 0;
-    def += it?.def ?? 0;
+    atk += (it?.atk ?? 0) + plusStat(it?.atk, plus[slot]);
+    def += (it?.def ?? 0) + plusStat(it?.def, plus[slot]);
   }
   return {
     maxHp: Math.round((c.base.hp + c.perLevel.hp * l) * (1 + t.hp / 100)),

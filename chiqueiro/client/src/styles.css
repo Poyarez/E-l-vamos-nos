@@ -292,3 +292,7 @@ body.live-open #app { right: var(--live-w); }
 .feat { display: flex; flex-direction: column; gap: 3px; padding: 8px 10px; border: 2px solid var(--ink); border-radius: 8px; background: #fbf3dc; font-size: 14px; opacity: .85; }
 .feat.done { background: #fbe7a6; border-color: #a8761a; opacity: 1; }
 .feat span { font-size: 13px; } .feat small { font-size: 12px; opacity: .8; }
+
+/* Aprimoramento */
+.slot, .cell { position: relative; }
+.plus { position: absolute; top: 2px; right: 4px; font: 800 12px var(--body); color: #7dff9a; text-shadow: 0 1px 0 #000, 0 0 4px #000; }

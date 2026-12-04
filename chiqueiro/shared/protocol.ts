@@ -6,7 +6,7 @@ import type { Slot } from './items.ts';
 
 export interface Appearance { skin: number; eyes: number }
 
-export interface InventoryItem { id: number; itemId: string; qty: number; equipped: boolean }
+export interface InventoryItem { id: number; itemId: string; qty: number; equipped: boolean; /** aprimoramento +0 a +5 */ plus: number }
 
 export interface CharacterView {
   id: number;
@@ -77,6 +77,7 @@ export type ClientMsg =
   | { type: 'party.accept' }
   | { type: 'party.leave' }
   | { type: 'raid.history' }
+  | { type: 'upgrade'; invId: number }
   | { type: 'auction.list' }
   | { type: 'auction.sell'; invId: number; qty: number; price: number }
   | { type: 'auction.buy'; id: number }
@@ -108,7 +109,7 @@ export type ServerMsg =
   | { type: 'error'; message: string };
 
 /** Anúncio do Leilão: preço é pelo lote inteiro */
-export interface AuctionView { id: number; itemId: string; qty: number; price: number; seller: string; mine: boolean }
+export interface AuctionView { id: number; itemId: string; qty: number; price: number; seller: string; mine: boolean; plus: number }
 
 /** Membro do grupo (até 5). Caçar na mesma região rende mais XP e ouro. */
 export interface PartyMember { id: number; name: string; classId: ClassId; level: number; region: string | null }

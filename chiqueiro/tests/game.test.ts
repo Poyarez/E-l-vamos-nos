@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { openDb } from '../server/db.ts';
 import { createGame, REST_MS } from '../server/game.ts';
+import { upgradeCost } from '../shared/upgrade.ts';
+import { ITEMS } from '../shared/items.ts';
 import { LiveGate } from '../server/livegate.ts';
 import { seededRng } from '../shared/rules.ts';
 import type { ServerMsg } from '../shared/protocol.ts';
@@ -378,7 +380,7 @@ test('leilão: anunciar, comprar com taxa (vendedor online e offline) e cancelar
   s2.msg({ type: 'auction.sell', invId: stack.id, qty: 2, price: 40 });
   assert.equal(chr(s2).inventory.find((i) => i.itemId === 'comp_couraria_2')?.qty, 1);
   const [ad] = list(s2);
-  assert.deepEqual({ ...ad, id: 0 }, { id: 0, itemId: 'comp_couraria_2', qty: 2, price: 40, seller: 'Vendedor', mine: true });
+  assert.deepEqual({ ...ad, id: 0 }, { id: 0, itemId: 'comp_couraria_2', qty: 2, price: 40, seller: 'Vendedor', mine: true, plus: 0 });
   s2.msg({ type: 'auction.buy', id: ad.id });
   assert.match(err(s2), /é seu/);
   b2.msg({ type: 'auction.buy', id: ad.id });
@@ -483,5 +485,31 @@ test('conquistas: contadores, pagamento uma vez só e vendedor offline', () => {
   const ch2 = (b.inbox.at(-1) as Extract<ServerMsg, { type: 'character' }>).character;
   assert.equal(ch2.feats.done.length, 1, 'paga uma vez só');
   assert.equal(ch2.gold, goldAfter - 2);
+  db.close();
+});
+
+test('aprimorar: custa ouro, sobe +1, soma no atributo e vai junto no Leilão', () => {
+  const db = openDb(':memory:');
+  const game = createGame({ db, gate: new LiveGate([]), rng: () => 0, log: () => {} }); // rng 0: sempre dá certo
+  const a = fakeWs(); game.connect(a.ws);
+  a.msg({ type: 'hello', token: 'token-do-aprimoramento-1234' }); a.msg({ type: 'create', name: 'Bigorna', classId: 'guerreiro', appearance: { skin: 0, eyes: 0 } });
+  a.close();
+  db.raw.exec('UPDATE characters SET gold = 1000');
+  db.addItem(1, 'espada_sombria');
+  const b = fakeWs(); game.connect(b.ws); b.msg({ type: 'hello', token: 'token-do-aprimoramento-1234' });
+  const chr = () => (b.inbox.filter((m) => m.type === 'character' || m.type === 'welcome').at(-1) as Extract<ServerMsg, { type: 'character' }>).character;
+  const sword = chr().inventory.find((i) => i.itemId === 'espada_sombria')!;
+  b.msg({ type: 'equip', invId: sword.id });
+  const atk0 = chr().stats.atk;
+  b.msg({ type: 'upgrade', invId: sword.id });
+  assert.equal(chr().inventory.find((i) => i.id === sword.id)?.plus, 1);
+  assert.equal(chr().gold, 1000 - upgradeCost(ITEMS.espada_sombria, 0));
+  assert.ok(chr().stats.atk > atk0, 'equipado: ataque sobe');
+  b.msg({ type: 'unequip', slot: 'arma' });
+  b.msg({ type: 'auction.sell', invId: sword.id, qty: 1, price: 10 });
+  const ad = (b.inbox.filter((m) => m.type === 'auctions').at(-1) as Extract<ServerMsg, { type: 'auctions' }>).list[0];
+  assert.equal(ad.plus, 1);
+  b.msg({ type: 'auction.cancel', id: ad.id });
+  assert.equal(chr().inventory.find((i) => i.itemId === 'espada_sombria')?.plus, 1, 'volta com o +1');
   db.close();
 });
