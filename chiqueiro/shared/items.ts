@@ -34,6 +34,10 @@ export const RARITY: Record<Rarity, { name: string; color: string }> = {
 const ITEM_LIST: ItemDef[] = [
   { id: 'pocao_lavagem', value: 4, name: 'Poção de Lavagem', kind: 'consumivel', rarity: 'comum', heal: 0.4,
     description: 'Morna, grossa e estranhamente revigorante. Recupera 40% da vida.' },
+  { id: 'pocao_fermentada', value: 20, name: 'Poção de Lavagem Fermentada', kind: 'consumivel', rarity: 'raro', heal: 0.7,
+    description: 'Fermentada com coração de lodo. Recupera 70% da vida.' },
+  { id: 'elixir_ancestral', value: 60, name: 'Elixir Ancestral', kind: 'consumivel', rarity: 'epico', heal: 1,
+    description: 'Brilha no escuro e cheira a templo. Recupera toda a vida.' },
   { id: 'gosma_lodo', value: 1, name: 'Gosma de Lodo', kind: 'material', rarity: 'comum',
     description: 'Gruda em tudo. Os ferreiros dizem que serve para alguma coisa.' },
   { id: 'esporo_brilhante', value: 3, name: 'Esporo Brilhante', kind: 'material', rarity: 'incomum',
@@ -147,7 +151,12 @@ export const RECIPES: { itemId: string; gold: number; mats: Record<string, numbe
   { itemId: 'manto_fundador', gold: 5000, mats: { essencia_ancestral: 15, nucleo_brasa: 10, chifre_demonio: 10, olho_ciclope: 10 } },
 ];
 
-RECIPES.push(...BUILD_RECIPES);
+RECIPES.push(...BUILD_RECIPES,
+  // Alquimia
+  { itemId: 'pocao_lavagem', gold: 2, mats: { gosma_lodo: 4, esporo_brilhante: 1 } },
+  { itemId: 'pocao_fermentada', gold: 15, mats: { coracao_lodo: 1, cristal_azul: 2, esporo_brilhante: 3 } },
+  { itemId: 'elixir_ancestral', gold: 60, mats: { escama_serpente: 2, brasa_viva: 4, pena_sabia: 3 } },
+);
 export const ITEMS = Object.fromEntries([...ITEM_LIST, ...BUILD_ITEMS].map((i) => [i.id, i])) as Record<string, ItemDef>;
 
 export function slotOf(item: ItemDef): Slot | null {

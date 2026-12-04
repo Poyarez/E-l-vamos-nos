@@ -22,6 +22,8 @@ export interface CharacterView {
   stats: Stats;
   /** pontos por talento, pontos livres, habilidade de ramo escolhida (null = a da classe) e a habilidade ativa já calculada */
   talents: Record<string, number>;
+  /** XP em cada profissão */
+  professions: Record<string, number>;
   talentPoints: number;
   skill: string | null;
   activeSkill: Skill;

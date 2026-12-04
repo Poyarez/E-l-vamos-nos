@@ -506,7 +506,7 @@ export class HuntScene extends Phaser.Scene {
       cd.style.setProperty('--p', `${(left / total) * 100}%`);
       cd.textContent = left > 0 ? String(Math.ceil(left / 1000)) : '';
     }
-    const pots = net.character?.inventory.find((i) => i.itemId === 'pocao_lavagem')?.qty ?? 0;
+    const pots = net.character?.inventory.filter((i) => ITEMS[i.itemId]?.heal).reduce((n, i) => n + i.qty, 0) ?? 0;
     const pn = this.ui.bar.querySelector('#potn');
     if (pn && pn.textContent !== String(pots)) pn.textContent = String(pots);
   }

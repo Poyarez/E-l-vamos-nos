@@ -10,6 +10,7 @@ import { QUEST_BY_ID } from '../shared/quests.ts';
 import { TITLES } from '../shared/titles.ts';
 import { activeSkill, canLearn, NODE_BY_ID, respecCost, spentPoints, talentPoints, type Talents } from '../shared/talents.ts';
 import { CLASS_BY_ID } from '../shared/classes.ts';
+import { PROF_REQ, PROF_XP, PROFESSIONS, profLevel, profOf } from '../shared/professions.ts';
 import type { Appearance, CharacterView, ClientMsg, HuntView, PresenceView, ServerMsg } from '../shared/protocol.ts';
 import type { Db, CharacterRow } from './db.ts';
 import type { LiveGate } from './livegate.ts';
@@ -32,6 +33,7 @@ interface LiveChar {
   /** Depois de um nocaute: volta sozinho à mesma região quando `at` passar (jogo idle). */
   rest: { regionId: string; at: number } | null;
   talents: Talents;
+  professions: Record<string, number>;
 }
 
 export const REST_MS = 15_000;
@@ -106,7 +108,7 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
       id: r.id, name: r.name, classId: r.class_id, appearance: c.appearance, platform: r.platform,
       level: r.level, xp: r.xp, xpToNext: xpToNext(r.level), gold: r.gold, kills: r.kills,
       stats: s,
-      talents: c.talents, talentPoints: talentPoints(r.level) - spentPoints(c.talents), skill: c.row.skill, activeSkill: skillOf(c), equipped, inventory: db.listInventory(r.id), quest: db.getQuest(r.id), chatCode: chatCode(r.id), accounts: db.accountsOf(r.id),
+      talents: c.talents, professions: c.professions, talentPoints: talentPoints(r.level) - spentPoints(c.talents), skill: c.row.skill, activeSkill: skillOf(c), equipped, inventory: db.listInventory(r.id), quest: db.getQuest(r.id), chatCode: chatCode(r.id), accounts: db.accountsOf(r.id),
     };
   }
 
@@ -153,7 +155,7 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
   function load(row: CharacterRow): LiveChar {
     let c = chars.get(row.id);
     if (!c) {
-      c = { row, appearance: JSON.parse(row.appearance), sockets: new Set(), x: 1504, y: 1152, hunt: null, pausedAt: null, rest: null, talents: JSON.parse(row.talents || '{}') };
+      c = { row, appearance: JSON.parse(row.appearance), sockets: new Set(), x: 1504, y: 1152, hunt: null, pausedAt: null, rest: null, talents: JSON.parse(row.talents || '{}'), professions: JSON.parse(row.professions || '{}') };
       chars.set(row.id, c);
     }
     return c;
@@ -291,10 +293,13 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
     const h = c.hunt;
     if (!h || c.pausedAt !== null) return 'Você não está caçando.';
     if (h.hp >= h.stats.maxHp) return 'Sua vida já está cheia.';
-    const pot = db.listInventory(c.row.id).find((i) => i.itemId === 'pocao_lavagem');
-    if (!pot || !db.consume(c.row.id, pot.id)) return 'Sem Poções de Lavagem.';
+    // a mais fraca que já enche a vida que falta; senão a mais forte
+    const missing = 1 - h.hp / h.stats.maxHp;
+    const pots = db.listInventory(c.row.id).filter((i) => ITEMS[i.itemId]?.heal).sort((a, b) => ITEMS[a.itemId].heal! - ITEMS[b.itemId].heal!);
+    const pot = pots.find((i) => ITEMS[i.itemId].heal! >= missing) ?? pots.at(-1);
+    if (!pot || !db.consume(c.row.id, pot.id)) return 'Sem poções.';
     const ev: HuntEvent[] = [];
-    heal(h, ITEMS.pocao_lavagem.heal!, 'potion', ev);
+    heal(h, ITEMS[pot.itemId].heal!, 'potion', ev);
     deliver(c, ev);
     toChar(c, { type: 'character', character: view(c) });
     return null;
@@ -479,6 +484,8 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
         const rec = RECIPES.find((x) => x.itemId === msg.itemId);
         if (!rec) return fail(ws, 'A Ferreira Brasa não conhece essa receita.');
         const r = c.row;
+        const it0 = ITEMS[rec.itemId], prof = profOf(it0), need = PROF_REQ[it0.rarity];
+        if (profLevel(c.professions[prof]) < need) return fail(ws, `Precisa de ${PROFESSIONS[prof].name} nível ${need}.`);
         if (r.gold < rec.gold) return fail(ws, `Ouro insuficiente: custa ${rec.gold}.`);
         const inv = db.listInventory(r.id);
         const stack = (id: string) => inv.find((i) => i.itemId === id && !i.equipped);
@@ -489,6 +496,11 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
           persist(c);
           db.addItem(r.id, rec.itemId);
         });
+        const before = profLevel(c.professions[prof]);
+        c.professions[prof] = (c.professions[prof] ?? 0) + PROF_XP[it0.rarity];
+        db.saveProfessions(r.id, c.professions);
+        const after = profLevel(c.professions[prof]);
+        if (after > before) send(ws, { type: 'notice', text: `${PROFESSIONS[prof].icon} ${PROFESSIONS[prof].name} subiu para o nível ${after}!` });
         const it = ITEMS[rec.itemId];
         if (it.rarity !== 'comum' && it.rarity !== 'incomum') announce('loot', `${r.name} forjou ${it.name} (${RARITY[it.rarity].name})!`);
         return toChar(c, { type: 'character', character: view(c) });

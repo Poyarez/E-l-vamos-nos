@@ -254,3 +254,11 @@ body.live-open #app { right: var(--live-w); }
 .sstats .up { color: #8fe36a; }
 .hint { color: #5a4a3a; margin: 6px 0; }
 @media (max-width: 720px) { .sheet { grid-template-columns: 1fr; } .doll-body { grid-template-columns: 72px 1fr 72px; } .slot { width: 72px; min-height: 72px; } }
+
+/* profissões na Ferraria */
+.ptabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+.ptab { flex: 1; min-height: 40px; border: 3px solid var(--ink); border-radius: 8px; background: #e8d7a8; font: 800 15px var(--body); color: var(--ink); cursor: pointer; }
+.ptab[aria-selected="true"] { background: var(--gold); box-shadow: inset 0 -3px 0 rgba(0,0,0,.2); }
+.ptab:focus-visible { outline: 3px solid var(--navy); outline-offset: 2px; }
+.phead { margin-bottom: 10px; } .phead .bar { margin-top: 6px; }
+.item.locked { opacity: .6; } .item .no { color: var(--red); font-weight: 800; font-size: 13px; }

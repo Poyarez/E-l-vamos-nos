@@ -157,3 +157,16 @@ test('elites: só a partir da onda 3, atributos multiplicados e recompensa maior
   assert.ok(k, 'elite derrotado');
   assert.equal(k.xp, Math.round(def.xp * st.xpMul * 2.5));
 });
+
+test('profissões: curva de nível e toda receita tem profissão', async () => {
+  const { profLevel, profXpFor, profOf, PROF_MAX } = await import('../shared/professions.ts');
+  const { RECIPES, ITEMS } = await import('../shared/items.ts');
+  assert.equal(profLevel(0), 1);
+  assert.equal(profLevel(11), 1);
+  assert.equal(profLevel(12), 2);
+  for (let l = 1; l <= PROF_MAX; l++) assert.equal(profLevel(profXpFor(l)), l);
+  assert.equal(profLevel(1e9), PROF_MAX);
+  const per = { ferraria: 0, joalheria: 0, alquimia: 0 };
+  for (const r of RECIPES) per[profOf(ITEMS[r.itemId])]++;
+  assert.ok(per.ferraria > 10 && per.joalheria > 10 && per.alquimia >= 3, JSON.stringify(per));
+});

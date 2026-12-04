@@ -9,6 +9,7 @@ import { respecCost, SKILL_RANK_BONUS, STAT_LABEL, TALENTS, TIER_REQ, type Talen
 import { MONSTERS } from '../../../shared/world.ts';
 import { identityToken, net, useIdentity } from '../game/net.ts';
 import { portrait } from '../pack/assets.ts';
+import { PROF_IDS, PROF_MAX, PROF_REQ, PROF_XP, PROFESSIONS, profLevel, profOf, profXpFor, type ProfId } from '../../../shared/professions.ts';
 
 export const root = document.getElementById('ui')!;
 
@@ -205,6 +206,7 @@ export function inventoryPanel() {
         ${row('Vida entre ondas', `+${pct(st.regen)}`, st.regen > 0)}${row('Ouro', `×${st.goldMul.toFixed(2)}`, st.goldMul > 1)}${row('Experiência', `×${st.xpMul.toFixed(2)}`, st.xpMul > 1)}
         <h3>Habilidade</h3><div class="srow"><span>${esc(c.activeSkill.name)}</span><b>${c.activeSkill.cooldownMs / 1000}s</b></div>
         <div class="srow"><span>Ouro</span><b>🪙 ${c.gold}</b></div>
+        <h3>Profissões</h3>${PROF_IDS.map((p) => row(`${PROFESSIONS[p].icon} ${PROFESSIONS[p].name}`, `nível ${profLevel(c.professions[p])}`)).join('')}
       </div>
     </div>
     <h3 class="bagh">Mochila <small>(${bag.length})</small></h3>
@@ -282,27 +284,37 @@ export function shopPanel(npcHtml: string) {
 
 // ---------- ferraria ----------
 export function forgePanel(npcHtml: string) {
-  const body = panel('Ferraria da Brasa', '', 'Materiais das caçadas + ouro viram equipamento. Itens forjados vão para o inventário.');
+  const body = panel('Ferraria da Brasa', '', 'Materiais das caçadas + ouro viram itens. Cada item criado dá experiência na profissão dele; itens mais raros pedem mais nível.');
+  body.closest('.panel')?.classList.add('wide');
+  let tab: ProfId = 'ferraria';
   const draw = () => {
     const c = net.character;
     if (!c) return;
+    const lv = (p: ProfId) => profLevel(c.professions[p]);
+    const tabs = PROF_IDS.map((p) => `<button role="tab" class="ptab" data-tab="${p}" aria-selected="${p === tab}">${PROFESSIONS[p].icon} ${PROFESSIONS[p].name} <small>nv ${lv(p)}</small></button>`).join('');
+    const xp = c.professions[tab] ?? 0, L = lv(tab), lo = profXpFor(L), hi = profXpFor(L + 1);
+    const head = `<div class="ptabs" role="tablist">${tabs}</div><div class="phead"><b>${PROFESSIONS[tab].icon} ${PROFESSIONS[tab].name} nível ${L}</b>${L < PROF_MAX ? ` · ${xp - lo}/${hi - lo} XP para o nível ${L + 1}` : ' · nível máximo'}<br><small>${PROFESSIONS[tab].description}</small>
+      ${L < PROF_MAX ? `<div class="bar"><i style="width:${((xp - lo) / (hi - lo)) * 100}%"></i></div>` : ''}</div>`;
     const have = (id: string) => c.inventory.filter((i) => i.itemId === id && !i.equipped).reduce((n, i) => n + i.qty, 0);
     // itens de outras classes não aparecem; os da sua classe vêm primeiro
     const mine = (r: (typeof RECIPES)[number]) => (ITEMS[r.itemId].classes ? 0 : 1);
-    const cards = RECIPES.filter((r) => !ITEMS[r.itemId].classes || ITEMS[r.itemId].classes!.includes(c.classId)).sort((a, b) => mine(a) - mine(b)).map((r) => {
-      const d = ITEMS[r.itemId];
-      const ok = c.gold >= r.gold && Object.entries(r.mats).every(([id, n]) => have(id) >= n);
+    const cards = RECIPES.filter((r) => profOf(ITEMS[r.itemId]) === tab && (!ITEMS[r.itemId].classes || ITEMS[r.itemId].classes!.includes(c.classId)))
+      .sort((a, b) => mine(a) - mine(b) || PROF_REQ[ITEMS[a.itemId].rarity] - PROF_REQ[ITEMS[b.itemId].rarity]).map((r) => {
+      const d = ITEMS[r.itemId], need = PROF_REQ[d.rarity], locked = L < need;
+      const ok = !locked && c.gold >= r.gold && Object.entries(r.mats).every(([id, n]) => have(id) >= n);
       const mats = Object.entries(r.mats).map(([id, n]) => `<li class="${have(id) >= n ? 'ok' : 'no'}">${esc(ITEMS[id].name)} ${have(id)}/${n}</li>`).join('');
       const bonus = itemStats(d);
-      return `<div class="item"><span class="n">${esc(d.name)}</span><span class="r rar" style="color:${RARITY[d.rarity].color}">${RARITY[d.rarity].name} · ${bonus}</span>
+      return `<div class="item${locked ? ' locked' : ''}"><span class="n">${esc(d.name)}</span><span class="r rar" style="color:${RARITY[d.rarity].color}">${RARITY[d.rarity].name}${bonus ? ` · ${bonus}` : ''}${d.heal ? ` · cura ${Math.round(d.heal * 100)}%` : ''}</span>
         <ul class="mats">${mats}<li class="${c.gold >= r.gold ? 'ok' : 'no'}">🪙 ${c.gold}/${r.gold}</li></ul>
-        <button class="btn green" data-forge="${r.itemId}" ${ok ? '' : 'disabled'}>Forjar</button></div>`;
+        ${locked ? `<span class="no">🔒 ${PROFESSIONS[tab].name} nível ${need}</span>` : `<span class="d">+${PROF_XP[d.rarity]} XP de ${PROFESSIONS[tab].name}</span>`}
+        <button class="btn green" data-forge="${r.itemId}" ${ok ? '' : 'disabled'}>Criar</button></div>`;
     }).join('');
-    body.innerHTML = `${npcHtml}<div class="inv">${cards}</div>`;
+    body.innerHTML = `${npcHtml}${head}<div class="inv">${cards}</div>`;
   };
   body.addEventListener('click', (e) => {
     const b = (e.target as HTMLElement).closest('button');
     if (b?.dataset.forge && !b.disabled) net.send({ type: 'forge', itemId: b.dataset.forge });
+    if (b?.dataset.tab) { tab = b.dataset.tab as ProfId; draw(); }
   });
   const onChar = () => { if (body.isConnected) draw(); else net.off('character', onChar); };
   net.on('character', onChar);

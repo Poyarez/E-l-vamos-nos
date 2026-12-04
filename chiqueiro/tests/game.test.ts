@@ -104,10 +104,12 @@ test('ferraria: forja com materiais e ouro; recusa sem material', () => {
   a.msg({ type: 'hello', token: 'token-da-ferraria-1234567890' });
   a.msg({ type: 'create', name: 'Ferreirinho', classId: 'monge', appearance: { skin: 0, eyes: 0 } });
   const last = () => a.inbox.at(-1)!;
-  a.msg({ type: 'forge', itemId: 'adaga_gosmenta' });
+  a.msg({ type: 'forge', itemId: 'adaga_gosmenta' }); // incomum: pede Ferraria nível 2
+  assert.match((last() as { message: string }).message, /Precisa de Ferraria nível 2/);
+  a.msg({ type: 'forge', itemId: 'pocao_lavagem' }); // comum: nível 1 basta, mas falta ouro
   assert.match((last() as { message: string }).message, /Ouro insuficiente/);
-  a.close(); // sai da memória salvando; depois o banco ganha ouro
-  db.raw.exec('UPDATE characters SET gold = 50');
+  a.close(); // sai da memória salvando; depois o banco ganha ouro e experiência de Ferraria
+  db.raw.exec(`UPDATE characters SET gold = 50, professions = '{"ferraria":12}'`);
   const b = fakeWs(); // recarrega do banco com o ouro novo
   game.connect(b.ws);
   b.msg({ type: 'hello', token: 'token-da-ferraria-1234567890' });
@@ -118,6 +120,7 @@ test('ferraria: forja com materiais e ouro; recusa sem material', () => {
   const ch = (b.inbox.at(-1) as Extract<ServerMsg, { type: 'character' }>).character;
   assert.equal(ch.gold, 30);
   assert.ok(ch.inventory.some((i) => i.itemId === 'adaga_gosmenta'));
+  assert.equal(ch.professions.ferraria, 12 + 25); // incomum dá 25 XP de Ferraria
   assert.equal(ch.inventory.find((i) => i.itemId === 'gosma_lodo')?.qty, 2);
   assert.ok(!ch.inventory.some((i) => i.itemId === 'esporo_brilhante'));
   b.msg({ type: 'forge', itemId: 'nada' });
