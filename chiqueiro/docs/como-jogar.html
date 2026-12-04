@@ -1,0 +1,199 @@
+<title>Como jogar o Chiqueiro</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&family=Alegreya+Sans:wght@400;500;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE occasion: guia de um jogo para o chat da live, divertido mas direto
+   IDEA a placa de madeira e o pergaminho da própria vila do Chiqueiro
+   PICTURE cena em pixel art: porquinho aventureiro diante de um lodinho, vila ao fundo
+   COLOUR grama #3f6b35, pergaminho #f6e7c8, tinta #1d1a26, ouro #e9b95e, vermelho #c2513f
+   TYPE Pixelify Sans (o letreiro do jogo) + Alegreya Sans
+   LAYOUT cena larga com o título no céu; depois faixas: passos, vila, regiões, classes, perguntas */
+:root{color-scheme:light;--bg:#f6e7c8;--ink:#1d1a26;--grass:#3f6b35;--gold:#e9b95e;--red:#c2513f;--paper:#fff8e8;--muted:#5e5344;--line:#1d1a26}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--ink);font:17px/1.55 "Alegreya Sans",system-ui,sans-serif;margin:0;overflow-x:clip}
+h1,h2,h3,.btn,.lv{font-family:"Pixelify Sans",system-ui,sans-serif;letter-spacing:-.01em}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1180px;margin:0 auto}
+.hero{position:relative;color:#fff;background:#7cc4e8;min-height:clamp(420px,62vh,620px);display:flex;align-items:flex-start}
+.hero svg{position:absolute;inset:0;width:100%;height:100%}
+.hero .wrap{position:relative;width:100%}
+.hero h1{font-size:clamp(40px,6vw,72px);line-height:1.02;margin:0 0 10px;color:var(--ink);text-shadow:0 3px 0 #fff8}
+.hero p{font-size:clamp(17px,2vw,21px);max-width:27em;margin:0 0 18px;color:var(--ink);font-weight:500;background:#fff8e8ee;border:3px solid var(--ink);border-radius:12px;padding:10px 14px}
+.btn{display:inline-block;background:var(--gold);color:var(--ink);border:3px solid var(--ink);border-radius:12px;box-shadow:0 4px 0 var(--ink);padding:12px 22px;font-size:20px;font-weight:700;text-decoration:none}
+.btn:hover{transform:translateY(1px);box-shadow:0 3px 0 var(--ink)}
+.btn:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.chip{display:inline-block;background:var(--paper);color:var(--ink);border:3px solid var(--ink);border-radius:12px;padding:10px 16px;font-weight:800}
+h2{font-size:clamp(28px,3.6vw,40px);line-height:1.05;margin:0 0 18px}
+h3{font-size:21px;margin:0 0 6px;line-height:1.15}
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;counter-reset:s}
+.card{background:var(--paper);border:3px solid var(--line);border-radius:14px;box-shadow:0 5px 0 var(--line);padding:18px}
+.steps .card h3::before{counter-increment:s;content:counter(s);display:inline-grid;place-items:center;width:34px;height:34px;margin-right:10px;border-radius:50%;background:var(--grass);color:#fff;border:3px solid var(--ink);font-size:18px;vertical-align:-4px}
+.card p{margin:0}
+.green{background:var(--grass);color:#fff}
+.green h2{color:#fff}
+.how{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:28px;align-items:start}
+.how ul{margin:0;padding-left:20px}
+.how li{margin:8px 0}
+.how .card{color:var(--ink)}
+.town{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.town .card{padding:14px}
+.town b{font-family:"Pixelify Sans",sans-serif;font-size:19px;display:block;margin-bottom:2px}
+.regions{display:grid;gap:10px}
+.reg{display:grid;grid-template-columns:86px minmax(0,1fr) minmax(0,15em);gap:14px;align-items:center;background:var(--paper);border:3px solid var(--ink);border-radius:12px;padding:10px 14px}
+.lv{font-size:22px;font-weight:700;white-space:nowrap}
+.reg .boss{color:var(--red);font-weight:800}
+.classes{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
+.classes .card{padding:12px}
+.role{font-size:14px;color:var(--muted);font-weight:800}
+.sk{font-size:15px;margin-top:4px}
+details{background:var(--paper);border:3px solid var(--ink);border-radius:12px;padding:12px 16px;margin-bottom:10px}
+summary{font-weight:800;cursor:pointer}
+details p{margin:8px 0 0}
+.note{font-size:15px;color:var(--muted)}
+footer{background:var(--ink);color:#f6e7c8;font-size:15px}
+@media(max-width:900px){.town{grid-template-columns:repeat(2,minmax(0,1fr))}.classes{grid-template-columns:repeat(2,minmax(0,1fr))}.how{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:640px){.steps{grid-template-columns:minmax(0,1fr)}.reg{grid-template-columns:70px minmax(0,1fr)}.reg .boss{grid-column:2}}
+@media(prefers-reduced-motion:no-preference){.bob{animation:bob 1.2s steps(2) infinite}}
+@keyframes bob{50%{transform:translateY(-6px)}}
+</style>
+
+<header class="hero band">
+  <svg id="scene" aria-hidden="true"></svg>
+  <div class="wrap">
+    <h1>Chiqueiro<br>RPG Idle</h1>
+    <p>O RPG da live do Poyarex. Seu porquinho caça monstros sozinho enquanto a live está no ar, sobe de nível, junta itens e enfrenta chefes com o chat inteiro.</p>
+    <a class="btn" id="play" href="/" hidden>Jogar agora</a>
+    <span class="chip" id="where">O link do jogo é postado no chat durante a live</span>
+  </div>
+</header>
+
+<section class="band">
+  <div class="wrap">
+    <h2>Entrar em 1 minuto</h2>
+    <div class="steps">
+      <div class="card"><h3>Abra o link do chat</h3><p>Durante a live, o link do jogo aparece no chat da Twitch e da Kick. Funciona no navegador do PC e do celular (deite o celular). Sem download e sem cadastro.</p></div>
+      <div class="card"><h3>Crie seu porquinho</h3><p>Escolha um nome, uma das 10 classes e o visual. Ele fica salvo neste navegador: na próxima live é só abrir o link de novo.</p></div>
+      <div class="card"><h3>Entre no portal</h3><p>Ande até o <b>Portal das Regiões</b>, escolha onde caçar e pronto. Você pode deixar a aba aberta no canto e assistir à live.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="band green">
+  <div class="wrap how">
+    <div>
+      <h2>Como o jogo funciona</h2>
+      <ul>
+        <li><b>Só evolui com a live no ar.</b> Fora da live o mundo dorme e ninguém perde nada.</li>
+        <li><b>A caçada é automática.</b> Os monstros chegam em ondas e o seu porquinho ataca sozinho.</li>
+        <li><b>Habilidade especial:</b> toque no botão redondo para usar na hora. Se você não tocar, ela dispara sozinha.</li>
+        <li><b>Nocaute não é o fim.</b> O porquinho descansa 15 segundos e volta para a caçada, mesmo com a aba fechada.</li>
+        <li><b>Chefes:</b> a partir da Caverna, um chefe aparece de tempos em tempos. Com metade da vida ele fica furioso e bate mais forte.</li>
+        <li><b>Evento do Palco:</b> quando o Poyarex liga, todas as caçadas rendem XP e ouro em dobro.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>Nada é vendido por dinheiro</h3>
+      <p>Tudo no Chiqueiro se ganha jogando: XP, ouro, itens, títulos. Assistir à live e caçar com o chat é o único caminho.</p>
+      <p class="note" style="margin-top:10px">Para jogar em outro aparelho: <b>Personagem → Jogar em outro aparelho</b>. Esse código é seu: não mostre na live nem no chat.</p>
+    </div>
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap">
+    <h2>A vila</h2>
+    <div class="town">
+      <div class="card"><b>Portal das Regiões</b>Leva para as caçadas. As regiões abrem conforme o seu nível.</div>
+      <div class="card"><b>Ferraria da Brasa</b>Materiais das caçadas + ouro viram armas e armaduras, até as lendárias.</div>
+      <div class="card"><b>Lavagem &amp; Cia.</b>Compre poções e equipamento básico, venda o que sobrar.</div>
+      <div class="card"><b>Quadro de Missões</b>Um contrato por vez: derrote monstros e receba XP, ouro e itens.</div>
+      <div class="card"><b>Guilda dos Ofícios</b>Títulos por total de abates, de Leitão Aprendiz a Mito Imortal.</div>
+      <div class="card"><b>Palco dos Eventos</b>Mostra quando o XP em dobro está ligado.</div>
+      <div class="card"><b>Praça do Focinho Dourado</b>O Mural dos Heróis com os melhores do chiqueiro.</div>
+      <div class="card"><b>Inventário e Personagem</b>Equipe o que achou e veja seus atributos.</div>
+    </div>
+  </div>
+</section>
+
+<section class="band" style="padding-top:0">
+  <div class="wrap">
+    <h2>Regiões e chefes</h2>
+    <div class="regions" id="regions"></div>
+  </div>
+</section>
+
+<section class="band" style="padding-top:0">
+  <div class="wrap">
+    <h2>As 10 classes</h2>
+    <div class="classes" id="classes"></div>
+    <p class="note">Tanques aguentam mais, quem bate de longe cai mais fácil nas regiões altas. Escolha a que achar mais divertida.</p>
+  </div>
+</section>
+
+<section class="band" style="padding-top:0">
+  <div class="wrap">
+    <h2>Perguntas rápidas</h2>
+    <details open><summary>Preciso deixar o jogo aberto?</summary><p>Não. A caçada continua no servidor com a aba fechada, enquanto a live estiver no ar. Abrir o jogo só serve para assistir e usar a habilidade na hora certa.</p></details>
+    <details><summary>Perdi meu porquinho!</summary><p>Ele fica salvo no navegador onde foi criado. Se você limpou o navegador ou trocou de aparelho, use o código de <b>Jogar em outro aparelho</b>, que você pega no Personagem.</p></details>
+    <details><summary>O jogo diz "Live offline"</summary><p>O mundo só anda com a live no ar. Volte quando o Poyarex estiver ao vivo.</p></details>
+    <details><summary>Funciona no celular?</summary><p>Sim, no navegador. Deite o celular para jogar na horizontal.</p></details>
+    <details><summary>O link mudou?</summary><p>O link pode mudar de uma live para outra. Pegue sempre o link novo no chat.</p></details>
+  </div>
+</section>
+
+<footer class="band"><div class="wrap">Chiqueiro RPG Idle · o RPG da comunidade do Poyarex · arte: Ninja Adventure (pixel-boy, CC0) e Cute Fantasy (Kenmi).</div></footer>
+
+<script>
+{
+  const REGIONS = [
+    ['1+', 'Bosque dos Lodos', 'Lodinhos e cogumelos mal-humorados.', 'Lodo Ancião (raro)'],
+    ['5+', 'Minas Esquecidas', 'Toupeiras, morcegos e caveiras.', 'Ciclope das Minas (raro)'],
+    ['10+', 'Caverna do Rei Javali', 'Javalis da Guarda, ursos e feras.', 'Chefe: Rei Javali'],
+    ['15+', 'Fortaleza dos Porcos Sombrios', 'Caveiras sombrias, olhos e almas.', 'Chefe: Ciclope Demônio'],
+    ['22+', 'Vulcão da Brasa Eterna', 'Chamas vivas, dragãozinhos e lagartos.', 'Chefe: Brasa Ancestral'],
+    ['30+', 'Templo dos Espíritos', 'Serpentes, corujas e fogos-fátuos.', 'Chefe: Espírito Ancestral'],
+  ];
+  document.getElementById('regions').innerHTML = REGIONS.map(([lv, n, d, b]) => `<div class="reg"><span class="lv">Nv ${lv}</span><span><b>${n}</b> · ${d}</span><span class="boss">${b}</span></div>`).join('');
+  const CLASSES = [
+    ['Guerreiro', 'Tanque', 'Investida do Javali'], ['Paladino', 'Híbrido', 'Martelo da Aurora: fere e cura'],
+    ['Caçador', 'Dano', 'Chuva de Flechas em todos'], ['Ladino', 'Dano', 'Golpe Traiçoeiro, sempre crítico'],
+    ['Sacerdote', 'Suporte', 'Prece da Lavagem Bendita: cura'], ['Xamã', 'Híbrido', 'Totem do Trovão em todos'],
+    ['Mago', 'Dano', 'Bola de Fogo Defumada'], ['Bruxo', 'Dano', 'Maldição que drena vida'],
+    ['Druida', 'Híbrido', 'Raízes do Bosque em todos'], ['Monge', 'Híbrido', 'Palma dos Mil Focinhos: 5 golpes'],
+  ];
+  document.getElementById('classes').innerHTML = CLASSES.map(([n, r, s]) => `<div class="card"><h3>${n}</h3><div class="role">${r}</div><div class="sk">${s}</div></div>`).join('');
+
+  // dentro do jogo (link da live ou localhost) o botão leva direto para o jogo
+  if (/trycloudflare\.com$|^localhost$|^127\./.test(location.hostname)) {
+    document.getElementById('play').hidden = false;
+    document.getElementById('where').hidden = true;
+  }
+
+  // cena em pixel art: céu, vila ao fundo, grama, porquinho e lodinho
+  const s = document.getElementById('scene');
+  const PIG = ['....pp....pp....', '...pPPp..pPPp...', '...pPPPPPPPPp...', '..pPPPPPPPPPPp..', '..pPPkPPPPkPPp..', '..pPPPPPPPPPPp..', '.pPPPPnnnnPPPPp.', '.pPPPPnknkPPPPp.', '.pPPPPnnnnPPPPp.', '..pPPPPPPPPPPp..', '..bbbbbbbbbbbb..', '..bGGGGGGGGGGb..', '..bGGGGyyGGGGb..', '..pPPb....bPPp..', '..pPPb....bPPp..', '..kkk......kkk..'];
+  const SLIME = ['.....kkkkkk.....', '...kkgggggGkk...', '..kgggggggggGk..', '.kgggggggggggGk.', '.kggwkggggwkggk.', '.kggkkggggkkggk.', 'kgggggggggggggGk', 'kgggggmmmmgggggk', 'kggggggggggggggk', '.kkkkkkkkkkkkkk.'];
+  const COL = { p: '#c46f86', P: '#f5a3b8', k: '#1d1a26', n: '#e07a96', b: '#5a3a22', G: '#6b4a2c', y: '#e9b95e', g: '#7ed957', w: '#ffffff', m: '#2f6b2a' };
+  const sprite = (rows, x, y, px) => rows.map((r, j) => [...r].map((c, i) => COL[c] ? `<rect x="${x + i * px}" y="${y + j * px}" width="${px + .5}" height="${px + .5}" fill="${COL[c]}"/>` : '').join('')).join('');
+  const draw = () => {
+    const W = s.clientWidth, H = s.clientHeight, gy = H * 0.72, px = Math.max(5, Math.min(12, Math.round(W / 110)));
+    let out = `<rect width="${W}" height="${H}" fill="#86cdef"/><rect y="${H * .35}" width="${W}" height="${H}" fill="#a8dcf3"/>`;
+    let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+    for (let x = -40; x < W + 40; x += 70 + rnd() * 40) out += `<circle cx="${x}" cy="${gy - 10}" r="${50 + rnd() * 30}" fill="#5f9a4c"/>`;
+    for (let i = 0; i < 4; i++) {
+      const hx = W * (0.38 + i * 0.17), hw = 90, hh = 60;
+      out += `<rect x="${hx}" y="${gy - hh - 8}" width="${hw}" height="${hh}" fill="#d9b27a" stroke="#1d1a26" stroke-width="3"/><path d="M${hx - 10} ${gy - hh - 6}L${hx + hw / 2} ${gy - hh - 46}L${hx + hw + 10} ${gy - hh - 6}Z" fill="${i % 2 ? '#c2513f' : '#8b4a2b'}" stroke="#1d1a26" stroke-width="3"/><rect x="${hx + hw / 2 - 11}" y="${gy - 38}" width="22" height="30" fill="#5a3a22"/>`;
+    }
+    out += `<rect y="${gy}" width="${W}" height="${H - gy}" fill="#4f8a3f"/><rect y="${gy}" width="${W}" height="8" fill="#3f6b35"/><rect y="${gy + (H - gy) * .45}" width="${W}" height="${(H - gy) * .3}" fill="#b98a55"/>`;
+    const pigX = W < 640 ? W * 0.1 : W * 0.6, slX = pigX + 22 * px;
+    out += `<ellipse cx="${pigX + 8 * px}" cy="${gy + (H - gy) * .6 + 2}" rx="${7 * px}" ry="${px * 1.2}" fill="#0003"/>`;
+    out += `<g class="bob">${sprite(PIG, pigX, gy + (H - gy) * .6 - 16 * px, px)}</g>`;
+    out += `<ellipse cx="${slX + 8 * px}" cy="${gy + (H - gy) * .6 + 2}" rx="${7 * px}" ry="${px * 1.1}" fill="#0003"/>`;
+    out += sprite(SLIME, slX, gy + (H - gy) * .6 - 10 * px, px);
+    s.innerHTML = out;
+  };
+  const ro = new ResizeObserver(draw); ro.observe(s);
+}
+</script>

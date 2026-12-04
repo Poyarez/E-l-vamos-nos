@@ -36,11 +36,17 @@ Se você já tem o **POY LIVE** no PC (`Desktop\POY LIVE\sistema\config.json` co
    - Com Twitch/Kick configuradas (abaixo), o mundo liga e desliga sozinho com a live.
 5. Mande o link `trycloudflare.com` no chat (dica: um comando `!jogo` no bot do chat).
 
+## Para os espectadores
+
+- Eles jogam no **link do jogo** (o `https://….trycloudflare.com` da janela "link público"), no navegador do PC ou do celular. Sem download e sem cadastro.
+- Guia de como jogar: o mesmo link com `/como-jogar.html` no fim (ex.: `https://exemplo.trycloudflare.com/como-jogar.html`). Mande os dois no chat.
+
 ## Overlay no OBS
 
 - Fonte → **Navegador** → URL `http://localhost:8787/overlay.html`, largura **1920**, altura **1080**.
 - Mostra o ranking (canto superior direito) e o mural de acontecimentos: quem chegou, quem subiu de nível, itens raros e seus avisos.
 - Só o mural: `overlay.html?w=feed`. Só o ranking: `overlay.html?w=rank`.
+- Posição: por padrão o ranking fica no **topo ao centro** e o mural no **meio à esquerda** (longe de minimapa, QR code e webcam). Para mudar: `overlay.html?rank=bc&feed=mr` (`tl tc tr ml mr bl bc br` = topo/meio/baixo + esquerda/centro/direita). Menor: `&zoom=0.8`.
 - Pelo painel você manda **avisos** que aparecem no jogo de todo mundo e no overlay.
 
 ## Twitch e Kick (opcional: liga o mundo sozinho)

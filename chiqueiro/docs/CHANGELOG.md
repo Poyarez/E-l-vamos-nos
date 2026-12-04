@@ -1,6 +1,8 @@
 # Changelog
 
 ## 0.8.1 — 2026-12-04
+- Guia para os espectadores em `/como-jogar.html` (servido pelo próprio jogo).
+- Overlay: ranking no topo ao centro e mural no meio à esquerda por padrão (não cobre mais minimapa/QR code); posição e tamanho por `?rank=`, `?feed=` e `?zoom=`.
 - `configurar-pc.bat`: copia as chaves da Twitch e da Kick do POY LIVE para o `.env` e cria a fonte do overlay no OBS pela WebSocket do OBS. 31 testes.
 
 ## 0.8.0 — 2026-12-03 (conteúdo para o mês)
