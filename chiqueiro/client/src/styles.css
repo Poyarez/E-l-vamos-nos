@@ -286,3 +286,9 @@ body.live-open #app { right: var(--live-w); }
 @keyframes raid-glow { 50% { box-shadow: 0 0 30px rgba(233,185,94,.8); } }
 @media (prefers-reduced-motion: reduce) { .raidbar { animation: none; } }
 .rank { margin: 0 0 8px 1.4em; } .rank b { float: right; }
+
+/* Conquistas */
+.feats { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; margin-bottom: 12px; }
+.feat { display: flex; flex-direction: column; gap: 3px; padding: 8px 10px; border: 2px solid var(--ink); border-radius: 8px; background: #fbf3dc; font-size: 14px; opacity: .85; }
+.feat.done { background: #fbe7a6; border-color: #a8761a; opacity: 1; }
+.feat span { font-size: 13px; } .feat small { font-size: 12px; opacity: .8; }

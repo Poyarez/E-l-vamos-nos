@@ -11,6 +11,7 @@ export interface CharacterRow {
   appearance: string; level: number; xp: number; gold: number; kills: number;
   /** JSON { nodeId: pontos } */ talents: string; skill: string | null;
   /** JSON { profissão: XP } */ professions: string;
+  /** JSON Feats (contadores e conquistas feitas) */ feats: string;
 }
 
 const MIGRATIONS = [
@@ -70,6 +71,7 @@ const MIGRATIONS = [
      won INTEGER NOT NULL,
      participants TEXT NOT NULL
    );`,
+  `ALTER TABLE characters ADD COLUMN feats TEXT NOT NULL DEFAULT '{}';`,
 ];
 
 export type Db = ReturnType<typeof openDb>;
@@ -91,6 +93,7 @@ export function openDb(path: string) {
     byId: db.prepare('SELECT * FROM characters WHERE id = ?'),
     saveTalents: db.prepare('UPDATE characters SET talents = ?, skill = ? WHERE id = ?'),
     saveProfessions: db.prepare('UPDATE characters SET professions = ? WHERE id = ?'),
+    saveFeats: db.prepare('UPDATE characters SET feats = ? WHERE id = ?'),
     accounts: db.prepare("SELECT key FROM settings WHERE key LIKE 'chat:%' AND value = ?"),
     nameTaken: db.prepare('SELECT 1 FROM characters WHERE name_key = ?'),
     insert: db.prepare(`INSERT INTO characters (platform, platform_user_id, name, name_key, class_id, appearance)
@@ -149,6 +152,7 @@ export function openDb(path: string) {
     findByIdentity: (platform: string, pid: string) => q.byIdentity.get(platform, pid) as CharacterRow | undefined,
     saveTalents: (id: number, talents: Record<string, number>, skill: string | null) => q.saveTalents.run(JSON.stringify(talents), skill, id),
     saveProfessions: (id: number, p: Record<string, number>) => q.saveProfessions.run(JSON.stringify(p), id),
+    saveFeats: (id: number, f: object) => q.saveFeats.run(JSON.stringify(f), id),
     findById: (id: number) => q.byId.get(id) as CharacterRow | undefined,
     /** Contas de chat ligadas ao porquinho, como "twitch/fulano". */
     accountsOf: (id: number) => (q.accounts.all(String(id)) as { key: string }[]).map((r) => r.key.slice(5).replace(':', '/')),

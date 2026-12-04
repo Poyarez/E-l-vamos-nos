@@ -12,6 +12,7 @@ import { activeSkill, canLearn, NODE_BY_ID, respecCost, spentPoints, talentPoint
 import { CLASS_BY_ID } from '../shared/classes.ts';
 import { GATHER, GATHER_XP, gatherChance, PROF_LIMIT, PROF_REQ, PROF_XP, PROFESSIONS, profLevel, profOf, type ProfId } from '../shared/professions.ts';
 import { ARMOR_NAME, canWear, GEAR_TIERS } from '../shared/gear.ts';
+import { newlyDone, type FeatStat, type Feats } from '../shared/achievements.ts';
 import { gearDrop } from '../shared/hunt.ts';
 import type { Appearance, AuctionView, CharacterView, ClientMsg, HuntView, PartyMember, PresenceView, RaidView, ServerMsg } from '../shared/protocol.ts';
 import type { Db, CharacterRow } from './db.ts';
@@ -40,6 +41,7 @@ interface LiveChar {
   rest: { regionId: string; at: number } | null;
   talents: Talents;
   professions: Record<string, number>;
+  feats: Feats;
 }
 
 export const REST_MS = 15_000;
@@ -111,6 +113,28 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
     announce('info', text); broadcast({ type: 'notice', text }); sendRaid();
     return true;
   }
+  const featValue = (c: LiveChar, s: FeatStat) => (s === 'kills' ? c.row.kills : s === 'level' ? c.row.level : c.feats.stats[s] ?? 0);
+  /** Soma no contador (personagem na memória ou direto no banco) e paga as conquistas completadas. */
+  function bump(id: number, stat: FeatStat | null, n = 1) {
+    const c = chars.get(id);
+    if (!c) {
+      const row = db.findById(id);
+      if (!row || !stat) return;
+      const f: Feats = { stats: {}, done: [], ...JSON.parse(row.feats || '{}') };
+      f.stats[stat] = (f.stats[stat] ?? 0) + n;
+      return db.saveFeats(id, f); // offline: a conquista é paga quando ele voltar (o check roda no próximo bump)
+    }
+    if (stat) c.feats.stats[stat] = (c.feats.stats[stat] ?? 0) + n;
+    const got = newlyDone(c.feats, (s) => featValue(c, s));
+    for (const a of got) {
+      c.feats.done.push(a.id);
+      c.row.gold += a.gold;
+      toChar(c, { type: 'notice', text: `🏅 Conquista: ${a.name}! +${a.gold} de ouro.` });
+      announce('level', `${c.row.name} conquistou “${a.name}”!`);
+    }
+    if (got.length) persist(c);
+    if (stat || got.length) db.saveFeats(id, c.feats);
+  }
   function giveXp(c: LiveChar, xp: number) {
     const r = c.row, res = addXp(r.level, r.xp, xp);
     r.xp = res.xp;
@@ -132,6 +156,7 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
       // grupo que lutou junto ganha 25% a mais
       const mates = partyIds(id).filter((m) => m !== id && R.dmg.has(m)).length;
       const mul = mates ? 1.25 : 1, gold = Math.round(25 * lvl * mul), xp = Math.round(xpToNext(lvl) * 0.2 * mul);
+      bump(id, 'raids');
       if (!c) { db.addGoldOffline(id, gold); return; }
       const tier = GEAR_TIERS.reduce((best, g, t) => (REGION_BY_ID[g.region].minLevel <= lvl ? t : best), 0);
       const item = i < 3 ? gearDrop({ regionId: GEAR_TIERS[tier].region, classId: c.row.class_id }, 1, rng) : null;
@@ -190,6 +215,7 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
       level: r.level, xp: r.xp, xpToNext: xpToNext(r.level), gold: r.gold, kills: r.kills,
       stats: s,
       talents: c.talents, professions: c.professions, talentPoints: talentPoints(r.level) - spentPoints(c.talents), skill: c.row.skill, activeSkill: skillOf(c), equipped, inventory: db.listInventory(r.id), quest: db.getQuest(r.id), chatCode: chatCode(r.id), accounts: db.accountsOf(r.id),
+      feats: { stats: { ...c.feats.stats, kills: r.kills, level: r.level }, done: c.feats.done },
       party: partyOf.has(r.id) ? partyIds(r.id).map((id): PartyMember => { const m = chars.get(id)!; return { id, name: m.row.name, classId: m.row.class_id, level: m.row.level, region: m.hunt?.regionId ?? null }; }) : null,
     };
   }
@@ -237,7 +263,7 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
   function load(row: CharacterRow): LiveChar {
     let c = chars.get(row.id);
     if (!c) {
-      c = { row, appearance: JSON.parse(row.appearance), sockets: new Set(), x: 1504, y: 1152, hunt: null, pausedAt: null, rest: null, talents: JSON.parse(row.talents || '{}'), professions: JSON.parse(row.professions || '{}') };
+      c = { row, appearance: JSON.parse(row.appearance), sockets: new Set(), x: 1504, y: 1152, hunt: null, pausedAt: null, rest: null, talents: JSON.parse(row.talents || '{}'), professions: JSON.parse(row.professions || '{}'), feats: { stats: {}, done: [], ...JSON.parse(row.feats || '{}') } };
       // regra de pontos mudou (ou talento sumiu): devolve tudo de graça para refazer
       if (spentPoints(c.talents) > talentPoints(row.level) || Object.keys(c.talents).some((id) => !NODE_BY_ID[id])) {
         c.talents = {}; row.skill = null;
@@ -320,9 +346,9 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
         db.setQuest(c.row.id, { id: q.id, progress: q.progress + 1 });
         if (q.progress + 1 === QUEST_BY_ID[q.id].count) toChar(c, { type: 'notice', text: `Contrato “${QUEST_BY_ID[q.id].title}” cumprido! Volte ao Quadro de Missões para receber.` });
       }
-      if (MONSTERS[e.defId].boss) announce('level', `${c.row.name} derrubou o ${MONSTERS[e.defId].name}!`);
+      if (MONSTERS[e.defId].boss) { announce('level', `${c.row.name} derrubou o ${MONSTERS[e.defId].name}!`); bump(c.row.id, 'bosses'); }
       const mates = partyIds(c.row.id).filter((id) => id !== c.row.id && chars.get(id)?.hunt?.regionId === c.hunt!.regionId).length;
-      if (mates) { e.xp = Math.round(e.xp * (1 + PARTY_BONUS * mates)); e.gold = Math.round(e.gold * (1 + PARTY_BONUS * mates)); }
+      if (mates) { bump(c.row.id, 'party'); e.xp = Math.round(e.xp * (1 + PARTY_BONUS * mates)); e.gold = Math.round(e.gold * (1 + PARTY_BONUS * mates)); }
       if (boostOn()) { e.xp *= 2; e.gold *= 2; } // muda o evento antes de enviar: o registro mostra o valor dobrado
       changed = true;
       const r = c.row;
@@ -351,6 +377,7 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
     const h = c.hunt;
     toChar(c, { type: 'hunt.events', events, hp: h.hp, serverNow: now(), skillReadyAt: h.skillReadyAt });
     if (changed) {
+      bump(c.row.id, null); // abates e nível
       persist(c);
       if (profDirty) db.saveProfessions(c.row.id, c.professions);
       toChar(c, { type: 'character', character: view(c) });
@@ -657,6 +684,7 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
         const before = profLevel(c.professions[prof]);
         c.professions[prof] = (c.professions[prof] ?? 0) + PROF_XP[it0.rarity];
         db.saveProfessions(r.id, c.professions);
+        bump(r.id, 'crafted');
         const after = profLevel(c.professions[prof]);
         if (after > before) send(ws, { type: 'notice', text: `${PROFESSIONS[prof].icon} ${PROFESSIONS[prof].name} subiu para o nível ${after}!` });
         const it = ITEMS[rec.itemId];
@@ -741,6 +769,7 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
             db.addItem(r.id, a.item_id, a.qty);
             if (seller) { seller.row.gold += net; persist(seller); } else db.addGoldOffline(a.seller_id, net);
           });
+          bump(a.seller_id, 'sold');
           const name = `${ITEMS[a.item_id].name}${a.qty > 1 ? ` ×${a.qty}` : ''}`;
           send(ws, { type: 'notice', text: `⚖️ Você comprou ${name} por ${a.price} de ouro.` });
           if (seller) {

@@ -5,6 +5,7 @@ import { ITEMS, RARITY, RECIPES, SHOP, SLOT_NAME, slotOf, type Slot } from '../.
 import { ARMOR_NAME, canWear } from '../../../shared/gear.ts';
 import type { AuctionView, CharacterView, GateView, RaidRecord, RaidView } from '../../../shared/protocol.ts';
 import { REGION_BY_ID } from '../../../shared/world.ts';
+import { ACHIEVEMENTS, STAT_NAME } from '../../../shared/achievements.ts';
 import { QUESTS, QUEST_BY_ID } from '../../../shared/quests.ts';
 import { TITLES, titleFor } from '../../../shared/titles.ts';
 import { respecCost, SKILL_RANK_BONUS, STAT_LABEL, TALENT_START, TALENTS, TIER_REQ, type TalentNode } from '../../../shared/talents.ts';
@@ -134,6 +135,10 @@ export function characterPanel() {
     </div>
     <div class="skillbox"><b>${esc(cls.skill.name)}</b><br>${esc(cls.skill.description)} <small>(recarga ${cls.skill.cooldownMs / 1000}s)</small></div>
     <p><b>Arma:</b> ${esc(c.equipped.arma ? ITEMS[c.equipped.arma].name : 'mãos limpas')} · <b>Peito:</b> ${esc(c.equipped.peito ? ITEMS[c.equipped.peito].name : 'túnica de classe')}</p>
+    <h3>🏅 Conquistas <small>(${c.feats.done.length}/${ACHIEVEMENTS.length})</small></h3>
+    <div class="feats">${ACHIEVEMENTS.map((a) => { const v = Math.min(a.goal, c.feats.stats[a.stat] ?? 0), done = c.feats.done.includes(a.id);
+      return `<div class="feat${done ? ' done' : ''}"><b>${done ? '🏅' : '▫️'} ${esc(a.name)}</b><span>${esc(a.description)} · 🪙 ${a.gold}</span>
+        ${done ? '' : `<div class="bar"><i style="width:${(100 * v) / a.goal}%"></i></div><small>${v}/${a.goal} ${STAT_NAME[a.stat]}</small>`}</div>`; }).join('')}</div>
     <details class="recover"><summary>📱 Jogar em outro aparelho</summary>
       <p>Seu porquinho fica salvo neste navegador. Para continuar no celular ou em outro PC, copie o código e use “Já tenho um porquinho” na tela de criação.
       <b>Não mostre este código na live:</b> quem tiver o código controla o seu personagem.</p>

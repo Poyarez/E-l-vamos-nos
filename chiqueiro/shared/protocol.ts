@@ -36,6 +36,8 @@ export interface CharacterView {
   accounts: string[];
   /** grupo atual (inclui você) */
   party: PartyMember[] | null;
+  /** contadores das conquistas (abates e nível inclusos) e ids das feitas */
+  feats: { stats: Record<string, number>; done: string[] };
 }
 
 export interface PlatformStatus { platform: 'twitch' | 'kick' | 'manual' | 'dev'; status: 'online' | 'offline' | 'unknown'; checkedAt: number | null; error?: string }

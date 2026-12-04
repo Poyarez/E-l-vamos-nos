@@ -9,6 +9,7 @@
   - Vitória: todo mundo que lutou ganha XP e ouro pelo nível, os 3 maiores danos ganham uma peça de equipamento da sua faixa de nível e quem lutou junto com o grupo ganha +25%. Quem já saiu do jogo recebe o ouro.
   - Histórico salvo no banco (chefe, data, vitória ou fuga, participantes e dano).
   - Overlay do OBS mostra o chefe com a barra de vida; o painel mostra o estado.
+- **Conquistas:** 15 metas de longo prazo (abates, nível, chefes de região, Chefes da Live, itens criados, lotes vendidos no Leilão e abates em grupo), cada uma com ouro de recompensa, paga uma vez só. Lista com barra de progresso no painel Personagem; ao completar, aviso para você e no mural/overlay.
 - **Comandos de chat de consulta:** `!status` (ou `!nivel`, `!personagem`), `!classe`, `!inventario`, `!missao`, `!ranking`, `!chefe`, `!grupo` e `!forjar`/`!minerar`. A resposta aparece num balão em cima do porquinho, para todo mundo ver. Proteção contra spam: o mesmo comando, por pessoa, só a cada 10 s. O streamer desliga os que quiser com `CHAT_COMMANDS_OFF` no `.env`.
 
 ## 0.14.0 — 2026-12-04

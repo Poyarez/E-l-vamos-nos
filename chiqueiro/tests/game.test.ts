@@ -463,3 +463,25 @@ test('grupo e Chefe da Live: convite, bônus caçando juntos, dano coletivo, rec
   assert.equal(chr(a2).party, null, 'grupo de 1 se desfaz');
   db.close();
 });
+
+test('conquistas: contadores, pagamento uma vez só e vendedor offline', () => {
+  const db = openDb(':memory:');
+  const game = createGame({ db, gate: new LiveGate([]), rng: seededRng(2), log: () => {} });
+  const a = fakeWs(); game.connect(a.ws);
+  a.msg({ type: 'hello', token: 'token-das-conquistas-123456' }); a.msg({ type: 'create', name: 'Medalhista', classId: 'mago', appearance: { skin: 0, eyes: 0 } });
+  a.close();
+  db.raw.exec(`UPDATE characters SET gold = 100, professions = '{"alquimia":0}', feats = '{"stats":{"crafted":9},"done":[]}'`);
+  db.addItem(1, 'gosma_lodo', 8); db.addItem(1, 'esporo_brilhante', 2);
+  const b = fakeWs(); game.connect(b.ws); b.msg({ type: 'hello', token: 'token-das-conquistas-123456' });
+  b.msg({ type: 'forge', itemId: 'pocao_lavagem' });
+  const ch = (b.inbox.at(-1) as Extract<ServerMsg, { type: 'character' }>).character;
+  assert.deepEqual(ch.feats.done, ['oficio_10']);
+  assert.equal(ch.feats.stats.crafted, 10);
+  assert.ok(b.inbox.some((m) => m.type === 'notice' && /Conquista: Mão na Massa! \+120/.test(m.text)));
+  const goldAfter = ch.gold;
+  b.msg({ type: 'forge', itemId: 'pocao_lavagem' });
+  const ch2 = (b.inbox.at(-1) as Extract<ServerMsg, { type: 'character' }>).character;
+  assert.equal(ch2.feats.done.length, 1, 'paga uma vez só');
+  assert.equal(ch2.gold, goldAfter - 2);
+  db.close();
+});
