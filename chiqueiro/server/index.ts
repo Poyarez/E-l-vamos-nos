@@ -100,7 +100,7 @@ export async function startServer(o: ServerOptions = {}) {
     if (url.pathname === '/health') return json(res, 200, { ok: true, gate: gate.view() });
     if (url.pathname === '/api/overlay') {
       res.setHeader('access-control-allow-origin', '*');
-      return json(res, 200, game.overlay(Number(url.searchParams.get('since')) || 0));
+      return json(res, 200, game.overlay(Number(url.searchParams.get('since')) || 0, Number(url.searchParams.get('chat')) || 0));
     }
     const authM = /^\/auth\/(twitch|kick)(\/retorno)?$/.exec(url.pathname);
     if (authM && !(authM[2] && !auth?.owns(url.searchParams.get('state')) && poy)) {

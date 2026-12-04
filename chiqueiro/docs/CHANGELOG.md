@@ -2,6 +2,7 @@
 
 ## 0.16.0 — 2026-12-04
 
+- **Overlay estilo StreamAvatars:** os porquinhos de quem está no jogo (inclusive quem entrou só pelo chat com !entrar) andam numa faixa no rodapé da tela, com nome e mascote, e o que a pessoa digita no chat aparece num balão em cima dela. O ranking e o mural ficaram menores e foram para os cantos da direita, para não cobrir o jogo que o streamer está jogando. Opções: `ava`, `altura`, `palco=0`, `w=palco`.
 - **Overlay mais personalizável:** `&sem=raid,online,top` esconde partes, `&top=10` mostra até 10 no ranking, `&cor=ff66aa` troca a cor de destaque (além de `?w=`, posições e `zoom`, que já existiam).
 - **!entrar no chat:** entra sem abrir o jogo; quem não tem porquinho ganha um com o nome do chat e classe sorteada, e já sai caçando se a live estiver no ar. **!pet** (ou !mascote): o mascote faz graça num balão.
 - **Painel do streamer, moderação:** busca de jogador por nome (nível, ouro, abates, onde está, contas ligadas), presentes de ouro e item, banir e desbanir (o banido sai na hora e não entra nem pelo aparelho, nem pela Twitch/Kick, nem pelo !porco), e um registro das ações do painel.

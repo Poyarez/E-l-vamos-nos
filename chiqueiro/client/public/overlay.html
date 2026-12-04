@@ -4,16 +4,28 @@
 <meta charset="utf-8">
 <title>Overlay · Chiqueiro RPG Idle</title>
 <meta name="robots" content="noindex">
-<!-- Fonte de navegador do OBS: 1920x1080, fundo transparente. ?w=feed só o mural, ?w=rank só o ranking.
+<!-- Fonte de navegador do OBS: 1920x1080, fundo transparente. ?w=feed só o mural, ?w=rank só o ranking, ?w=palco só os porquinhos.
+     Palco (porquinhos andando no rodapé, com balão do chat): ?palco=0 desliga, ?ava=1.5 aumenta, ?altura=40 sobe o chão (px).
      Posição: ?rank=tc&feed=ml (tl tc tr ml mr bl bc br = topo/meio/baixo + esquerda/centro/direita). Tamanho: ?zoom=0.8 -->
 <style>
   :root { --ink: #1d1a26; --paper: #f6e7c8; --gold: #e9b95e; }
   html, body { margin: 0; background: transparent; overflow: hidden; }
-  body { width: 100vw; height: 100vh; font: 800 26px/1.25 system-ui, sans-serif; color: var(--ink); }
+  body { width: 100vw; height: 100vh; font: 800 20px/1.25 system-ui, sans-serif; color: var(--ink); }
+  /* palco: faixa do rodapé onde os porquinhos dos viewers andam (não cobre o meio da tela) */
+  #palco { position: absolute; left: 0; right: 0; bottom: var(--chao, 0px); height: 0; pointer-events: none; }
+  .ava { position: absolute; bottom: 0; transition: left 0.1s linear; }
+  .ava .spr { position: absolute; left: 50%; bottom: 0; translate: -50% 0; image-rendering: pixelated; background-repeat: no-repeat; }
+  .ava .pet { position: absolute; bottom: 0; image-rendering: pixelated; background-repeat: no-repeat; }
+  .ava .nome { position: absolute; left: 50%; translate: -50% 0; white-space: nowrap; font: 800 15px/1 system-ui, sans-serif; color: #fff;
+    text-shadow: 0 2px 0 var(--ink), 2px 0 0 var(--ink), -2px 0 0 var(--ink), 0 -2px 0 var(--ink); }
+  .ava .balao { position: absolute; left: 50%; translate: -50% 0; max-width: 260px; width: max-content; padding: 6px 10px; font: 700 16px/1.25 system-ui, sans-serif;
+    background: #fff; border: 3px solid var(--ink); border-radius: 12px; overflow-wrap: anywhere; animation: pop .2s ease-out; }
+  .ava .balao::after { content: ''; position: absolute; left: 50%; bottom: -10px; translate: -50% 0; border: 7px solid transparent; border-top-color: var(--ink); }
+  @keyframes pop { from { scale: 0.6; opacity: 0; } }
   .card { background: var(--paper); border: 4px solid var(--ink); border-radius: 16px; box-shadow: 0 6px 0 var(--ink); }
-  #rank { position: absolute; width: 420px; padding: 14px 18px; }
-  #rank h2 { margin: 0 0 6px; font-size: 26px; display: flex; justify-content: space-between; align-items: center; }
-  #rank ol { margin: 0; padding-left: 0; list-style: none; font-size: 22px; font-weight: 700; }
+  #rank { position: absolute; width: 300px; padding: 10px 14px; opacity: 0.94; }
+  #rank h2 { margin: 0 0 6px; font-size: 20px; display: flex; justify-content: space-between; align-items: center; }
+  #rank ol { margin: 0; padding-left: 0; list-style: none; font-size: 17px; font-weight: 700; }
   #rank li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #rank .lv { color: #8a5a12; }
   #raid { margin: 6px 0 8px; font-weight: 800; color: #7a1f14; }
@@ -21,12 +33,13 @@
   #raid .bar i { display: block; height: 100%; background: linear-gradient(#e0583f, #a8321f); }
   .live { font-size: 16px; padding: 3px 10px; border-radius: 999px; border: 3px solid var(--ink); color: #fff; background: #777; }
   .live.on { background: #4c9a52; }
-  #feed { position: absolute; width: 640px; display: flex; flex-direction: column; gap: 10px; }
+  #feed { position: absolute; width: 420px; display: flex; flex-direction: column; gap: 6px; font-size: 17px; }
   /* cantos e meios da tela; o padrão (ranking no topo ao centro, mural no meio à esquerda) evita minimapa, QR code e webcam */
   .tl { top: 24px; left: 24px; } .tc { top: 24px; left: 50%; translate: -50% 0; } .tr { top: 24px; right: 24px; }
   .ml { top: 34%; left: 24px; } .mr { top: 34%; right: 24px; }
-  .bl { bottom: 24px; left: 24px; } .bc { bottom: 24px; left: 50%; translate: -50% 0; } .br { bottom: 24px; right: 24px; }
-  .msg { padding: 10px 16px; animation: in .35s ease-out, out .6s ease-in 11.4s forwards; }
+  /* embaixo fica acima do palco dos porquinhos */
+  .bl { bottom: 190px; left: 24px; } .bc { bottom: 190px; left: 50%; translate: -50% 0; } .br { bottom: 190px; right: 24px; }
+  .msg { padding: 6px 12px; border-width: 3px; box-shadow: 0 4px 0 var(--ink); animation: in .35s ease-out, out .6s ease-in 11.4s forwards; }
   .msg.level { background: #ffe9a8; } .msg.loot { background: #e3d1ff; } .msg.join { background: #d6f2c8; } .msg.ko { background: #f3c6bd; } .msg.info { background: #fff; }
   @keyframes in { from { transform: translateX(-40px); opacity: 0; } }
   @keyframes out { to { transform: translateX(-40px); opacity: 0; } }
@@ -41,13 +54,15 @@
   <ol id="top"></ol>
 </section>
 <div id="feed" aria-live="polite"></div>
+<div id="palco"></div>
 <script>
   const w = new URLSearchParams(location.search).get('w');
   if (w === 'feed') document.getElementById('rank').remove();
   if (w === 'rank') document.getElementById('feed').remove();
+  if (w === 'palco') { document.getElementById('feed').remove(); document.getElementById('rank').remove(); }
   const q = new URLSearchParams(location.search), POS = ['tl', 'tc', 'tr', 'ml', 'mr', 'bl', 'bc', 'br'];
   const place = (id, def) => { const el = document.getElementById(id); if (el) el.classList.add(POS.includes(q.get(id)) ? q.get(id) : def); };
-  place('rank', 'tc'); place('feed', 'ml');
+  place('rank', 'tr'); place('feed', 'br');
   // ?sem=raid,top,online esconde partes; ?top=3 a 10 nomes; ?cor=ff66aa troca o dourado
   for (const id of (q.get('sem') || '').split(',')) document.getElementById(id.trim())?.remove();
   const TOPN = Math.min(10, Math.max(1, Number(q.get('top')) || 5));
@@ -55,17 +70,96 @@
   const zoom = Number(q.get('zoom')); if (zoom > 0.3 && zoom < 3) for (const el of document.querySelectorAll('#rank, #feed')) el.style.zoom = zoom;
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
   const ICON = { level: '⭐', loot: '💎', join: '🐷', ko: '💫', live: '📺', info: '📣' };
-  let since = -1;
+  let since = -1, chatSince = -1;
+
+  // ---------- palco: porquinhos dos viewers andando no rodapé ----------
+  const palco = document.getElementById('palco');
+  if (q.get('palco') === '0') palco.remove();
+  const chao = Number(q.get('altura')); if (chao > 0 && chao < 600) document.documentElement.style.setProperty('--chao', chao + 'px');
+  const AVA = Math.min(3, Math.max(0.5, Number(q.get('ava')) || 1));
+  // mesmas folhas do jogo: Cute Fantasy (cf/) se o PC tiver, senão as LPC
+  let RIG = { dir: 'lpc', cols: 13, frame: 64, foot: 62, tall: 50, scale: 2.4, walk: (d, f) => d * 13 + 1 + (f % 8), idle: (d) => d * 13, L: 1, R: 3, D: 2 };
+  fetch('cf/manifest.json').then((r) => r.ok && r.json()).then((m) => { if (m && m.sheets) RIG = { dir: 'cf', cols: 8, frame: 64, foot: 40, tall: 27, scale: 4.5, walk: (d, f) => (4 + d) * 8 + (f % 6), idle: (d, f) => d * 8 + (f % 5), L: 2, R: 3, D: 0 }; }).catch(() => {});
+  const avas = new Map();
+  const W = () => window.innerWidth;
+  function frame(el, sheet, idx, size, cols) {
+    el.style.backgroundImage = `url(${sheet})`;
+    el.style.width = el.style.height = size + 'px';
+    el.style.backgroundSize = `${cols * size}px auto`;
+    el.style.backgroundPosition = `${-(idx % cols) * size}px ${-Math.floor(idx / cols) * size}px`;
+  }
+  function syncAvatars(list) {
+    if (!palco.isConnected) return;
+    const seen = new Set();
+    for (const p of list) {
+      seen.add(p.id);
+      let a = avas.get(p.id);
+      if (!a) {
+        const el = document.createElement('div');
+        el.className = 'ava';
+        el.innerHTML = '<div class="pet"></div><div class="spr"></div><div class="nome"></div>';
+        palco.appendChild(el);
+        a = { el, x: 80 + Math.random() * (W() - 160), to: null, wait: Math.random() * 3, f: 0 };
+        avas.set(p.id, a);
+      }
+      a.p = p;
+      a.el.querySelector('.nome').textContent = p.name;
+    }
+    for (const [id, a] of avas) if (!seen.has(id)) { a.el.remove(); avas.delete(id); }
+  }
+  function say(id, text) {
+    const a = avas.get(id); if (!a) return;
+    a.el.querySelector('.balao')?.remove();
+    const b = document.createElement('div');
+    b.className = 'balao'; b.textContent = text;
+    b.style.bottom = (RIG.tall * RIG.scale * AVA + 34) + 'px';
+    a.el.appendChild(b);
+    a.el.style.zIndex = ++topZ; // quem falou por último fica na frente
+    a.wait = Math.max(a.wait, 3); a.to = null; // para para "falar"
+    setTimeout(() => b.remove(), 8000);
+  }
+  let tick = 0, topZ = 1;
+  setInterval(() => {
+    tick++;
+    const size = RIG.frame * RIG.scale * AVA, dt = 0.1;
+    for (const a of avas.values()) {
+      if (a.to === null) { a.wait -= dt; if (a.wait <= 0) a.to = 60 + Math.random() * (W() - 120); }
+      let d = RIG.D, walking = false;
+      if (a.to !== null) {
+        const dx = a.to - a.x, step = 70 * AVA * dt;
+        if (Math.abs(dx) <= step) { a.x = a.to; a.to = null; a.wait = 2 + Math.random() * 6; }
+        else { a.x += Math.sign(dx) * step; d = dx < 0 ? RIG.L : RIG.R; walking = true; }
+      }
+      a.el.style.left = a.x + 'px';
+      const spr = a.el.querySelector('.spr');
+      frame(spr, `${RIG.dir}/${a.p.classId}_${a.p.skin % 6}.png`, walking ? RIG.walk(d, tick) : RIG.idle(d, Math.floor(tick / 3)), size, RIG.cols);
+      spr.style.bottom = -(RIG.frame - RIG.foot) * RIG.scale * AVA + 'px';
+      a.el.querySelector('.nome').style.bottom = (RIG.tall * RIG.scale * AVA + 6) + 'px';
+      const pet = a.el.querySelector('.pet');
+      if (a.p.pet && a.p.pet.startsWith('an-')) {
+        const ps = 16 * 3 * AVA;
+        frame(pet, `pack/animals/${a.p.pet.slice(3)}.png`, Math.floor(tick / 3) % 2, ps, 2);
+        pet.style.left = (walking && d === RIG.L ? size * 0.25 : -size * 0.25 - ps) + 'px';
+        pet.style.backgroundSize = 'auto ' + ps + 'px';
+        pet.style.backgroundPosition = `${-(Math.floor(tick / 3) % 2) * ps}px 0`;
+      } else pet.style.backgroundImage = 'none';
+    }
+  }, 100);
 
   async function poll() {
     try {
-      const r = await fetch('/api/overlay?since=' + Math.max(0, since), { cache: 'no-store' });
+      const r = await fetch('/api/overlay?since=' + Math.max(0, since) + '&chat=' + Math.max(0, chatSince), { cache: 'no-store' });
       const s = await r.json();
+      syncAvatars(s.avatars || []);
+      if (s.chatLast < chatSince) chatSince = s.chatLast;
+      if (chatSince >= 0) for (const m of s.chat || []) say(m.id, m.text);
+      chatSince = Math.max(chatSince, s.chatLast || 0);
       if (s.last < since) since = s.last; // servidor reiniciou: a numeração recomeçou
       const live = document.getElementById('live');
       if (live) { live.textContent = s.gate.active ? 'ao vivo' : 'pausado'; live.classList.toggle('on', s.gate.active); }
       const on = document.getElementById('online');
-      if (on) on.textContent = `${s.online.length} online · ${s.online.filter((p) => p.scene === 'caca').length} caçando${s.gate.boostUntil ? ' · ⚡ XP em dobro' : ''}`;
+      const ps = s.avatars || s.online;
+      if (on) on.textContent = `${ps.length} no jogo · ${ps.filter((p) => p.hunting || p.scene === 'caca').length} caçando${s.gate.boostUntil ? ' · ⚡ XP em dobro' : ''}`;
       const raid = document.getElementById('raid');
       if (raid) { raid.hidden = !s.raid; if (s.raid) raid.innerHTML = `👑 ${esc(s.raid.name)} · ${s.raid.participants} lutando<div class="bar"><i style="width:${(100 * s.raid.hp / s.raid.maxHp).toFixed(1)}%"></i></div>`; }
       const top = document.getElementById('top');
@@ -85,7 +179,7 @@
       if (since < 0) since = 0;
     } catch { /* servidor reiniciando: tenta de novo */ }
   }
-  poll(); setInterval(poll, 2000);
+  poll(); setInterval(poll, 1000);
 </script>
 </body>
 </html>

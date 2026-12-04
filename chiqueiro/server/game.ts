@@ -238,6 +238,15 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
     };
   }
 
+  /** Balão em cima do porquinho: vai para o jogo e fica guardado para a overlay do OBS buscar. */
+  const chatLog: { seq: number; who: number; text: string }[] = [];
+  let chatSeq = 0;
+  function say(who: number, text: string) {
+    chatLog.push({ seq: ++chatSeq, who, text });
+    if (chatLog.length > 40) chatLog.shift();
+    broadcast({ type: 'chat', id: who, text });
+  }
+
   function presence(): PresenceView[] {
     return [...chars.values()].filter((c) => c.sockets.size).map((c) => ({
       id: c.row.id, name: c.row.name, classId: c.row.class_id, appearance: c.appearance,
@@ -510,7 +519,7 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
       const best = REGIONS.filter((r) => r.playable && r.minLevel <= c.row.level).at(-1);
       if (best) startHunt(c, best.id);
     }
-    broadcast({ type: 'chat', id: c.row.id, text: c.hunt ? `Partiu ${REGION_BY_ID[c.hunt.regionId].name}!` : 'Cheguei na vila!' });
+    say(c.row.id, c.hunt ? `Partiu ${REGION_BY_ID[c.hunt.regionId].name}!` : 'Cheguei na vila!');
   }
 
   function chat({ platform, user, text }: ChatMsg) {
@@ -553,7 +562,7 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
       const k = `${key}:${cmd}`;
       if (now() - (cmdAt.get(k) ?? 0) < CMD_COOLDOWN_MS) return;
       cmdAt.set(k, now());
-      return broadcast({ type: 'chat', id: c.row.id, text: info.slice(0, 90) });
+      return say(c.row.id, info.slice(0, 90));
     }
     if (cmd === '!cacar' || cmd === '!caçar') {
       if (c.hunt) return;
@@ -565,7 +574,7 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
     if (cmd === '!vila') { c.rest = null; if (c.hunt) endHunt(c); return; }
     if (cmd === '!pocao' || cmd === '!poção') { const err = drinkPotion(c); if (err) toChar(c, { type: 'notice', text: err }); return; }
     if (text.startsWith('!')) return; // comandos de outros bots não viram balão
-    broadcast({ type: 'chat', id: c.row.id, text: text.slice(0, 90) });
+    say(c.row.id, text.slice(0, 90));
   }
 
   const fail = (ws: WebSocket, message: string) => send(ws, { type: 'error', message });
@@ -896,8 +905,12 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
   return {
     tick,
     /** Estado público (sem identidades) para o overlay do OBS. */
-    overlay(since = 0) {
+    overlay(since = 0, chatSince = 0) {
       return {
+        // todo porquinho na memória (inclui quem entrou só pelo chat com !entrar), para o palco da overlay
+        avatars: [...chars.values()].map((c) => ({ id: c.row.id, name: c.row.name, classId: c.row.class_id, skin: c.appearance.skin, level: c.row.level, hunting: !!c.hunt, ...petOf(c.row.id) })),
+        chat: chatLog.filter((m) => m.seq > chatSince).map(({ seq, who, text }) => ({ seq, id: who, text })),
+        chatLast: chatSeq,
         gate: gateView(),
         online: presence().map(({ name, classId, level, scene, appearance }) => ({ name, classId, level, scene, skin: appearance.skin })),
         feed: feed.filter((f) => f.id > since),

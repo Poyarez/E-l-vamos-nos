@@ -233,6 +233,10 @@ test('chat da live: !porco CODIGO liga a conta, mensagens viram balão, !cacar e
   assert.equal(balloons().at(-1)!.text, 'oi', 'o chat dele já aparece em cima do porquinho novo');
   game.chat({ platform: 'twitch', user: 'x', text: '!entrar' });
   assert.ok(!db.findByIdentity('twitch', 'x'), 'nome fora da regra não cria');
+  const ov = game.overlay(0, 0);
+  assert.ok(ov.avatars.some((p) => p.name === 'so_no_chat'), 'quem entrou pelo chat aparece no palco da overlay');
+  assert.deepEqual(ov.chat.at(-1), { seq: ov.chatLast, id: novo.id, text: 'oi' });
+  assert.equal(game.overlay(0, ov.chatLast).chat.length, 0);
 });
 
 test('login pelo chat: outro aparelho pede código, !porco CODIGO na conta ligada abre o mesmo porquinho e fica lembrado', async () => {
