@@ -9,7 +9,7 @@ import { MONSTERS, REGIONS, REGION_BY_ID } from '../shared/world.ts';
 import { QUEST_BY_ID } from '../shared/quests.ts';
 import { TITLES } from '../shared/titles.ts';
 import { activeSkill, canLearn, NODE_BY_ID, respecCost, spentPoints, talentPoints, type Talents } from '../shared/talents.ts';
-import { CLASS_BY_ID } from '../shared/classes.ts';
+import { CLASS_BY_ID, CLASSES } from '../shared/classes.ts';
 import { GATHER, GATHER_XP, gatherChance, PROF_LIMIT, PROF_REQ, PROF_XP, PROFESSIONS, profLevel, profOf, type ProfId } from '../shared/professions.ts';
 import { ARMOR_NAME, canWear, GEAR_TIERS } from '../shared/gear.ts';
 import { newlyDone, type FeatStat, type Feats } from '../shared/achievements.ts';
@@ -483,8 +483,34 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
         const ps = Object.entries(c.professions).map(([p, xp]) => `${PROFESSIONS[p as ProfId].name} ${profLevel(xp)}`);
         return ps.length ? `Profissões: ${ps.join(' · ')}` : 'Sem profissões. Aprenda 2 na Oficina de Profissões.';
       }
+      case '!pet': case '!mascote': {
+        const id = equippedOf(r.id).mascote, it = id && ITEMS[id];
+        if (!it) return 'Sem mascote. A Franguinha Caipira custa 250 na Lavagem & Cia.';
+        const b = Object.entries(it.bonus ?? {}).map(([k, v]) => `+${v}${k === 'regen' ? ' vida/onda' : `% ${k === 'xp' ? 'XP' : k === 'gold' ? 'ouro' : 'crítico'}`}`);
+        return `🐾 ${it.name} (${b.join(', ')}) ${['faz festa', 'dá uma voltinha', 'pede carinho', 'cochila no focinho'][Math.floor(rng() * 4)]}!`;
+      }
       default: return null;
     }
+  }
+
+  /** !entrar: quem está só no chat entra sem abrir o jogo. Sem porquinho ligado, ganha um com o nome do usuário e classe sorteada. */
+  function joinFromChat(platform: string, user: string, key: string) {
+    let row = db.findById(Number(db.getSetting(key)));
+    if (row?.banned) return;
+    if (!row) {
+      // shortcut: nome já usado ou fora da regra (3 a 16 letras, números ou _) não entra; o viewer cria pelo site.
+      if (validateName(user) || db.nameTaken(user) || db.findByIdentity(platform, user)) return;
+      db.createCharacter(platform, user, user, CLASSES[Math.floor(rng() * CLASSES.length)].id, { skin: Math.floor(rng() * 6), eyes: Math.floor(rng() * 3) });
+      row = db.findByIdentity(platform, user)!;
+      db.setSetting(key, String(row.id));
+      announce('join', `${user} entrou pelo chat da ${platform === 'kick' ? 'Kick' : 'Twitch'}!`);
+    }
+    const c = load(row);
+    if (!c.hunt && !c.rest && gate.isActive()) {
+      const best = REGIONS.filter((r) => r.playable && r.minLevel <= c.row.level).at(-1);
+      if (best) startHunt(c, best.id);
+    }
+    broadcast({ type: 'chat', id: c.row.id, text: c.hunt ? `Partiu ${REGION_BY_ID[c.hunt.regionId].name}!` : 'Cheguei na vila!' });
   }
 
   function chat({ platform, user, text }: ChatMsg) {
@@ -510,6 +536,11 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
       toChar(c, { type: 'character', character: view(c) });
       toChar(c, { type: 'notice', text: `Chat ligado! Tudo que ${user} escrever na ${platform === 'kick' ? 'Kick' : 'Twitch'} aparece em cima do seu porquinho.` });
       return;
+    }
+    if (/^!entrar\b/i.test(text.trim()) && !disabledCommands.includes('!entrar')) {
+      if (now() - (cmdAt.get(`${key}:!entrar`) ?? 0) < CMD_COOLDOWN_MS) return;
+      cmdAt.set(`${key}:!entrar`, now());
+      return joinFromChat(platform, user, key);
     }
     const id = Number(db.getSetting(key));
     const c = chars.get(id);

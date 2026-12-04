@@ -220,6 +220,19 @@ test('chat da live: !porco CODIGO liga a conta, mensagens viram balão, !cacar e
     game.chat({ platform: 'twitch', user: 'fulano', text: cmd });
     assert.match(balloons().at(-1)!.text, re, cmd);
   }
+  game.chat({ platform: 'twitch', user: 'fulano', text: '!pet' });
+  assert.match(balloons().at(-1)!.text, /Sem mascote/);
+  // !entrar: o porquinho ligado volta a caçar; quem não tem ganha um com o nome do usuário
+  game.chat({ platform: 'twitch', user: 'fulano', text: '!entrar' });
+  assert.match(balloons().at(-1)!.text, /^Partiu /);
+  game.chat({ platform: 'kick', user: 'so_no_chat', text: '!entrar' });
+  const novo = db.findByIdentity('kick', 'so_no_chat')!;
+  assert.equal(novo.name, 'so_no_chat');
+  assert.deepEqual(balloons().at(-1), { type: 'chat', id: novo.id, text: 'Partiu Bosque dos Lodos!' });
+  game.chat({ platform: 'kick', user: 'so_no_chat', text: 'oi' });
+  assert.equal(balloons().at(-1)!.text, 'oi', 'o chat dele já aparece em cima do porquinho novo');
+  game.chat({ platform: 'twitch', user: 'x', text: '!entrar' });
+  assert.ok(!db.findByIdentity('twitch', 'x'), 'nome fora da regra não cria');
 });
 
 test('login pelo chat: outro aparelho pede código, !porco CODIGO na conta ligada abre o mesmo porquinho e fica lembrado', async () => {
