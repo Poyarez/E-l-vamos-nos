@@ -194,6 +194,7 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
   }
 
   const tintOf = (charId: number) => { const id = equippedOf(charId).cosmetico; const t = id && ITEMS[id]?.tint; return t ? { tint: t } : {}; };
+  const weaponOf = (charId: number) => { const w = equippedOf(charId).arma; return w ? { weapon: w } : {}; };
   const outfitOf = (charId: number) => { const id = equippedOf(charId).traje; const o = id && ITEMS[id]?.outfit; return o ? { outfit: o } : {}; };
   const mountOf = (charId: number) => { const id = equippedOf(charId).montaria; return id && ITEMS[id]?.mount ? { mount: ITEMS[id].mount } : {}; };
   const petOf = (charId: number) => { const id = equippedOf(charId).mascote; return id && ITEMS[id]?.pet ? { pet: ITEMS[id].pet } : {}; };
@@ -308,7 +309,7 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
   function presence(): PresenceView[] {
     return [...chars.values()].filter((c) => c.sockets.size).map((c) => ({
       id: c.row.id, name: c.row.name, classId: c.row.class_id, appearance: c.appearance,
-      level: c.row.level, x: c.x, y: c.y, scene: c.hunt ? 'caca' : 'vila', ...petOf(c.row.id), ...mountOf(c.row.id), ...tagOf(c.row.id), ...tintOf(c.row.id), ...outfitOf(c.row.id),
+      level: c.row.level, x: c.x, y: c.y, scene: c.hunt ? 'caca' : 'vila', ...petOf(c.row.id), ...mountOf(c.row.id), ...tagOf(c.row.id), ...tintOf(c.row.id), ...outfitOf(c.row.id), ...weaponOf(c.row.id),
     }));
   }
 
@@ -319,7 +320,7 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
     const seen = new Set<number>();
     for (const p of presence()) {
       seen.add(p.id);
-      const key = `${p.name}|${p.classId}|${p.appearance.skin}|${p.appearance.eyes}|${p.level}|${p.scene}|${p.pet ?? ''}|${p.mount ?? ''}|${p.tag ?? ''}|${p.tint ?? ''}|${p.outfit ? `${p.outfit.hue}${p.outfit.hat ?? ''}${p.outfit.style ?? ''}${p.outfit.cape ?? ''}` : ''}`;
+      const key = `${p.name}|${p.classId}|${p.appearance.skin}|${p.appearance.eyes}|${p.level}|${p.scene}|${p.pet ?? ''}|${p.mount ?? ''}|${p.tag ?? ''}|${p.tint ?? ''}|${p.outfit ? `${p.outfit.hue}${p.outfit.hat ?? ''}${p.outfit.style ?? ''}${p.outfit.cape ?? ''}` : ''}|${p.weapon ?? ''}`;
       const old = sentPresence.get(p.id);
       if (!old || old.key !== key) add.push(p);
       else if (old.x !== p.x || old.y !== p.y) moves.push([p.id, p.x, p.y]);

@@ -2,7 +2,7 @@
 // moradores e os jogadores reais conectados.
 import Phaser from 'phaser';
 import { REGIONS } from '../../../shared/world.ts';
-import { ITEMS } from '../../../shared/items.ts';
+import { ITEMS, weaponLook } from '../../../shared/items.ts';
 /** Nome e nível, com a sigla da guilda embaixo. */
 const tagText = (name: string, level: number, tag?: string) => `${name} · Nv ${level}${tag ? `\n[${tag}]` : ''}`;
 const petTex = (id?: string) => (id ? ITEMS[id]?.pet : undefined);
@@ -74,7 +74,7 @@ export class VillageScene extends Phaser.Scene {
     mute.addEventListener('click', () => { mute.textContent = toggleMute(this) ? '🔇' : '🔊'; });
 
     const onPresence = () => this.syncOthers(net.players);
-    const onChar = () => { this.myLabel.setText(tagText(net.character!.name, net.character!.level, net.character!.guild?.tag)); this.me.setPet(petTex(net.character!.equipped.mascote)); this.me.setMount(ITEMS[net.character!.equipped.montaria ?? '']?.mount); this.me.setTint(ITEMS[net.character!.equipped.cosmetico ?? '']?.tint); this.me.setOutfit(ITEMS[net.character!.equipped.traje ?? '']?.outfit); };
+    const onChar = () => { this.myLabel.setText(tagText(net.character!.name, net.character!.level, net.character!.guild?.tag)); this.me.setPet(petTex(net.character!.equipped.mascote)); this.me.setMount(ITEMS[net.character!.equipped.montaria ?? '']?.mount); this.me.setTint(ITEMS[net.character!.equipped.cosmetico ?? '']?.tint); this.me.setOutfit(ITEMS[net.character!.equipped.traje ?? '']?.outfit); this.me.setWeapon(weaponLook(net.character!.equipped.arma)); };
     onChar();
     const onHunt = (m: { hunt: unknown; reason?: string }) => {
       if (m.hunt) { closePanel(); cam.fadeOut(300, 20, 27, 27); cam.once('camerafadeoutcomplete', () => this.scene.start('hunt')); }
@@ -377,7 +377,7 @@ export class VillageScene extends Phaser.Scene {
         this.others.set(p.id, o);
       }
       o.label.setText(tagText(p.name, p.level, p.tag));
-      o.pig.setPet(p.pet); o.pig.setMount(p.mount); o.pig.setTint(p.tint); o.pig.setOutfit(p.outfit);
+      o.pig.setPet(p.pet); o.pig.setMount(p.mount); o.pig.setTint(p.tint); o.pig.setOutfit(p.outfit); o.pig.setWeapon(weaponLook(p.weapon));
       const pig = o.pig;
       const dx = p.x - pig.x, dy = p.y - pig.y;
       if (Math.hypot(dx, dy) > 2) {

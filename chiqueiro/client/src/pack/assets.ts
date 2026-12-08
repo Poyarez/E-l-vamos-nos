@@ -170,6 +170,20 @@ export function outfitKey(scene: Phaser.Scene, base: string, hue: number, style?
   return key;
 }
 
+/** Arma na mão do porquinho (pixel art em canvas): forma pelo nome da arma, cor da gema pela raridade. */
+export function weaponKey(scene: Phaser.Scene, shape: 'espada' | 'cajado' | 'machado' | 'arco', gem: string): string {
+  const key = `arma-${shape}-${gem}`;
+  if (scene.textures.exists(key)) return key;
+  const c = document.createElement('canvas'); c.width = 9; c.height = 16;
+  const x = c.getContext('2d')!, r = (col: string, a: number, b: number, w: number, h: number) => { x.fillStyle = col; x.fillRect(a, b, w, h); };
+  if (shape === 'espada') { r('#d9dee6', 4, 0, 2, 10); r('#8b94a3', 5, 0, 1, 10); r(gem, 2, 10, 6, 1); r('#6b4a2b', 4, 11, 2, 4); r(gem, 4, 15, 2, 1); }
+  else if (shape === 'cajado') { r('#6b4a2b', 4, 4, 2, 12); r(gem, 3, 0, 4, 4); r('#ffffff88', 4, 1, 1, 1); }
+  else if (shape === 'machado') { r('#6b4a2b', 4, 2, 2, 14); r('#c9d0da', 0, 1, 4, 6); r('#8b94a3', 0, 6, 4, 1); r(gem, 4, 2, 2, 1); }
+  else { r('#6b4a2b', 5, 1, 1, 14); r('#6b4a2b', 4, 0, 1, 2); r('#6b4a2b', 4, 14, 1, 2); r(gem, 3, 3, 1, 10); r('#e8e1cf', 3, 2, 1, 1); }
+  scene.textures.addCanvas(key, c);
+  return key;
+}
+
 /** Capa cosmética em pixel art (cor principal, barra mais escura e fecho dourado), desenhada em canvas. */
 export function capeKey(scene: Phaser.Scene, color: string): string {
   const key = `cape-${color}`;

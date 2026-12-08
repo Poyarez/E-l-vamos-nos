@@ -2,7 +2,7 @@
 import Phaser from 'phaser';
 import { CLASS_BY_ID, type ClassId } from '../../../shared/classes.ts';
 import type { Appearance } from '../../../shared/protocol.ts';
-import { capeKey, charKey, hatKey, outfitKey, rig, S, type Dir, type OutfitStyle } from '../pack/assets.ts';
+import { weaponKey, capeKey, charKey, hatKey, outfitKey, rig, S, type Dir, type OutfitStyle } from '../pack/assets.ts';
 
 export interface PigLook { classId: ClassId; appearance: Appearance; npc?: string }
 
@@ -70,6 +70,25 @@ export class Pig extends Phaser.GameObjects.Container {
     }
   }
 
+  private weapon?: Phaser.GameObjects.Image;
+  /** Arma equipada na mão (só aparece de frente e de lado). */
+  setWeapon(w?: { shape: 'espada' | 'cajado' | 'machado' | 'arco'; gem: string }) {
+    const k = w && `${w.shape}${w.gem}`;
+    if (this.weaponId === k) return;
+    this.weaponId = k; this.weapon?.destroy(); this.weapon = undefined;
+    if (!w) return;
+    this.weapon = this.scene.add.image(0, 0, weaponKey(this.scene, w.shape, w.gem)).setOrigin(0.5, 0.85).setScale(this.unit * 0.8);
+    this.add(this.weapon); this.weaponFace();
+  }
+  private weaponId?: string;
+  private weaponFace() {
+    if (!this.weapon) return;
+    this.weapon.setVisible(this.dir !== 'up');
+    this.weapon.x = this.dir === 'down' ? this.unit * 6 : this.facing * this.unit * 5;
+    this.weapon.y = this.sprite.y - this.tall * 0.3;
+    this.weapon.setAngle(this.facing * 25);
+  }
+
   /** A capa fica atrás: some de frente, aparece inteira de costas e estreita de lado. */
   private capeFace() {
     if (!this.cape) return;
@@ -90,6 +109,7 @@ export class Pig extends Phaser.GameObjects.Container {
     this.sprite.y = -lift;
     if (this.hat) this.hat.y = this.sprite.y - this.tall + this.unit * 5;
     if (this.cape) this.cape.y = this.sprite.y - this.tall * 0.72;
+    this.weaponFace();
     if (!tex || !this.scene.textures.exists(tex)) { this.sprite.y = 0; return; }
     const anim = tex.startsWith('mon-') ? `${tex}:idle` : tex;
     this.mountSp = this.scene.add.sprite(0, 0, tex).setOrigin(0.5, 1).setScale(S * this.size * 1.1).play(anim);
@@ -134,7 +154,7 @@ export class Pig extends Phaser.GameObjects.Container {
   }
 
   private refresh() {
-    this.capeFace();
+    this.capeFace(); this.weaponFace();
     if (this.busy || this.ko) return;
     if (this._walking) this.sprite.play(`${this.key}:walk-${this.dir}`, true);
     else if (this.combat && rig.anims.guard) this.sprite.play(`${this.key}:guard-${this.dir}`, true);

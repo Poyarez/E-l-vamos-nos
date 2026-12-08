@@ -164,6 +164,15 @@ const OUTFITS: ItemDef[] = [
   { id: 'traje_realeza', name: 'Traje da Realeza', kind: 'amuleto', slot: 'traje', rarity: 'epico', value: 2000, outfit: { hue: 285, style: 'borda', hat: 'coroa', cape: '#6a2c91' }, description: 'Cosmético. Veludo roxo com debrum dourado, coroa e capa. Vendido na Lavagem & Cia.' },
 ];
 
+/** Como a arma aparece na mão do porquinho: forma pelo nome, cor da gema pela raridade. */
+export function weaponLook(id?: string): { shape: 'espada' | 'cajado' | 'machado' | 'arco'; gem: string } | undefined {
+  const it = id ? ITEMS[id] : undefined;
+  if (!it || it.kind !== 'arma') return undefined;
+  const n = it.name.toLowerCase();
+  const shape = /cajado|varinha|rel[ií]quia|bast[aã]o|graveto/.test(n) ? 'cajado' : /machado|picareta|martelo/.test(n) ? 'machado' : /arco|besta/.test(n) ? 'arco' : 'espada';
+  return { shape, gem: RARITY[it.rarity].color };
+}
+
 /** Montarias: o porquinho anda montado (na vila para todo mundo ver e na caçada). */
 const MOUNTS: ItemDef[] = [
   { id: 'mont_vaca', name: 'Vaca Mansa', kind: 'amuleto', slot: 'montaria', rarity: 'incomum', value: 400, mount: 'an-cow', bonus: { gold: 4 }, description: 'Montaria. Passo tranquilo, bolso cheio. Vendida na Lavagem & Cia.' },
