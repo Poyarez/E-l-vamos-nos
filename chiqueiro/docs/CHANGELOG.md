@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.25.0 — 2026-12-08
+
+- **Mais 28 armas (48 no arsenal)** com perfis opostos: lentas e esmagadoras (Espada Titã), rápidas e críticas (Adaga do Assassino), defensivas, curandeiras, de dano contínuo, de controle (gelo/atordoar). Algumas trocam defesa por ataque.
+- **Armaduras com 4 estilos** (Bastião, Fúria, Arcano, Ágil) em todas as regiões, tipos e espaços (672 peças novas, forjáveis e com saque): cada peça troca defesa por um foco e **3 ou 5 peças do mesmo estilo dão bônus de conjunto**. Estilos se misturam com os talentos e a arma.
+
 ## 0.24.0 — 2026-12-08
 
 - **Builds variadas:** 20 armas novas (`shared/arsenal.ts`), 1-2 por classe, que caem de monstros. Cada uma tem **elemento** (fogo, gelo, raio, veneno, sagrado, sombra; +40% em monstro fraco, -30% em resistente), **traço** (sangrar, envenenar, queimar, atordoar, perfurar, corrente, execução, ceifar), atributos próprios e **habilidade da arma**.

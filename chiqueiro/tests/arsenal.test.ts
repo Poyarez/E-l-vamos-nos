@@ -11,7 +11,7 @@ import { laneSkills, NODE_BY_ID, TALENTS } from '../shared/talents.ts';
 const rngOf = (v: number) => () => v;
 
 test('arsenal: armas registradas, com dono, queda e fraquezas válidas', () => {
-  assert.equal(ARSENAL.length, 20);
+  assert.equal(ARSENAL.length, 48);
   for (const w of ARSENAL) {
     assert.ok(ITEMS[w.id] && w.classes?.length === 1 && w.wskill, w.id);
     if (w.trait) assert.ok(TRAITS[w.trait]);
@@ -49,4 +49,15 @@ test('arma com elemento: fraqueza dá mais dano; habilidades extras disparam soz
   stepHunt(e, 1000, rngOf(0.5));
   castSkill(e, 100000, rngOf(0.5));
   assert.equal(e.shield, Math.round(plain.maxHp * 0.3));
+});
+
+test('estilos de armadura: peças com defesa trocada por foco e bônus de conjunto', async () => {
+  const { GEAR_ITEMS, setBonuses, STYLES } = await import('../shared/gear.ts');
+  const { gearLayers } = await import('../shared/gearlook.ts');
+  for (const k of Object.keys(STYLES)) assert.equal(GEAR_ITEMS.filter((i) => i.id.endsWith(`_${k}`)).length, 6 * 4 * 7);
+  const furia = ['cabeca', 'ombros', 'peito', 'maos', 'cintura'].map((s) => `eq_1_placa_${s}_furia`);
+  assert.equal(setBonuses(furia.slice(0, 2)).length, 0);
+  assert.equal(setBonuses(furia.slice(0, 3)).length, 1);
+  assert.equal(setBonuses(furia).length, 2);
+  assert.deepEqual(gearLayers({ peito: 'eq_2_malha_peito_agil' }), ['c_malha_2']);
 });

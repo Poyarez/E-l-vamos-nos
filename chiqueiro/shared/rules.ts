@@ -4,6 +4,7 @@ import { CLASS_BY_ID, type ClassId } from './classes.ts';
 import { ITEMS, type Slot } from './items.ts';
 import type { LootEntry } from './world.ts';
 import type { Element, Trait } from './arsenal.ts';
+import { setBonuses } from './gear.ts';
 import { talentBonus, type Talents } from './talents.ts';
 
 export const MAX_LEVEL = 60;
@@ -53,7 +54,7 @@ export interface Stats {
 export function statsFor(classId: ClassId, level: number, equipped: Partial<Record<Slot, string>> = {}, talents: Talents = {}, plus: Partial<Record<Slot, number>> = {}): Stats {
   const c = CLASS_BY_ID[classId];
   const l = level - 1;
-  const t = talentBonus(talents, Object.values(equipped).map((id) => (id ? ITEMS[id]?.bonus ?? {} : {})));
+  const t = talentBonus(talents, [...Object.values(equipped).map((id) => (id ? ITEMS[id]?.bonus ?? {} : {})), ...setBonuses(Object.values(equipped))]);
   let atk = c.base.atk + c.perLevel.atk * l;
   let def = c.base.def + c.perLevel.def * l;
   for (const [slot, itemId] of Object.entries(equipped) as [Slot, string | undefined][]) {

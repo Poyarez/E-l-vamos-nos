@@ -45,6 +45,28 @@ const NOUN: Record<(typeof ARMOR_SLOTS)[number], Record<ArmorType, string>> = {
 const DEF = [8, 16, 26, 36, 46, 56]; // defesa de um conjunto de placas inteiro, por região
 const STAT = [1, 2, 2, 3, 3, 4]; // atributo extra de uma peça, por região
 
+type B = Partial<Record<TalentStat, number>>;
+/** Estilos de armadura: cada peça troca defesa por um foco; 3 e 5 peças do mesmo estilo dão bônus de conjunto. */
+export const STYLES = {
+  bastiao: { name: 'Bastião', def: 1.25, text: 'vida e defesa, perde velocidade', set3: { def: 8, hp: 8 } as B, set5: { hp: 15, regen: 6 } as B,
+    piece: (s: number): B => ({ hp: 2 * s, def: s, haste: -Math.max(1, Math.round(s / 2)) }) },
+  furia: { name: 'Fúria', def: 0.7, text: 'ataque e crítico, perde vida', set3: { atk: 8, crit: 3 } as B, set5: { atk: 12, leech: 6 } as B,
+    piece: (s: number): B => ({ atk: 2 * s, crit: s, hp: -s }) },
+  arcano: { name: 'Arcano', def: 0.7, text: 'poder e recarga de habilidades, perde ataque', set3: { skill: 12, cd: 6 } as B, set5: { skill: 20, regen: 6 } as B,
+    piece: (s: number): B => ({ skill: 2 * s, cd: s, atk: -Math.max(1, Math.round(s / 2)) }) },
+  agil: { name: 'Ágil', def: 0.6, text: 'esquiva e velocidade, perde vida', set3: { dodge: 5, haste: 8 } as B, set5: { haste: 12, crit: 5 } as B,
+    piece: (s: number): B => ({ dodge: s, haste: Math.round(s * 1.5), hp: -s }) },
+} as const;
+export type StyleId = keyof typeof STYLES;
+const STYLE_IDS = Object.keys(STYLES) as StyleId[];
+export const styleOf = (id?: string): StyleId | undefined => STYLE_IDS.find((k) => id?.startsWith('eq_') && id.endsWith(`_${k}`));
+/** Bônus de conjunto das peças equipadas (3 e 5 do mesmo estilo). */
+export function setBonuses(ids: (string | undefined)[]): B[] {
+  const n: Partial<Record<StyleId, number>> = {};
+  for (const id of ids) { const k = styleOf(id); if (k) n[k] = (n[k] ?? 0) + 1; }
+  return STYLE_IDS.flatMap((k) => [...((n[k] ?? 0) >= 3 ? [STYLES[k].set3] : []), ...((n[k] ?? 0) >= 5 ? [STYLES[k].set5] : [])]);
+}
+
 export const GEAR_ITEMS: ItemDef[] = [];
 export const GEAR_RECIPES: { itemId: string; gold: number; mats: Record<string, number> }[] = [];
 /** peças de cada região (para o saque das caçadas) */
@@ -88,6 +110,12 @@ GEAR_TIERS.forEach((tier, t) => {
     add({ id: `eq_${t}_${a}_${slot}`, name: `${NOUN[slot][a]} de ${ARMOR_NAME[a]} ${tier.suffix}`, kind: 'armadura', slot, armor: a, rarity: tier.rarity, value,
       def: v(DEF[t] * w * TYPE_MUL[a]), bonus: { [st]: v(STAT[t] * (w >= 0.3 ? 1.5 : 1)) },
       description: `${ARMOR_NAME[a]}: ${a === 'placa' ? 'guerreiro e paladino' : a === 'malha' ? 'caçador e xamã (e quem veste placa)' : a === 'couro' ? 'ladino, druida e monge (e quem veste malha ou placa)' : 'qualquer classe'}.` }, slot, w);
+  });
+  for (const a of ARMOR_ORDER) for (const k of STYLE_IDS) ARMOR_SLOTS.forEach((slot) => {
+    const w = SLOT_W[slot], st = STYLES[k];
+    add({ id: `eq_${t}_${a}_${slot}_${k}`, name: `${NOUN[slot][a]} ${st.name} ${tier.suffix}`, kind: 'armadura', slot, armor: a, rarity: tier.rarity, value: value * 2,
+      def: v(DEF[t] * w * TYPE_MUL[a] * st.def), bonus: st.piece(v(STAT[t] * (w >= 0.3 ? 1.5 : 1))),
+      description: `Estilo ${st.name} (${st.text}). 3 peças do estilo: ${Object.entries(st.set3).map(([x, n]) => `+${n} ${x}`).join(', ')}; 5 peças: ${Object.entries(st.set5).map(([x, n]) => `+${n} ${x}`).join(', ')}. ${ARMOR_NAME[a]}.` }, slot, w);
   });
   add({ id: `eq_${t}_capa`, name: `Capa ${tier.suffix}`, kind: 'armadura', slot: 'capa', rarity: tier.rarity, value,
     def: v(DEF[t] * SLOT_W.capa), bonus: { dodge: v(STAT[t] / 2) }, description: 'Qualquer classe veste uma capa.' }, 'capa', SLOT_W.capa);

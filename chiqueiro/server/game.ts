@@ -12,7 +12,7 @@ import { TITLES } from '../shared/titles.ts';
 import { activeSkill, laneSkills, canLearn, NODE_BY_ID, respecCost, spentPoints, talentPoints, type Talents } from '../shared/talents.ts';
 import { CLASS_BY_ID, CLASSES } from '../shared/classes.ts';
 import { GATHER, GATHER_XP, gatherChance, PROF_LIMIT, PROF_REQ, PROF_XP, PROFESSIONS, profLevel, profOf, type ProfId } from '../shared/professions.ts';
-import { ARMOR_NAME, canWear, GEAR_TIERS } from '../shared/gear.ts';
+import { ARMOR_NAME, canWear, GEAR_TIERS, setBonuses } from '../shared/gear.ts';
 import { newlyDone, type FeatStat, type Feats } from '../shared/achievements.ts';
 import { UPGRADE_CHANCE, UPGRADE_MAX, upgradeCost } from '../shared/upgrade.ts';
 import { gearDrop } from '../shared/hunt.ts';
@@ -206,10 +206,10 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
     return p;
   }
   const statsOf = (c: LiveChar) => statsFor(c.row.class_id, c.row.level, equippedOf(c.row.id), c.talents, plusOf(c.row.id));
-  const bonusesOf = (c: LiveChar) => Object.values(equippedOf(c.row.id)).map((id) => (id ? ITEMS[id]?.bonus ?? {} : {}));
+  const bonusesOf = (c: LiveChar) => { const e = Object.values(equippedOf(c.row.id)); return [...e.map((id) => (id ? ITEMS[id]?.bonus ?? {} : {})), ...setBonuses(e)]; };
   const lanesOf = (c: LiveChar) => laneSkills(CLASS_BY_ID[c.row.class_id].skill, c.talents, c.row.skill, bonusesOf(c));
   const weaponSkillOf = (c: LiveChar) => { const w = equippedOf(c.row.id).arma; return w ? ITEMS[w]?.wskill : undefined; };
-  const skillOf = (c: LiveChar) => activeSkill(CLASS_BY_ID[c.row.class_id].skill, c.talents, c.row.skill, Object.values(equippedOf(c.row.id)).map((id) => (id ? ITEMS[id]?.bonus ?? {} : {})));
+  const skillOf = (c: LiveChar) => activeSkill(CLASS_BY_ID[c.row.class_id].skill, c.talents, c.row.skill, bonusesOf(c));
 
   /** Talentos mudaram: grava e, se estiver caçando, a caçada já usa os novos atributos e a nova habilidade. */
   function talentsChanged(c: LiveChar) {
