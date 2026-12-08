@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.30.0 — 2026-12-08
+
+- **Silhuetas de armadura diferentes (não só cor):** cada estilo e material muda o formato da peça. Elmos: chifres (Fúria), cume alto (Bastião), capuz pontudo (Arcano), tiara (Ágil), crista, chapéu, gorjal e capuz por material. Ombreiras: espinhos, espaldares enormes, cristais flutuantes. Peito: saia de manto, barra de malha, faldões de placa, tabardo, barra serrilhada, túnica longa.
+- **Animação das armas casada com o corpo:** a arma agora prepara, golpeia, firma e volta no mesmo tempo dos quadros do porquinho. Movimentos por tipo: espadas fazem arco, machados e martelos levantam e descem, adagas e cetros estocam, cajados e livros erguem e disparam, arcos puxam e soltam. Parado ou andando, a arma sobe e desce com o passo e balança de leve.
+
 ## 0.29.0 — 2026-12-08
 
 - **Overlay do OBS com o visual do jogo:** os porquinhos da overlay agora mostram a armadura do pacote (peito, pernas, botas, cinto, luvas, ombreiras, elmo), a arma na mão e os efeitos de elemento (fogo, gelo, raio...) e de conjunto (Bastião, Fúria, Arcano, Ágil). As armas desenhadas por código vão como PNG em `client/public/weapons/hand/` (gere de novo com `tools/build_code_weapons.mts`). As camadas de armadura continuam vindo do pacote (`python3 tools/build_cf_gear.py`); sem ele a overlay mostra só o porquinho.

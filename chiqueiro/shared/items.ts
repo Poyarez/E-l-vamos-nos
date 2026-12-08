@@ -172,7 +172,7 @@ const OUTFITS: ItemDef[] = [
 ];
 
 /** Como a arma aparece na mão do porquinho: forma pelo nome, cor da gema pela raridade. */
-export function weaponLook(id?: string): { shape: 'espada' | 'cajado' | 'machado' | 'arco'; gem: string; icon: number; id: string; art?: WeaponArt; element?: string } | undefined {
+export function weaponLook(id?: string): { shape: 'espada' | 'cajado' | 'machado' | 'arco'; gem: string; icon: number; id: string; art?: WeaponArt; element?: string; kind?: string } | undefined {
   const it = id ? ITEMS[id] : undefined;
   if (!it || it.kind !== 'arma') return undefined;
   const n = it.name.toLowerCase();
@@ -180,7 +180,7 @@ export function weaponLook(id?: string): { shape: 'espada' | 'cajado' | 'machado
   // ícone do pacote Cute Fantasy (cf/tools.png): arco 0, lança 1, picareta 2, machado 3, espada 4, martelo 6, bastão 7, tocha 9
   const icon = /picareta/.test(n) ? 2 : /machado/.test(n) ? 3 : /martelo/.test(n) ? 6 : /arco|besta/.test(n) ? 0 : /grim[oó]rio|defumado|magma|brasa/.test(n) ? 9 : /cetro|lan[cç]a/.test(n) ? 1 : /cajado|totem|graveto|rel[ií]quia/.test(n) ? 7 : 4;
   const art = WEAPON_ART[it.id];
-  return { shape, gem: RARITY[it.rarity].color, icon, id: it.id, art, ...(it.element ? { element: it.element } : {}) };
+  return { shape, gem: RARITY[it.rarity].color, icon, id: it.id, art, kind: art?.kind ?? shape, ...(it.element ? { element: it.element } : {}) };
 }
 
 /** Montarias: o porquinho anda montado (na vila para todo mundo ver e na caçada). */

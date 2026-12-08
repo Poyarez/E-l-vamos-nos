@@ -66,12 +66,73 @@ def shift(m, dy, dx):
 def erode(m): return m & shift(m, 1, 0) & shift(m, -1, 0) & shift(m, 0, 1) & shift(m, 0, -1)
 def dilate(m): return m | shift(m, 1, 0) | shift(m, -1, 0) | shift(m, 0, 1) | shift(m, 0, -1)
 
+def shape(a, part, mat, idx, vi, y0, y1, x0, x1):
+    """Muda a SILHUETA (não só a cor): cada material e cada estilo acrescenta ou tira volume da peça."""
+    cx = (x0 + x1) // 2
+    st = idx - STYLE0 if idx >= STYLE0 else None
+    def put(y, x):
+        if 0 <= y < a.shape[0] and 0 <= x < a.shape[1]: a[y, x] = True
+    def row(y, xa, xb):
+        for x in range(xa, xb + 1): put(y, x)
+    if part == 'h':
+        if st == 1:    # Fúria: chifres
+            for k in range(4):
+                for w in range(3 - k // 2 if k < 4 else 1):
+                    put(y0 - 1 - k, x0 - 1 - k // 2 + w); put(y0 - 1 - k, x1 + 1 + k // 2 - w)
+        elif st == 0:  # Bastião: elmo de cume alto
+            for k in range(3): row(y0 - 1 - k, cx - 1, cx)
+        elif st == 2:  # Arcano: capuz pontudo de mago
+            for k in range(6): row(y0 - 1 - k, cx - 2 + k // 2, cx + 1 - k // 2)
+        elif st == 3:  # Ágil: tiara com ponta caída
+            a[y0 + 2:, :] = False
+            for k in range(1, 4): put(y0 + 1 + k // 2, x1 + k)
+        elif mat == 'placa' and idx >= 2:  # placas: crista
+            for k in range(2): row(y0 - 1 - k, cx, cx)
+        elif mat == 'tecido':  # tecido: chapéu de ponta curta
+            for k in range(3): row(y0 - 1 - k, cx - 1 + k // 2, cx + (1 - k // 2) - 1)
+        elif mat == 'malha':   # malha: gorjal caindo nas laterais
+            for k in range(1, 4): put(y0 + (y1 - y0) // 2 + k, x0); put(y0 + (y1 - y0) // 2 + k, x1)
+        elif mat == 'couro':   # couro: capuz que desce até as bochechas
+            for k in range(1, 5): put(y0 + (y1 - y0) // 2 + k, x0 - 1); put(y0 + (y1 - y0) // 2 + k, x1 + 1)
+    elif part == 's':
+        if st == 1:    # Fúria: espinhos
+            for k in range(4):
+                for w in range(2 if k < 3 else 1): put(y0 - 1 - k, x0 - 1 + w); put(y0 - 1 - k, x1 + 1 - w)
+        elif st == 0:  # Bastião: espaldares redondos enormes
+            for yy in range(y0 - 2, y0 + 5): row(yy, x0 - 3, x0 + 2); row(yy, x1 - 2, x1 + 3)
+        elif st == 2:  # Arcano: cristais flutuando
+            for k in range(5): put(y0 - 2 - k, x0); put(y0 - 2 - k, x1)
+        elif st == 3:  # Ágil: só uma tira fina
+            a[y0 + 2:, :] = False
+        elif mat == 'placa': row(y0 - 1, x0 - 2, x0 + 1); row(y0 - 1, x1 - 1, x1 + 2)
+    elif part == 'c':
+        if st == 0:    # Bastião: tabardo
+            for yy in range(y1 + 1, y1 + 5): row(yy, cx - 2, cx + 1)
+        elif st == 1:  # Fúria: barra serrilhada
+            for x in range(x0, x1 + 1, 2): put(y1 + 1, x); put(y1 + 2, x)
+        elif st == 2:  # Arcano: túnica longa
+            for yy in range(y1 + 1, y1 + 5): row(yy, x0 - 1 + (yy - y1) // 3, x1 + 1 - (yy - y1) // 3)
+        elif st == 3:  # Ágil: cai a barra, cinto curto
+            a[y1 - 1:, :] = False
+        elif mat == 'tecido':
+            for yy in range(y1 + 1, y1 + 4): row(yy, x0 - 1, x1 + 1)       # saia de manto
+        elif mat == 'malha':
+            for x in range(x0, x1 + 1): put(y1 + 1, x)
+            for x in range(x0, x1 + 1, 2): put(y1 + 2, x)               # barra de malha
+        elif mat == 'placa':
+            for yy in (y1 + 1, y1 + 2):
+                row(yy, x0, cx - 1); row(yy, cx + 1, x1)                 # faldões com fresta
+        elif mat == 'couro':
+            for yy in range(y0, y0 + 2): put(yy, x0 - 1); put(yy, x1 + 1)  # gola alta
+
 def paint(fr, part, mat, idx, vi):
     """Pinta a peça por cima da máscara do pacote: contorno, bisel de luz/sombra, textura do material, ombreiras e cinto."""
     a = fr[..., 3] > 0
     if part in ('c', 's'): a = dilate(a)  # peito/ombros mais volumosos
     if a.sum() < 8: return
     ys, xs = np.where(a); y0, y1, x0, x1 = ys.min(), ys.max(), xs.min(), xs.max(); cx = (x0 + x1) // 2
+    shape(a, part, mat, idx, vi, y0, y1, x0, x1)
+    ys, xs = np.where(a); y0, y1, x0, x1 = ys.min(), ys.max(), xs.min(), xs.max()
     L, M, D, A = pal_for(mat, idx)
     if part == 'c' and vi != 1 and y0 > 3:  # ombreiras nos cantos de cima
         for sx in (x0 - 1, x1 - 1):

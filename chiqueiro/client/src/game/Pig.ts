@@ -101,7 +101,7 @@ export class Pig extends Phaser.GameObjects.Container {
 
   private weapon?: Phaser.GameObjects.Image;
   /** Arma equipada na mão (só aparece de frente e de lado). */
-  setWeapon(w?: { shape: 'espada' | 'cajado' | 'machado' | 'arco'; gem: string; icon: number; id?: string; art?: WeaponArt; element?: string }) {
+  setWeapon(w?: { shape: 'espada' | 'cajado' | 'machado' | 'arco'; gem: string; icon: number; id?: string; art?: WeaponArt; element?: string; kind?: string }) {
     const k = w && `${w.id ?? w.shape}${w.gem}${w.icon}`;
     if (this.weaponId === k) return;
     this.weaponId = k; this.weapon?.destroy(); this.weapon = undefined;
@@ -113,7 +113,9 @@ export class Pig extends Phaser.GameObjects.Container {
       : pack && w.art && w.id ? this.scene.add.image(0, 0, weaponArtKey(this.scene, w.id, w.art)).setOrigin(0.5, 0.88).setScale(this.unit * 0.62 * (w.art.scale ?? 1))
       : pack ? this.scene.add.image(0, 0, 'cf-tools', w.icon).setOrigin(0.5, 0.85).setScale(this.unit * 0.95)
       : this.scene.add.image(0, 0, weaponKey(this.scene, w.shape, w.gem)).setOrigin(0.5, 0.85).setScale(this.unit * 0.8));
+    this.weaponKind = w.kind ?? w.shape; this.weaponBusy = false;
     this.add(this.weapon); this.weaponFace();
+    if (!this.idleOn) { this.idleOn = true; this.scene.events.on('postupdate', this.weaponIdle, this); this.once('destroy', () => this.scene?.events.off('postupdate', this.weaponIdle, this)); }
     const aura = w.element && ELEM_AURA[w.element];
     if (aura) { // elemento: partículas saindo da arma, como se ela estivesse em chamas/gelo/raios
       const wp = this.weapon;
@@ -144,6 +146,7 @@ export class Pig extends Phaser.GameObjects.Container {
     const ai = this.weapon.texture.key.startsWith('wai-');
     this.weapon.setFlipX(ai && this.facing < 0);
     this.weapon.setAngle(ai ? 0 : this.facing * 35);
+    this.wBase = { x: this.weapon.x, y: this.weapon.y, a: this.weapon.angle };
   }
 
   /** A capa fica atrás: some de frente, aparece inteira de costas e estreita de lado. */
@@ -251,28 +254,51 @@ export class Pig extends Phaser.GameObjects.Container {
 
   }
 
-  /** A arma gira para frente e volta durante o golpe. */
-  private swing(ms: number) {
-    if (!this.weapon) return;
-    this.scene.tweens.killTweensOf(this.weapon);
-    this.weaponFace(); // volta à pose base antes de girar, senão golpes seguidos acumulam ângulo
-    const a = this.weapon.angle;
-    this.scene.tweens.add({ targets: this.weapon, angle: a + this.facing * 110, duration: ms, yoyo: true, ease: 'Quad.easeOut', onComplete: () => this.weaponFace() });
+  private weaponBusy = false;
+  private wBase = { x: 0, y: 0, a: 0 };
+  private weaponKind = 'espada';
+  private idleOn = false;
+
+  /** Movimento da arma casado com a animação do corpo: preparar, golpear, firmar e voltar (tempos iguais aos dos quadros do porquinho). */
+  private weaponAct(act: 'slash' | 'slash2' | 'cast' | 'shoot') {
+    const w = this.weapon; if (!w) return;
+    const k = this.weaponKind;
+    const heavy = /machado|martelo|picareta/.test(k), stab = /adaga|gemeas|cetro|cajado|tocha|livro/.test(k) && act !== 'cast';
+    type St = [dx: number, dy: number, da: number, ms: number, ease: string];
+    const steps: St[] = act === 'cast' ? [[-1, -5, -20, 160, 'Sine.easeOut'], [0, -6, -10, 140, 'Sine.easeInOut'], [4, -3, 35, 110, 'Cubic.easeIn'], [0, 0, 0, 200, 'Sine.easeInOut']]
+      : act === 'shoot' ? [[-2, 0, 12, 260, 'Sine.easeOut'], [3, 0, 14, 60, 'Cubic.easeIn'], [0, 0, 0, 180, 'Sine.easeInOut']]
+      : heavy ? [[-1, -5, -75, 170, 'Sine.easeOut'], [4, 2, 105, 110, 'Cubic.easeIn'], [4, 2, 100, 60, 'Linear'], [0, 0, 0, 240, 'Sine.easeInOut']]
+      : stab ? [[-3, 0, -10, 100, 'Sine.easeOut'], [7, 0, 30, 90, 'Cubic.easeIn'], [7, 0, 30, 60, 'Linear'], [0, 0, 0, 200, 'Sine.easeInOut']]
+      : [[-2, -1, -45, act === 'slash2' ? 140 : 120, 'Sine.easeOut'], [5, 1, 95, 140, 'Cubic.easeIn'], [0, 0, 0, 200, 'Sine.easeInOut']];
+    this.scene.tweens.killTweensOf(w); this.weaponFace(); this.weaponBusy = true;
+    const f = this.facing, u = this.unit, b = this.wBase;
+    this.scene.tweens.chain({ targets: w, tweens: steps.map(([dx, dy, da, ms, ease]) => ({ x: b.x + dx * u * f, y: b.y + dy * u, angle: b.a + da * f, duration: ms, ease })),
+      onComplete: () => { this.weaponBusy = false; this.weaponFace(); } });
+  }
+
+  /** Parada ou andando, a arma acompanha o corpo: sobe e desce com o passo e balança de leve. */
+  private weaponIdle() {
+    const w = this.weapon;
+    if (!w || this.weaponBusy || !w.active) return;
+    const t = this.scene.time.now, walk = this._walking;
+    w.y = this.wBase.y + Math.sin(t * (walk ? 0.022 : 0.004)) * this.unit * (walk ? 1.3 : 0.35);
+    w.angle = this.wBase.a + this.facing * Math.sin(t * (walk ? 0.011 : 0.003)) * (walk ? 7 : 2);
   }
 
   async attackMelee(onImpact?: () => void, big = false) {
-    this.lunge(big ? 10 : 5, big ? 160 : 120); this.swing(big ? 160 : 120);
+    this.lunge(big ? 10 : 5, big ? 160 : 120); this.weaponAct(big ? 'slash2' : 'slash');
     await this.act(big ? 'slash2' : 'slash', onImpact);
   }
 
   /** Arqueiros atiram; quem não tem arco golpeia. */
   attackRanged(onRelease?: () => void) {
     const archer = !this.look.npc && CLASS_BY_ID[this.look.classId].style === 'distancia';
+    if (archer) this.weaponAct('shoot');
     return archer ? this.act('shoot', onRelease) : this.attackMelee(onRelease);
   }
 
   async cast(onRelease?: () => void, _big = false) {
-    this.swing(220); await this.act('cast', onRelease); }
+    this.weaponAct('cast'); await this.act('cast', onRelease); }
 
   hurt() {
     if (this.ko) return;
