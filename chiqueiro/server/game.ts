@@ -4,7 +4,7 @@ import type { WebSocket } from 'ws';
 import { isClassId } from '../shared/classes.ts';
 import { castSkill, heal, newHunt, shiftHunt, stepHunt, type HuntEvent, type HuntState } from '../shared/hunt.ts';
 import { ITEMS, RARITY, RECIPES, SHOP, SLOTS, slotOf, type Slot } from '../shared/items.ts';
-import { addXp, statsFor, validateName, xpToNext, type Rng } from '../shared/rules.ts';
+import { addXp, rollDamage, statsFor, validateName, xpToNext, type Rng } from '../shared/rules.ts';
 import { MONSTERS, REGIONS, REGION_BY_ID } from '../shared/world.ts';
 import { QUEST_BY_ID } from '../shared/quests.ts';
 import { TITLES } from '../shared/titles.ts';
@@ -245,6 +245,32 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
     chatLog.push({ seq: ++chatSeq, who, text });
     if (chatLog.length > 40) chatLog.shift();
     broadcast({ type: 'chat', id: who, text });
+  }
+
+  // Duelos pelo chat (!duelo nome, o outro responde !aceitar): luta simulada na hora, a overlay anima os golpes.
+  const DUEL_ASK_MS = 60_000, DUEL_COOLDOWN_MS = 60_000;
+  const duelAsk = new Map<number, { from: number; at: number }>();
+  const duelAt = new Map<number, number>();
+  const duelLog: { seq: number; a: { id: number; name: string }; b: { id: number; name: string }; winner: number; hits: [0 | 1, number, 0 | 1][] }[] = [];
+  let duelSeq = 0;
+  function duel(a: LiveChar, b: LiveChar) {
+    const sa = statsOf(a), sb = statsOf(b);
+    const hp = [sa.maxHp, sb.maxHp], t = [0, 0], st = [sa, sb];
+    const hits: [0 | 1, number, 0 | 1][] = [];
+    while (hp[0] > 0 && hp[1] > 0 && hits.length < 80) {
+      const i = t[0] <= t[1] ? 0 : 1, o = 1 - i;
+      const r = rollDamage(st[i].atk, st[o].def, rng, st[i].critChance);
+      hp[o] -= r.dmg; t[i] += st[i].attackMs;
+      hits.push([i as 0 | 1, r.dmg, r.crit ? 1 : 0]);
+    }
+    // limite de golpes: vence quem tem mais vida proporcional
+    const aWins = hp[1] <= 0 || (hp[0] > 0 && hp[0] / sa.maxHp >= hp[1] / sb.maxHp);
+    const [w, l] = aWins ? [a, b] : [b, a];
+    duelLog.push({ seq: ++duelSeq, a: { id: a.row.id, name: a.row.name }, b: { id: b.row.id, name: b.row.name }, winner: w.row.id, hits });
+    if (duelLog.length > 10) duelLog.shift();
+    duelAt.set(a.row.id, now()); duelAt.set(b.row.id, now());
+    announce('level', `⚔️ ${w.row.name} venceu ${l.row.name} num duelo!`);
+    return w;
   }
 
   function presence(): PresenceView[] {
@@ -569,6 +595,24 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
       if (!gate.isActive()) return toChar(c, { type: 'notice', text: 'O Poyarex está offline: as caçadas só acontecem durante a live.' });
       const best = REGIONS.filter((r) => r.playable && r.minLevel <= c.row.level).at(-1);
       if (best) startHunt(c, best.id);
+      return;
+    }
+    if (cmd === '!duelo') {
+      const alvo = text.trim().split(/\s+/)[1]?.replace(/^@/, '').toLowerCase();
+      const t = alvo && [...chars.values()].find((x) => x.row.name.toLowerCase() === alvo);
+      const k = `${key}:!duelo`;
+      if (now() - (cmdAt.get(k) ?? 0) < CMD_COOLDOWN_MS) return;
+      cmdAt.set(k, now());
+      if (!t || t === c) return say(c.row.id, alvo ? `Não achei ${alvo} no jogo agora.` : 'Use !duelo nome-do-porquinho');
+      if (now() - (duelAt.get(c.row.id) ?? 0) < DUEL_COOLDOWN_MS) return say(c.row.id, 'Ainda me recuperando do último duelo...');
+      duelAsk.set(t.row.id, { from: c.row.id, at: now() });
+      return say(c.row.id, `⚔️ Desafio ${t.row.name} para um duelo! Digite !aceitar`);
+    }
+    if (cmd === '!aceitar') {
+      const ask = duelAsk.get(c.row.id), o = ask && chars.get(ask.from);
+      duelAsk.delete(c.row.id);
+      if (!ask || !o || now() - ask.at > DUEL_ASK_MS) return;
+      duel(o, c);
       return;
     }
     if (cmd === '!vila') { c.rest = null; if (c.hunt) endHunt(c); return; }
@@ -905,12 +949,15 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
   return {
     tick,
     /** Estado público (sem identidades) para o overlay do OBS. */
-    overlay(since = 0, chatSince = 0) {
+    overlay(since = 0, chatSince = 0, duelSince = 0) {
       return {
         // todo porquinho na memória (inclui quem entrou só pelo chat com !entrar), para o palco da overlay
         avatars: [...chars.values()].map((c) => ({ id: c.row.id, name: c.row.name, classId: c.row.class_id, skin: c.appearance.skin, level: c.row.level, hunting: !!c.hunt, ...petOf(c.row.id) })),
         chat: chatLog.filter((m) => m.seq > chatSince).map(({ seq, who, text }) => ({ seq, id: who, text })),
         chatLast: chatSeq,
+        duels: duelLog.filter((d) => d.seq > duelSince),
+        duelLast: duelSeq,
+        raidIds: raid ? [...raid.dmg.keys()] : [],
         gate: gateView(),
         online: presence().map(({ name, classId, level, scene, appearance }) => ({ name, classId, level, scene, skin: appearance.skin })),
         feed: feed.filter((f) => f.id > since),

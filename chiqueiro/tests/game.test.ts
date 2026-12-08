@@ -237,6 +237,15 @@ test('chat da live: !porco CODIGO liga a conta, mensagens viram balão, !cacar e
   assert.ok(ov.avatars.some((p) => p.name === 'so_no_chat'), 'quem entrou pelo chat aparece no palco da overlay');
   assert.deepEqual(ov.chat.at(-1), { seq: ov.chatLast, id: novo.id, text: 'oi' });
   assert.equal(game.overlay(0, ov.chatLast).chat.length, 0);
+  // duelo: !duelo desafia, só !aceitar do desafiado vale; a overlay recebe os golpes e o vencedor
+  game.chat({ platform: 'twitch', user: 'fulano', text: '!aceitar' });
+  assert.equal(game.overlay(0, 0, 0).duels.length, 0, 'sem desafio, !aceitar não faz nada');
+  game.chat({ platform: 'twitch', user: 'fulano', text: '!duelo so_no_chat' });
+  game.chat({ platform: 'kick', user: 'so_no_chat', text: '!aceitar' });
+  const du = game.overlay(0, 0, 0).duels;
+  assert.equal(du.length, 1);
+  assert.ok(du[0].hits.length >= 1 && [du[0].a.id, du[0].b.id].includes(du[0].winner));
+  assert.equal(game.overlay(0, 0, du[0].seq).duels.length, 0);
 });
 
 test('login pelo chat: outro aparelho pede código, !porco CODIGO na conta ligada abre o mesmo porquinho e fica lembrado', async () => {
