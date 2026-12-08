@@ -26,8 +26,10 @@ export function seasonItems(): ItemDef[] {
       description: `Cosmético da Temporada ${n} (${['1º lugar', '2º lugar', '3º lugar', 'top 10'][i]}). Só saiu naquela temporada.` }));
     // trajes: cada temporada gira o matiz de um jeito (os 4 níveis da mesma temporada ficam parecidos, de cor própria da temporada)
     const hue = (n * 47) % 360;
-    ([['coroa', 'Traje Real'], ['cartola', 'Traje de Gala'], ['festa', 'Traje de Festa'], [undefined, 'Traje']] as const).forEach(([hat, nm], i) => out.push({
-      id: seasonItemId(n, `tr${i}` as 'tr0'), name: `${nm} · T${n}`, kind: 'amuleto', slot: 'traje', rarity: i < 3 ? 'epico' : 'raro', value: 1, unique: true, outfit: { hue, hat },
+    // 1º: debrum dourado + coroa + capa; 2º: armadura de placas + cartola + capa; 3º: xadrez + capa; 4º ao 10º: listras
+    const cape = `#${[0, 1, 2].map((k) => (80 + ((n * (53 + 37 * k)) % 120)).toString(16).padStart(2, '0')).join('')}`;
+    ([['coroa', 'borda', cape, 'Traje Real'], ['cartola', 'placas', cape, 'Armadura de Gala'], [undefined, 'xadrez', cape, 'Manto de Festa'], [undefined, 'listras', undefined, 'Traje']] as const).forEach(([hat, style, cp, nm], i) => out.push({
+      id: seasonItemId(n, `tr${i}` as 'tr0'), name: `${nm} · T${n}`, kind: 'amuleto', slot: 'traje', rarity: i < 3 ? 'epico' : 'raro', value: 1, unique: true, outfit: { hue, hat, style, cape: cp },
       description: `Traje cosmético da Temporada ${n} (${['1º lugar', '2º lugar', '3º lugar', 'top 10'][i]}). Só saiu naquela temporada.` }));
   }
   return out;

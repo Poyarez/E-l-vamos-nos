@@ -40,7 +40,7 @@ export interface ItemDef {
   /** cosmético: cor que tinge o porquinho (0xRRGGBB) */
   tint?: number;
   /** traje: gira a cor das roupas (graus de matiz) e põe um chapéu opcional */
-  outfit?: { hue: number; hat?: 'coroa' | 'cartola' | 'festa' };
+  outfit?: { hue: number; hat?: 'coroa' | 'cartola' | 'festa'; style?: 'listras' | 'xadrez' | 'placas' | 'borda'; cape?: string };
   /** item exclusivo de temporada: a loja não compra */
   unique?: boolean;
   value: number; // ouro pago pela loja ao comprar do jogador
@@ -147,6 +147,10 @@ export const SHOP: { itemId: string; price: number }[] = [
   { itemId: 'traje_carmesim', price: 2500 },
   { itemId: 'traje_esmeralda', price: 2500 },
   { itemId: 'traje_cartola', price: 4000 },
+  { itemId: 'traje_circo', price: 3000 },
+  { itemId: 'traje_xadrez', price: 3500 },
+  { itemId: 'traje_placas', price: 6000 },
+  { itemId: 'traje_realeza', price: 9000 },
 ];
 
 /** Trajes: roupas de outra cor (e chapéu). Os da loja são para sempre; os de temporada, não. */
@@ -154,6 +158,10 @@ const OUTFITS: ItemDef[] = [
   { id: 'traje_carmesim', name: 'Traje Carmesim', kind: 'amuleto', slot: 'traje', rarity: 'incomum', value: 600, outfit: { hue: 330 }, description: 'Cosmético. Roupas vermelho-vivo. Vendido na Lavagem & Cia.' },
   { id: 'traje_esmeralda', name: 'Traje Esmeralda', kind: 'amuleto', slot: 'traje', rarity: 'incomum', value: 600, outfit: { hue: 110 }, description: 'Cosmético. Roupas verde-esmeralda. Vendido na Lavagem & Cia.' },
   { id: 'traje_cartola', name: 'Traje de Gala com Cartola', kind: 'amuleto', slot: 'traje', rarity: 'raro', value: 1000, outfit: { hue: 250, hat: 'cartola' }, description: 'Cosmético. Roupas azul-noite e uma cartola elegante. Vendido na Lavagem & Cia.' },
+  { id: 'traje_circo', name: 'Traje de Circo', kind: 'amuleto', slot: 'traje', rarity: 'raro', value: 800, outfit: { hue: 20, style: 'listras', hat: 'festa' }, description: 'Cosmético. Listras alegres e chapéu de festa. Vendido na Lavagem & Cia.' },
+  { id: 'traje_xadrez', name: 'Manto Xadrez', kind: 'amuleto', slot: 'traje', rarity: 'raro', value: 900, outfit: { hue: 200, style: 'xadrez', cape: '#3b6ea5' }, description: 'Cosmético. Roupa xadrez com capa azul. Vendido na Lavagem & Cia.' },
+  { id: 'traje_placas', name: 'Armadura de Placas Polida', kind: 'amuleto', slot: 'traje', rarity: 'epico', value: 1500, outfit: { hue: 0, style: 'placas', cape: '#8c2f39' }, description: 'Cosmético. Aço polido com rebites e capa carmim. Vendida na Lavagem & Cia.' },
+  { id: 'traje_realeza', name: 'Traje da Realeza', kind: 'amuleto', slot: 'traje', rarity: 'epico', value: 2000, outfit: { hue: 285, style: 'borda', hat: 'coroa', cape: '#6a2c91' }, description: 'Cosmético. Veludo roxo com debrum dourado, coroa e capa. Vendido na Lavagem & Cia.' },
 ];
 
 /** Montarias: o porquinho anda montado (na vila para todo mundo ver e na caçada). */

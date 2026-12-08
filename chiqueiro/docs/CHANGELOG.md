@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.17.0 — 2026-12-08
+
+- **Roupas novas desenhadas:** os trajes agora têm estilos desenhados em pixel art por cima da roupa do porquinho: listras, xadrez, armadura de placas (aço com rebites) e debrum dourado, e alguns trazem capa que aparece de costas e de lado. Na loja: Traje de Circo (3.000), Manto Xadrez (3.500), Armadura de Placas Polida (6.000) e Traje da Realeza (9.000). Nas temporadas: 1º debrum dourado + coroa + capa, 2º placas + cartola + capa, 3º xadrez + capa, 4º ao 10º listras. Limite: o desenho é feito sobre a silhueta atual do porquinho, não são sprites novos quadro a quadro.
+
 ## 0.16.0 — 2026-12-04
 
 - **Guildas** (botão 🏰 Guilda): comunidades de até 20 porquinhos. Fundar custa 500 de ouro; cada membro dá +1% de XP e ouro para todos, em qualquer região (soma com o grupo). Lista de membros com online/fora, entrar, sair (a liderança passa ao de maior nível, guilda vazia some) e `!guilda` no chat. Ficam no banco, não somem ao reiniciar.

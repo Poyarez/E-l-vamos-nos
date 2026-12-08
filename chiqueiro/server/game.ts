@@ -319,7 +319,7 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
     const seen = new Set<number>();
     for (const p of presence()) {
       seen.add(p.id);
-      const key = `${p.name}|${p.classId}|${p.appearance.skin}|${p.appearance.eyes}|${p.level}|${p.scene}|${p.pet ?? ''}|${p.mount ?? ''}|${p.tag ?? ''}|${p.tint ?? ''}|${p.outfit ? `${p.outfit.hue}${p.outfit.hat ?? ''}` : ''}`;
+      const key = `${p.name}|${p.classId}|${p.appearance.skin}|${p.appearance.eyes}|${p.level}|${p.scene}|${p.pet ?? ''}|${p.mount ?? ''}|${p.tag ?? ''}|${p.tint ?? ''}|${p.outfit ? `${p.outfit.hue}${p.outfit.hat ?? ''}${p.outfit.style ?? ''}${p.outfit.cape ?? ''}` : ''}`;
       const old = sentPresence.get(p.id);
       if (!old || old.key !== key) add.push(p);
       else if (old.x !== p.x || old.y !== p.y) moves.push([p.id, p.x, p.y]);

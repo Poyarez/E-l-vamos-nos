@@ -49,7 +49,7 @@ export interface CharacterView {
 export interface PlatformStatus { platform: 'twitch' | 'kick' | 'manual' | 'dev'; status: 'online' | 'offline' | 'unknown'; checkedAt: number | null; error?: string }
 export interface GateView { active: boolean; platforms: PlatformStatus[]; /** fim do evento de XP em dobro */ boostUntil?: number | null }
 
-export interface PresenceView { id: number; name: string; classId: ClassId; appearance: Appearance; level: number; x: number; y: number; scene: 'vila' | 'caca'; /** textura do mascote */ pet?: string; /** textura da montaria */ mount?: string; /** sigla da guilda */ tag?: string; /** cor do cosmético */ tint?: number; /** traje cosmético */ outfit?: { hue: number; hat?: string } }
+export interface PresenceView { id: number; name: string; classId: ClassId; appearance: Appearance; level: number; x: number; y: number; scene: 'vila' | 'caca'; /** textura do mascote */ pet?: string; /** textura da montaria */ mount?: string; /** sigla da guilda */ tag?: string; /** cor do cosmético */ tint?: number; /** traje cosmético */ outfit?: { hue: number; hat?: string; style?: string; cape?: string } }
 
 export interface HuntView {
   regionId: string;

@@ -2,7 +2,7 @@
 import Phaser from 'phaser';
 import { CLASS_BY_ID, type ClassId } from '../../../shared/classes.ts';
 import type { Appearance } from '../../../shared/protocol.ts';
-import { charKey, hatKey, outfitKey, rig, S, type Dir } from '../pack/assets.ts';
+import { capeKey, charKey, hatKey, outfitKey, rig, S, type Dir, type OutfitStyle } from '../pack/assets.ts';
 
 export interface PigLook { classId: ClassId; appearance: Appearance; npc?: string }
 
@@ -48,19 +48,34 @@ export class Pig extends Phaser.GameObjects.Container {
 
   get tall() { return rig.tall * this.unit; }
 
-  private outfit?: { hue: number; hat?: string };
+  private outfit?: { hue: number; hat?: string; style?: OutfitStyle; cape?: string };
+  private cape?: Phaser.GameObjects.Image;
   private hat?: Phaser.GameObjects.Image;
   /** Traje cosmético: roupas de outra cor e, se tiver, um chapéu na cabeça. */
-  setOutfit(o?: { hue: number; hat?: string }) {
+  setOutfit(o?: { hue: number; hat?: string; style?: string; cape?: string }) {
     if (JSON.stringify(o) === JSON.stringify(this.outfit)) return;
-    this.outfit = o;
+    this.outfit = o as typeof this.outfit;
     this.hat?.destroy(); this.hat = undefined;
+    this.cape?.destroy(); this.cape = undefined;
     this.build(this.look);
+    if (o?.cape) {
+      this.cape = this.scene.add.image(0, this.sprite.y - this.tall * 0.72, capeKey(this.scene, o.cape)).setOrigin(0.5, 0).setScale(this.unit);
+      this.addAt(this.cape, 1); // atrás do corpo
+      this.capeFace();
+    }
     const hk = o?.hat && hatKey(this.scene, o.hat);
     if (hk) {
       this.hat = this.scene.add.image(0, this.sprite.y - this.tall + this.unit * 5, hk).setOrigin(0.5, 1).setScale(this.unit * 1.6);
       this.add(this.hat);
     }
+  }
+
+  /** A capa fica atrás: some de frente, aparece inteira de costas e estreita de lado. */
+  private capeFace() {
+    if (!this.cape) return;
+    this.cape.setVisible(this.dir !== 'down');
+    this.cape.setScale(this.unit * (this.dir === 'up' ? 1 : 0.55), this.unit);
+    this.cape.x = this.dir === 'up' ? 0 : -this.facing * this.unit * 3;
   }
 
   /** Cosmético: tinge o porquinho. */
@@ -74,6 +89,7 @@ export class Pig extends Phaser.GameObjects.Container {
     const lift = tex ? this.unit * 7 : 0;
     this.sprite.y = -lift;
     if (this.hat) this.hat.y = this.sprite.y - this.tall + this.unit * 5;
+    if (this.cape) this.cape.y = this.sprite.y - this.tall * 0.72;
     if (!tex || !this.scene.textures.exists(tex)) { this.sprite.y = 0; return; }
     const anim = tex.startsWith('mon-') ? `${tex}:idle` : tex;
     this.mountSp = this.scene.add.sprite(0, 0, tex).setOrigin(0.5, 1).setScale(S * this.size * 1.1).play(anim);
@@ -94,7 +110,7 @@ export class Pig extends Phaser.GameObjects.Container {
   build(look: PigLook) {
     this.look = look;
     const base = look.npc ? charKey(look.npc) : charKey(look.classId, look.appearance.skin % 6);
-    this.key = this.outfit && !look.npc ? outfitKey(this.scene, base, this.outfit.hue) : base;
+    this.key = this.outfit && !look.npc ? outfitKey(this.scene, base, this.outfit.hue, this.outfit.style) : base;
     this.ko = false;
     this.busy = false;
     this.sprite.setAngle(0);
@@ -118,6 +134,7 @@ export class Pig extends Phaser.GameObjects.Container {
   }
 
   private refresh() {
+    this.capeFace();
     if (this.busy || this.ko) return;
     if (this._walking) this.sprite.play(`${this.key}:walk-${this.dir}`, true);
     else if (this.combat && rig.anims.guard) this.sprite.play(`${this.key}:guard-${this.dir}`, true);

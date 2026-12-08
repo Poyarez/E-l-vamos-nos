@@ -117,8 +117,9 @@ function animsFor(A: Phaser.Animations.AnimationManager, k: string) {
  * Traje cosmético: cópia da folha do personagem com as ROUPAS giradas de matiz. As roupas são os pixels que não mudam
  * entre duas peles diferentes da mesma classe; a pele, o contorno e os pretos/brancos (pouca cor) ficam como estão.
  */
-export function outfitKey(scene: Phaser.Scene, base: string, hue: number): string {
-  const key = `${base}~${hue}`;
+export type OutfitStyle = 'listras' | 'xadrez' | 'placas' | 'borda';
+export function outfitKey(scene: Phaser.Scene, base: string, hue: number, style?: OutfitStyle): string {
+  const key = `${base}~${hue}${style ?? ''}`;
   if (scene.textures.exists(key)) return key;
   const m = /^ch-(.+)_(\d)$/.exec(base);
   const ref = m && `ch-${m[1]}_${m[2] === '3' ? 0 : 3}`;
@@ -129,17 +130,37 @@ export function outfitKey(scene: Phaser.Scene, base: string, hue: number): strin
     const x = c.getContext('2d', { willReadFrequently: true })!; x.drawImage(img, 0, 0);
     return { c, x, d: x.getImageData(0, 0, c.width, c.height) };
   };
-  const a = grab(base), b = grab(ref);
-  for (let i = 0; i < a.d.data.length; i += 4) {
-    const D = a.d.data;
-    if (!D[i + 3] || D[i] !== b.d.data[i] || D[i + 1] !== b.d.data[i + 1] || D[i + 2] !== b.d.data[i + 2]) continue; // vazio ou pele
-    const r = D[i] / 255, g = D[i + 1] / 255, bl = D[i + 2] / 255, mx = Math.max(r, g, bl), mn = Math.min(r, g, bl), d = mx - mn;
-    if (d < 0.18) continue; // preto, branco e cinzas
-    let h = d === 0 ? 0 : mx === r ? ((g - bl) / d) % 6 : mx === g ? (bl - r) / d + 2 : (r - g) / d + 4;
-    h = (((h * 60 + hue) % 360) + 360) % 360;
-    const l = (mx + mn) / 2, s = d / (1 - Math.abs(2 * l - 1)), c = (1 - Math.abs(2 * l - 1)) * s, x = c * (1 - Math.abs(((h / 60) % 2) - 1)), o = l - c / 2;
+  const a = grab(base), b = grab(ref), W = a.c.width, F = rig.frame, D = a.d.data;
+  const isCloth = (i: number) => D[i + 3] > 0 && D[i] === b.d.data[i] && D[i + 1] === b.d.data[i + 1] && D[i + 2] === b.d.data[i + 2];
+  const hsl = (r: number, g: number, bl: number) => {
+    const mx = Math.max(r, g, bl), mn = Math.min(r, g, bl), d = mx - mn, l = (mx + mn) / 2;
+    const h = d === 0 ? 0 : mx === r ? (((g - bl) / d) % 6) * 60 : mx === g ? ((bl - r) / d + 2) * 60 : ((r - g) / d + 4) * 60;
+    return [(h + 360) % 360, d === 0 ? 0 : d / (1 - Math.abs(2 * l - 1)), l, d];
+  };
+  const put = (i: number, h: number, s: number, l: number) => {
+    const c = (1 - Math.abs(2 * l - 1)) * s, x = c * (1 - Math.abs(((h / 60) % 2) - 1)), o = l - c / 2;
     const [R, G, B] = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x];
     D[i] = Math.round((R + o) * 255); D[i + 1] = Math.round((G + o) * 255); D[i + 2] = Math.round((B + o) * 255);
+  };
+  const cloth = new Uint8Array(D.length / 4);
+  for (let i = 0; i < D.length; i += 4) cloth[i / 4] = isCloth(i) ? 1 : 0;
+  const H = a.c.height;
+  for (let p = 0; p < cloth.length; p++) {
+    if (!cloth[p]) continue;
+    const i = p * 4, X = p % W, Y = Math.floor(p / W), fx = X % F, fy = Y % F;
+    const [h0, s0, l0, d] = hsl(D[i] / 255, D[i + 1] / 255, D[i + 2] / 255);
+    if (l0 < 0.14) continue; // contorno escuro fica
+    // borda: pixel de roupa encostado em pele/vazio dentro do mesmo quadro
+    const edge = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => { const nx = fx + dx, ny = fy + dy; if (nx < 0 || ny < 0 || nx >= F || ny >= F || X + dx >= W || Y + dy >= H) return false; return !cloth[(Y + dy) * W + X + dx] && D[((Y + dy) * W + X + dx) * 4 + 3] > 0; });
+    if (style === 'placas') { // armadura: aço claro, rebites e quina brilhante
+      const rivet = fx % 8 === 3 && fy % 8 === 3;
+      put(i, 215, 0.12, rivet ? 0.25 : edge ? 0.82 : 0.5 + 0.22 * (l0 - 0.4) + (((fx >> 2) + (fy >> 2)) & 1 ? 0.06 : 0));
+      continue;
+    }
+    if (style === 'borda' && edge) { D[i] = 0xf5; D[i + 1] = 0xc5; D[i + 2] = 0x42; continue; } // debrum dourado
+    if (d < 0.18) continue; // preto, branco e cinzas
+    const alt = style === 'listras' ? (Math.floor(fy / 3) & 1) : style === 'xadrez' ? (((fx >> 2) + (fy >> 2)) & 1) : 0;
+    put(i, (h0 + hue + (alt ? 150 : 0)) % 360, Math.min(1, s0 * (alt ? 0.9 : 1)), alt ? Math.min(0.85, l0 + 0.12) : l0);
   }
   a.x.putImageData(a.d, 0, 0);
   const tex = scene.textures.addCanvas(key, a.c)!;
@@ -148,6 +169,24 @@ export function outfitKey(scene: Phaser.Scene, base: string, hue: number): strin
   animsFor(scene.anims, key);
   return key;
 }
+
+/** Capa cosmética em pixel art (cor principal, barra mais escura e fecho dourado), desenhada em canvas. */
+export function capeKey(scene: Phaser.Scene, color: string): string {
+  const key = `cape-${color}`;
+  if (scene.textures.exists(key)) return key;
+  const c = document.createElement('canvas'); c.width = 14; c.height = 17;
+  const x = c.getContext('2d')!;
+  for (let y = 0; y < 16; y++) {
+    const half = 4 + Math.floor(y / 3); // alarga para baixo
+    x.fillStyle = y > 12 ? '#00000055' : color; x.fillStyle = y > 12 ? shade(color) : color;
+    x.fillRect(7 - half, y, half * 2, 1);
+    x.fillStyle = shade(color); x.fillRect(7 - half, y, 1, 1); x.fillRect(6 + half, y, 1, 1); // quinas
+  }
+  x.fillStyle = '#f5c542'; x.fillRect(5, 0, 4, 2); // fecho
+  scene.textures.addCanvas(key, c);
+  return key;
+}
+const shade = (hex: string) => `#${[1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) * 0.65).toString(16).padStart(2, '0')).join('')}`;
 
 /** Chapéus cosméticos em pixel art (cada letra é uma cor), desenhados uma vez em canvas. */
 const HATS: Record<string, { rows: string[]; pal: Record<string, string> }> = {
