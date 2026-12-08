@@ -2,14 +2,14 @@
 import { createHash, randomBytes } from 'node:crypto';
 import type { WebSocket } from 'ws';
 import { isClassId } from '../shared/classes.ts';
-import { castSkill, heal, newHunt, shiftHunt, stepHunt, type HuntEvent, type HuntState } from '../shared/hunt.ts';
+import { castSkill, heal, makeLanes, newHunt, shiftHunt, stepHunt, type HuntEvent, type HuntState } from '../shared/hunt.ts';
 import { ITEMS, RARITY, RECIPES, SHOP, SLOTS, slotOf, type Slot } from '../shared/items.ts';
 import { seasonPrize } from '../shared/seasons.ts';
 import { addXp, rollDamage, statsFor, validateName, xpToNext, type Rng } from '../shared/rules.ts';
 import { MONSTERS, REGIONS, REGION_BY_ID } from '../shared/world.ts';
 import { QUEST_BY_ID } from '../shared/quests.ts';
 import { TITLES } from '../shared/titles.ts';
-import { activeSkill, canLearn, NODE_BY_ID, respecCost, spentPoints, talentPoints, type Talents } from '../shared/talents.ts';
+import { activeSkill, laneSkills, canLearn, NODE_BY_ID, respecCost, spentPoints, talentPoints, type Talents } from '../shared/talents.ts';
 import { CLASS_BY_ID, CLASSES } from '../shared/classes.ts';
 import { GATHER, GATHER_XP, gatherChance, PROF_LIMIT, PROF_REQ, PROF_XP, PROFESSIONS, profLevel, profOf, type ProfId } from '../shared/professions.ts';
 import { ARMOR_NAME, canWear, GEAR_TIERS } from '../shared/gear.ts';
@@ -206,6 +206,9 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
     return p;
   }
   const statsOf = (c: LiveChar) => statsFor(c.row.class_id, c.row.level, equippedOf(c.row.id), c.talents, plusOf(c.row.id));
+  const bonusesOf = (c: LiveChar) => Object.values(equippedOf(c.row.id)).map((id) => (id ? ITEMS[id]?.bonus ?? {} : {}));
+  const lanesOf = (c: LiveChar) => laneSkills(CLASS_BY_ID[c.row.class_id].skill, c.talents, c.row.skill, bonusesOf(c));
+  const weaponSkillOf = (c: LiveChar) => { const w = equippedOf(c.row.id).arma; return w ? ITEMS[w]?.wskill : undefined; };
   const skillOf = (c: LiveChar) => activeSkill(CLASS_BY_ID[c.row.class_id].skill, c.talents, c.row.skill, Object.values(equippedOf(c.row.id)).map((id) => (id ? ITEMS[id]?.bonus ?? {} : {})));
 
   /** Talentos mudaram: grava e, se estiver caçando, a caçada já usa os novos atributos e a nova habilidade. */
@@ -216,6 +219,7 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
       c.hunt.hp = Math.max(1, Math.min(st.maxHp, c.hunt.hp + st.maxHp - c.hunt.stats.maxHp));
       c.hunt.stats = st;
       c.hunt.skill = skillOf(c);
+      c.hunt.lanes = makeLanes(lanesOf(c), weaponSkillOf(c), now() + 3000, c.hunt.lanes);
       toChar(c, { type: 'hunt.state', hunt: huntView(c) });
     }
     toChar(c, { type: 'character', character: view(c) });
@@ -405,7 +409,7 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
   function startHunt(c: LiveChar, regionId: string) {
     const stats = statsOf(c);
     c.rest = null;
-    c.hunt = newHunt(regionId, c.row.class_id, stats, stats.maxHp, now(), skillOf(c));
+    c.hunt = newHunt(regionId, c.row.class_id, stats, stats.maxHp, now(), skillOf(c), lanesOf(c), weaponSkillOf(c));
         toChar(c, { type: 'hunt.state', hunt: huntView(c) });
   }
 

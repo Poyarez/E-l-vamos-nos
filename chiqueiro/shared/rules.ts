@@ -3,6 +3,7 @@ import { plusStat } from './upgrade.ts';
 import { CLASS_BY_ID, type ClassId } from './classes.ts';
 import { ITEMS, type Slot } from './items.ts';
 import type { LootEntry } from './world.ts';
+import type { Element, Trait } from './arsenal.ts';
 import { talentBonus, type Talents } from './talents.ts';
 
 export const MAX_LEVEL = 60;
@@ -45,6 +46,8 @@ export interface Stats {
   maxHp: number; atk: number; def: number; attackMs: number; critChance: number;
   /** dos talentos: fração do dano automático que vira vida, chance de esquivar, vida extra entre ondas, multiplicadores de ouro e XP */
   leech: number; dodge: number; regen: number; goldMul: number; xpMul: number;
+  /** elemento e traço da arma equipada */
+  elem?: Element; trait?: Trait;
 }
 
 export function statsFor(classId: ClassId, level: number, equipped: Partial<Record<Slot, string>> = {}, talents: Talents = {}, plus: Partial<Record<Slot, number>> = {}): Stats {
@@ -58,7 +61,9 @@ export function statsFor(classId: ClassId, level: number, equipped: Partial<Reco
     atk += (it?.atk ?? 0) + plusStat(it?.atk, plus[slot]);
     def += (it?.def ?? 0) + plusStat(it?.def, plus[slot]);
   }
+  const w = equipped.arma ? ITEMS[equipped.arma] : undefined;
   return {
+    ...(w?.element ? { elem: w.element } : {}), ...(w?.trait ? { trait: w.trait } : {}),
     maxHp: Math.round((c.base.hp + c.perLevel.hp * l) * (1 + t.hp / 100)),
     atk: Math.round(atk * (1 + t.atk / 100)),
     def: Math.round(def * (1 + t.def / 100)),

@@ -3,6 +3,8 @@ export type Rarity = 'comum' | 'incomum' | 'raro' | 'epico' | 'lendario';
 import { seasonItems } from './seasons.ts';
 import type { ClassId } from './classes.ts';
 import type { TalentStat } from './talents.ts';
+import { ARSENAL, type Element, type Trait } from './arsenal.ts';
+import type { Skill } from './classes.ts';
 import { BUILD_ITEMS, BUILD_RECIPES } from './classItems.ts';
 import { GEAR_ITEMS, GEAR_RECIPES, type ArmorType, type GearSlot } from './gear.ts';
 
@@ -26,6 +28,10 @@ export interface ItemDef {
   heal?: number; // fração da vida máxima
   /** atributos de build, nas mesmas unidades dos talentos */
   bonus?: Partial<Record<TalentStat, number>>;
+  /** arma: elemento, traço de ataque e habilidade própria (dispara junto com as outras) */
+  element?: Element;
+  trait?: Trait;
+  wskill?: Skill;
   /** só estas classes podem equipar */
   classes?: ClassId[];
   /** espaço quando não é o padrão do tipo (armadura vai no peito, amuleto no pescoço) */
@@ -231,7 +237,7 @@ RECIPES.push(...BUILD_RECIPES, ...GEAR_RECIPES,
 );
 // peças antigas que não são do peito
 for (const [id, slot] of [['capacete_minerador', 'cabeca'], ['elmo_presas', 'cabeca'], ['capa_musgo', 'capa'], ['manto_rei', 'capa'], ['manto_chamas', 'capa'], ['manto_fundador', 'capa']] as const) ITEM_LIST.find((i) => i.id === id)!.slot = slot;
-export const ITEMS = Object.fromEntries([...ITEM_LIST, ...BUILD_ITEMS, ...GEAR_ITEMS, ...PETS, ...MOUNTS, ...OUTFITS, ...seasonItems()].map((i) => [i.id, i])) as Record<string, ItemDef>;
+export const ITEMS = Object.fromEntries([...ITEM_LIST, ...BUILD_ITEMS, ...ARSENAL, ...GEAR_ITEMS, ...PETS, ...MOUNTS, ...OUTFITS, ...seasonItems()].map((i) => [i.id, i])) as Record<string, ItemDef>;
 
 export function slotOf(item: ItemDef): Slot | null {
   if (item.slot) return item.slot;

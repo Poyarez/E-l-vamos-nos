@@ -1,4 +1,5 @@
 // Regiões e monstros. Só regiões com `playable: true` aceitam caçadas nesta fase.
+import { ARSENAL_DROPS } from './arsenal.ts';
 
 export interface LootEntry { itemId: string; chance: number }
 
@@ -77,6 +78,7 @@ export const MONSTERS: Record<string, MonsterDef> = {
   espirito_ancestral: { id: 'espirito_ancestral', name: 'Espírito Ancestral', hp: 3600, atk: 38, def: 24, attackMs: 2200, xp: 2800, gold: [360, 560], boss: true,
     loot: [{ itemId: 'essencia_ancestral', chance: 1 }, { itemId: 'cajado_templo', chance: 0.2 }, { itemId: 'tunica_templo', chance: 0.2 }, { itemId: 'lamina_espiritual', chance: 0.04 }, { itemId: 'amuleto_espiritos', chance: 0.1 }] },
 };
+for (const d of ARSENAL_DROPS) MONSTERS[d.monster].loot.push({ itemId: d.itemId, chance: d.chance });
 
 export const REGIONS: RegionDef[] = [
   { id: 'bosque_lodos', name: 'Bosque dos Lodos', minLevel: 1, playable: true, waveSize: [1, 3],

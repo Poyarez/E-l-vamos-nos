@@ -4,13 +4,14 @@ export type ClassId =
   | 'guerreiro' | 'paladino' | 'cacador' | 'ladino' | 'sacerdote'
   | 'xama' | 'mago' | 'bruxo' | 'druida' | 'monge';
 
-export type SkillKind = 'golpe' | 'area' | 'cura' | 'combo' | 'dreno';
+export type SkillKind = 'golpe' | 'area' | 'cura' | 'combo' | 'dreno' | 'dot' | 'escudo' | 'atordoa';
 export type AttackStyle = 'corpo' | 'distancia' | 'magia';
 
 export interface Skill {
   name: string;
   description: string;
   kind: SkillKind;
+  /** dot: dano por golpe contínuo (x ataque, `hits` golpes, em todos); escudo: fração da vida; atordoa: golpe + `hits` segundos de atordoamento em todos */
   power: number;      // multiplicador sobre o ataque (golpe/area/combo/dreno) ou fração da vida máxima (cura)
   hits?: number;      // combo: número de golpes
   cooldownMs: number;

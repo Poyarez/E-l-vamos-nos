@@ -100,8 +100,8 @@ test('talentos: 3 ramos de 7 andares, escolha exclusiva, maestria com preço e p
     const bs = TALENTS[c.id];
     assert.equal(bs.length, 3, c.id);
     for (const b of bs) {
-      assert.equal(b.nodes.length, 8);
-      assert.equal(b.nodes.filter((n) => n.skill).length, 1, `${b.id} tem uma habilidade`);
+      assert.equal(b.nodes.length, 9);
+      assert.equal(b.nodes.filter((n) => n.skill).length, 2, `${b.id} tem duas habilidades`);
       const m = b.nodes.find((n) => n.tier === 6)!;
       assert.ok(Object.values(m.bonus!).some((v) => v! < 0), `${b.id}: maestria tem preço`);
       // um ramo inteiro (só uma das escolhas) + o fundo de outro passa de 51: só uma maestria por build
@@ -109,7 +109,7 @@ test('talentos: 3 ramos de 7 andares, escolha exclusiva, maestria com preço e p
       assert.ok(full + TIER_REQ[5] > talentPoints(60), `${b.id}: ${full}`);
     }
   }
-  assert.equal(Object.keys(NODE_BY_ID).length, 240);
+  assert.equal(Object.keys(NODE_BY_ID).length, 270);
 
   const [g0, g1, gs] = TALENTS.guerreiro[1].nodes;
   assert.equal(canLearn('guerreiro', 9, {}, g0.id), 'Sem pontos de talento: suba de nível.');

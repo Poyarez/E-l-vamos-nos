@@ -1,3 +1,4 @@
+import { ELEMENTS, TRAITS } from '../../../shared/arsenal.ts';
 import { AI_WEAPONS } from '../../../shared/weaponart.ts';
 // Interface em HTML/CSS sobre o canvas: texto sempre nítido e nunca coberto pela arte.
 import type Phaser from 'phaser';
@@ -169,6 +170,9 @@ export function characterPanel() {
 function itemStats(d: (typeof ITEMS)[string]) {
   const parts = [d.atk ? `+${d.atk} ataque` : '', d.def ? `+${d.def} defesa` : '',
     ...Object.entries(d.bonus ?? {}).map(([k, v]) => `+${v}${k === 'crit' || k === 'regen' ? ' pts de' : '%'} ${STAT_LABEL[k as keyof typeof STAT_LABEL]}`)].filter(Boolean);
+  if (d.element) parts.push(`elemento ${ELEMENTS[d.element].name} (+40% nos fracos, -30% nos resistentes)`);
+  if (d.trait) parts.push(`${TRAITS[d.trait].name}: ${TRAITS[d.trait].text}`);
+  if (d.wskill) parts.push(`habilidade da arma: ${d.wskill.name} (${d.wskill.description} Recarga ${d.wskill.cooldownMs / 1000}s)`);
   if (d.classes) parts.push(`só ${d.classes.map((k) => CLASS_BY_ID[k].name).join(', ')}`);
   return parts.join(' · ');
 }
@@ -627,6 +631,7 @@ export function talentsPanel() {
     const base = CLASS_BY_ID[c.classId].skill;
     body.innerHTML = `<div class="ttop"><span>Pontos livres: <b>${c.talentPoints}</b></span>
       <span>Habilidade ativa: <b>${esc(c.activeSkill.name)}</b>${c.skill ? ` · <button class="linkbtn" data-use="">voltar para ${esc(base.name)}</button>` : ''}</span></div>
+      <p class="note">As habilidades que você aprende (e a da sua arma) <b>disparam juntas</b>, cada uma na sua recarga; a ativa é a que você usa à mão.</p>
       <div class="tree">${cols}</div>
       <p class="note" style="margin-top:10px">Errou a escolha? <button class="linkbtn" data-reset>Refazer talentos (${respecCost(c.level)} de ouro)</button></p>`;
   };

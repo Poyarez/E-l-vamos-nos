@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.24.0 — 2026-12-08
+
+- **Builds variadas:** 20 armas novas (`shared/arsenal.ts`), 1-2 por classe, que caem de monstros. Cada uma tem **elemento** (fogo, gelo, raio, veneno, sagrado, sombra; +40% em monstro fraco, -30% em resistente), **traço** (sangrar, envenenar, queimar, atordoar, perfurar, corrente, execução, ceifar), atributos próprios e **habilidade da arma**.
+- **Segunda habilidade em cada ramo** (30 novas, `.s2`, andar 3) e três tipos novos: dano ao longo do tempo, escudo e atordoamento. Todas as habilidades aprendidas + a da arma **disparam juntas**, cada uma na sua recarga; a ativa continua sendo a que se usa à mão.
+- Conceitos de arte por IA das armas novas em `tools/art` (ainda não aplicados no jogo: as armas novas usam o desenho por código).
+
 ## 0.23.0 — 2026-12-08
 
 - **Armas com arte gerada por IA:** 11 armas (Lâmina de Magma, Lâmina Espiritual, Presa Dourada, Machado do Demônio, Martelo Consagrado, Arco de Chifre, Cajado Defumado, Cajado do Templo, Cetro do Rei, Grimório, Adagas Gêmeas) têm ícone grande no inventário e uma versão limpa de 24 px (8 cores, contorno) na mão do porquinho. As outras 14 seguem com o desenho feito por código. Fonte: `tools/art/ia_armas.png`; gerar de novo com `python3 tools/build_ai_weapons.py`.

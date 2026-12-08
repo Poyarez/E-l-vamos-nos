@@ -1,5 +1,6 @@
 // Simulação da caçada idle. Função pura do tempo: o servidor chama `stepHunt` periodicamente
 // e repassa os eventos ao cliente, que só os anima. Nada aqui confia no cliente.
+import { elemMul, TRAITS } from './arsenal.ts';
 import { CLASS_BY_ID, type ClassId, type Skill } from './classes.ts';
 import { MONSTERS, REGION_BY_ID } from './world.ts';
 import { CLASS_ARMOR, GEAR_BY_TIER, GEAR_TIERS } from './gear.ts';
@@ -10,7 +11,8 @@ export const WAVE_DELAY_MS = 1800;
 export const AUTO_SKILL_DELAY_MS = 6000; // sem interação, a habilidade dispara sozinha após esse atraso
 export const WAVE_REGEN = 0.3;
 
-export interface HuntMonster { uid: number; defId: string; hp: number; maxHp: number; nextAt: number; enraged?: boolean; elite?: EliteId; atk: number; def: number; attackMs: number }
+export interface HuntMonster { uid: number; defId: string; hp: number; maxHp: number; nextAt: number; enraged?: boolean; elite?: EliteId; atk: number; def: number; attackMs: number;
+  /** dano ao longo do tempo (um golpe a cada ataque do jogador) */ dot?: { dmg: number; ticks: number } }
 
 /** Monstros elite: aparecem a partir da 3ª onda, mais fortes e com saque melhor. */
 export type EliteId = 'blindado' | 'furioso' | 'gigante' | 'vampirico' | 'veloz';
@@ -28,6 +30,8 @@ const ELITE_IDS = Object.keys(ELITES) as EliteId[];
 /** Chefe furioso (metade da vida): ataca mais rápido e mais forte. */
 export const ENRAGE = { at: 0.5, speed: 0.65, atk: 1.25 };
 
+export interface Lane { skill: Skill; readyAt: number; /** vem da arma: usa o elemento dela */ weapon?: boolean }
+
 export interface HuntState {
   regionId: string;
   classId: ClassId;
@@ -40,6 +44,10 @@ export interface HuntState {
   nextPlayerAt: number;
   nextWaveAt: number | null;
   skillReadyAt: number;
+  /** habilidades extras (as outras aprendidas e a da arma): disparam sozinhas, cada uma com a sua recarga */
+  lanes: Lane[];
+  /** escudo: absorve dano antes da vida */
+  shield: number;
   uidSeq: number;
   kills: number;
   ended: null | 'derrota';
@@ -55,11 +63,17 @@ export type HuntEvent =
   | { t: 'kill'; uid: number; defId: string; xp: number; gold: number; loot: string[] }
   | { t: 'defeat' };
 
-export function newHunt(regionId: string, classId: ClassId, stats: Stats, hp: number, now: number, skill: Skill = CLASS_BY_ID[classId].skill): HuntState {
+export function newHunt(regionId: string, classId: ClassId, stats: Stats, hp: number, now: number, skill: Skill = CLASS_BY_ID[classId].skill, lanes: Skill[] = [], weaponSkill?: Skill): HuntState {
   return {
     regionId, classId, stats, skill, hp: Math.min(hp, stats.maxHp), wave: 0, monsters: [],
-    nextPlayerAt: now + 600, nextWaveAt: now, skillReadyAt: now + 2000, uidSeq: 0, kills: 0, ended: null,
+    nextPlayerAt: now + 600, nextWaveAt: now, skillReadyAt: now + 2000, lanes: makeLanes(lanes, weaponSkill, now + 3000), shield: 0, uidSeq: 0, kills: 0, ended: null,
   };
+}
+
+/** Cria as faixas de habilidades extras (mantém a recarga das que já existiam pelo nome). */
+export function makeLanes(skills: Skill[], weaponSkill: Skill | undefined, readyAt: number, old: Lane[] = []): Lane[] {
+  const mk = (skill: Skill, weapon?: boolean): Lane => ({ skill, readyAt: old.find((l) => l.skill.name === skill.name)?.readyAt ?? readyAt, ...(weapon ? { weapon } : {}) });
+  return [...skills.map((k) => mk(k)), ...(weaponSkill ? [mk(weaponSkill, true)] : [])];
 }
 
 function spawnWave(s: HuntState, now: number, rng: Rng): HuntEvent {
@@ -90,6 +104,7 @@ function damageMonster(s: HuntState, m: HuntMonster, dmg: number, crit: boolean,
   }
   const def = MONSTERS[m.defId];
   s.kills++;
+  if (s.stats.trait === 'ceifar') heal(s, 0.05, 'regen', out);
   const mul = m.elite ? ELITE_REWARD : 1;
   const loot = rollLoot(def.loot, rng);
   if (m.elite) loot.push(...rollLoot(def.loot, rng)); // elite: segunda rolagem de saque
@@ -112,41 +127,78 @@ export function heal(s: HuntState, frac: number, source: 'skill' | 'potion' | 'r
 export function castSkill(s: HuntState, now: number, rng: Rng, auto = false): HuntEvent[] {
   const out: HuntEvent[] = [];
   if (s.ended || now < s.skillReadyAt) return out;
-  const sk = s.skill;
-  if (sk.kind !== 'cura' && s.monsters.length === 0) return out;
-  if (sk.kind === 'cura' && s.hp >= s.stats.maxHp) return out;
-  s.skillReadyAt = now + sk.cooldownMs;
+  if (!canCast(s, s.skill)) return out;
+  s.skillReadyAt = now + s.skill.cooldownMs;
+  runSkill(s, s.skill, now, rng, out, auto, false);
+  return out;
+}
+
+function canCast(s: HuntState, sk: Skill) {
+  if (sk.kind === 'cura') return s.hp < s.stats.maxHp;
+  if (sk.kind === 'escudo') return s.monsters.length > 0 && s.shield < s.stats.maxHp * sk.power * 0.5;
+  return s.monsters.length > 0;
+}
+
+/** Dispara as habilidades extras que estão prontas. */
+function castLanes(s: HuntState, now: number, rng: Rng, out: HuntEvent[]) {
+  for (const l of s.lanes) {
+    if (now < l.readyAt || !canCast(s, l.skill)) continue;
+    l.readyAt = now + l.skill.cooldownMs;
+    runSkill(s, l.skill, now, rng, out, true, !!l.weapon);
+  }
+}
+
+function hitSkill(s: HuntState, m: HuntMonster, mul: number, rng: Rng, out: HuntEvent[], now: number, weapon: boolean, forceCrit = false) {
+  const { dmg, crit } = rollDamage(s.stats.atk * mul, m.def, rng, s.stats.critChance, forceCrit);
+  const e = weapon ? elemMul(s.stats.elem, m.defId) : 1;
+  damageMonster(s, m, Math.max(1, Math.round(dmg * e)), crit, true, rng, out, now);
+  return dmg;
+}
+
+function runSkill(s: HuntState, sk: Skill, now: number, rng: Rng, out: HuntEvent[], auto: boolean, weapon: boolean) {
   out.push({ t: 'skill', name: sk.name, kind: sk.kind, auto });
-  const atk = s.stats.atk;
   const forceCrit = s.classId === 'ladino' && sk === CLASS_BY_ID.ladino.skill;
   switch (sk.kind) {
-    case 'cura':
-      heal(s, sk.power, 'skill', out);
-      break;
-    case 'area':
-      for (const m of [...s.monsters]) {
-        const { dmg, crit } = rollDamage(atk * sk.power, m.def, rng, s.stats.critChance);
-        damageMonster(s, m, dmg, crit, true, rng, out, now);
-      }
-      break;
+    case 'cura': heal(s, sk.power, 'skill', out); break;
+    case 'escudo': s.shield = Math.max(s.shield, Math.round(s.stats.maxHp * sk.power)); break;
+    case 'area': for (const m of [...s.monsters]) hitSkill(s, m, sk.power, rng, out, now, weapon); break;
     case 'combo':
-      for (let i = 0; i < (sk.hits ?? 1) && s.monsters.length; i++) {
-        const m = s.monsters[0];
-        const { dmg, crit } = rollDamage(atk * sk.power, m.def, rng, s.stats.critChance);
-        damageMonster(s, m, dmg, crit, true, rng, out, now);
-      }
+      for (let i = 0; i < (sk.hits ?? 1) && s.monsters.length; i++) hitSkill(s, s.monsters[0], sk.power, rng, out, now, weapon);
       break;
-    case 'golpe':
-    case 'dreno': {
+    case 'golpe': case 'dreno': {
       const m = s.monsters[0];
-      const { dmg, crit } = rollDamage(atk * sk.power, m.def, rng, s.stats.critChance, forceCrit);
-      damageMonster(s, m, dmg, crit, true, rng, out, now);
+      const dmg = hitSkill(s, m, sk.power, rng, out, now, weapon, forceCrit);
       if (sk.kind === 'dreno') heal(s, Math.min(0.3, dmg / s.stats.maxHp / 2), 'skill', out);
+      break;
+    }
+    case 'dot': // veneno/fogo/sangue em todos: um golpe por ataque seu
+      for (const m of s.monsters) m.dot = { dmg: Math.max(1, Math.round(s.stats.atk * sk.power * (weapon ? elemMul(s.stats.elem, m.defId) : 1) * 100 / (100 + m.def))), ticks: sk.hits ?? 4 };
+      break;
+    case 'atordoa': {
+      for (const m of s.monsters) m.nextAt += (sk.hits ?? 2) * 1000;
+      hitSkill(s, s.monsters[0], sk.power, rng, out, now, weapon);
       break;
     }
   }
   s.nextPlayerAt = Math.max(s.nextPlayerAt, now + 700);
-  return out;
+}
+
+/** Efeitos do traço da arma depois de um ataque automático. */
+function weaponProc(s: HuntState, target: HuntMonster, dmg: number, rng: Rng, out: HuntEvent[], now: number) {
+  const tr = s.stats.trait;
+  if (!tr || target.hp <= 0) return;
+  const t = TRAITS[tr];
+  if (t.chance && rng() >= t.chance) return;
+  const atk = s.stats.atk;
+  const dot = (mul: number, ticks: number) => { target.dot = { dmg: Math.max(1, Math.round(atk * mul * 100 / (100 + target.def))), ticks }; };
+  if (tr === 'sangrar') dot(0.3, 3);
+  else if (tr === 'envenenar') dot(0.22, 4);
+  else if (tr === 'queimar') dot(0.35, 3);
+  else if (tr === 'atordoar') target.nextAt += 1500;
+  else if (tr === 'corrente') {
+    const other = s.monsters.find((m) => m !== target && m.hp > 0);
+    if (other) damageMonster(s, other, Math.max(1, Math.round(dmg * 0.6 * elemMul(s.stats.elem, other.defId) / elemMul(s.stats.elem, target.defId))), false, false, rng, out, now);
+  }
 }
 
 /** Avança a caçada até `now`. Limitado para não explodir após longas pausas. */
@@ -163,6 +215,7 @@ export function stepHunt(s: HuntState, now: number, rng: Rng): HuntEvent[] {
       if (ev.length) { out.push(...ev); continue; }
       s.skillReadyAt = now; // nada a fazer agora (ex.: vida cheia); tenta de novo depois
     }
+    if (s.lanes.length && s.monsters.length) { const n = out.length; castLanes(s, now, rng, out); if (out.length > n) continue; }
     // próxima ação: jogador ou o monstro mais apressado
     const m = s.monsters.reduce<HuntMonster | null>((a, b) => (!a || b.nextAt < a.nextAt ? b : a), null);
     const tPlayer = s.nextPlayerAt;
@@ -171,9 +224,18 @@ export function stepHunt(s: HuntState, now: number, rng: Rng): HuntEvent[] {
     if (t > now) break;
     if (tPlayer <= tMon && s.monsters.length) {
       const target = s.monsters[0];
-      const { dmg, crit } = rollDamage(s.stats.atk, target.def, rng, s.stats.critChance);
-      s.nextPlayerAt = t + s.stats.attackMs;
-      damageMonster(s, target, dmg, crit, false, rng, out, t);
+      const w = s.stats;
+      const r = rollDamage(w.atk, w.trait === 'perfurar' ? target.def * 0.6 : target.def, rng, w.critChance);
+      const dmg = Math.max(1, Math.round(r.dmg * elemMul(w.elem, target.defId) * (w.trait === 'execucao' && target.hp < target.maxHp * 0.3 ? 1.6 : 1)));
+      s.nextPlayerAt = t + w.attackMs;
+      damageMonster(s, target, dmg, r.crit, false, rng, out, t);
+      weaponProc(s, target, dmg, rng, out, t);
+      for (const m of [...s.monsters]) { // dano ao longo do tempo (sangue, veneno, fogo)
+        if (!m.dot) continue;
+        const d = m.dot;
+        if (--d.ticks <= 0) delete m.dot;
+        damageMonster(s, m, d.dmg, false, false, rng, out, t);
+      }
       if (s.stats.leech > 0 && s.hp < s.stats.maxHp) {
         const before = s.hp;
         s.hp = Math.min(s.stats.maxHp, s.hp + Math.max(1, Math.round(dmg * s.stats.leech)));
@@ -182,7 +244,11 @@ export function stepHunt(s: HuntState, now: number, rng: Rng): HuntEvent[] {
     } else if (m) {
       m.nextAt = t + m.attackMs * (m.enraged ? ENRAGE.speed : 1);
       if (s.stats.dodge > 0 && rng() < s.stats.dodge) { out.push({ t: 'hit', from: m.uid, to: 'player', dmg: 0, crit: false, dodge: true, hp: s.hp }); continue; }
-      const { dmg, crit } = rollDamage(m.atk * (m.enraged ? ENRAGE.atk : 1), s.stats.def, rng, 0.05);
+      const roll = rollDamage(m.atk * (m.enraged ? ENRAGE.atk : 1), s.stats.def, rng, 0.05);
+      const { crit } = roll;
+      const absorbed = Math.min(s.shield, roll.dmg);
+      s.shield -= absorbed;
+      const dmg = roll.dmg - absorbed;
       s.hp = Math.max(0, s.hp - dmg);
       out.push({ t: 'hit', from: m.uid, to: 'player', dmg, crit, hp: s.hp });
       if (m.elite === 'vampirico' && m.hp < m.maxHp) {
@@ -205,6 +271,7 @@ export function stepHunt(s: HuntState, now: number, rng: Rng): HuntEvent[] {
 export function shiftHunt(s: HuntState, delta: number) {
   s.nextPlayerAt += delta;
   s.skillReadyAt += delta;
+  for (const l of s.lanes) l.readyAt += delta;
   if (s.nextWaveAt !== null) s.nextWaveAt += delta;
   for (const m of s.monsters) m.nextAt += delta;
 }

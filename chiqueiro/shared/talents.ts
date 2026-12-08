@@ -35,6 +35,45 @@ export const respecCost = (level: number) => 25 * level;
 type P = [name: string, stat: TalentStat, per: number, maxRank: number];
 type S = [name: string, description: string, kind: SkillKind, power: number, cooldownMs: number, hits?: number];
 
+// Segunda habilidade de cada ramo (andar 3): quem aprende várias dispara todas juntas, cada uma na sua recarga.
+const S2: Record<string, S> = {
+  'guerreiro.muralha': ['Postura de Ferro', 'Ergue um escudo que absorve dano.', 'escudo', 0.3, 15000],
+  'guerreiro.furia': ['Sangria', 'Abre feridas em todos os inimigos.', 'dot', 0.4, 11000, 4],
+  'guerreiro.veterano': ['Pancada de Elite', 'Golpe pesado e certeiro.', 'golpe', 3.0, 10000],
+  'paladino.luz': ['Aura Protetora', 'Um escudo de luz sobre o paladino.', 'escudo', 0.25, 14000],
+  'paladino.juramento': ['Grito de Guerra', 'Atordoa os inimigos por 2s.', 'atordoa', 0.9, 13000, 2],
+  'paladino.cruzada': ['Punição Sagrada', 'Queima os inimigos com fogo sagrado.', 'dot', 0.45, 11000, 4],
+  'cacador.mira': ['Disparo Mortal', 'Tiro único e devastador.', 'golpe', 3.8, 12000],
+  'cacador.rastreio': ['Armadilha de Gelo', 'Prende todos por 2s.', 'atordoa', 0.8, 13000, 2],
+  'cacador.rajada': ['Flechas Venenosas', 'Envenena todos os inimigos.', 'dot', 0.35, 10000, 5],
+  'ladino.sombras': ['Cortina de Fumaça', 'Atordoa os inimigos por 2s.', 'atordoa', 1.0, 13000, 2],
+  'ladino.venenos': ['Lâmina Letal', 'Veneno forte no alvo da frente.', 'dot', 0.8, 10000, 5],
+  'ladino.gatuno': ['Golpe Baixo', 'Golpe rápido e dolorido.', 'golpe', 3.0, 9000],
+  'sacerdote.sagrado': ['Escudo de Luz', 'Barreira que protege contra o dano.', 'escudo', 0.3, 14000],
+  'sacerdote.disciplina': ['Palavra de Poder', 'Uma barreira firme de fé.', 'escudo', 0.4, 16000],
+  'sacerdote.sombra': ['Toque do Vazio', 'Corrói a vida de todos os inimigos.', 'dot', 0.4, 10000, 5],
+  'xama.elemental': ['Terremoto', 'Abala todos os inimigos.', 'area', 1.5, 11000],
+  'xama.restauracao': ['Totem da Maré', 'Cura com a água do totem.', 'cura', 0.3, 10000],
+  'xama.aprimoramento': ['Lobos Fantasmas', 'Cinco mordidas seguidas.', 'combo', 0.7, 10000, 5],
+  'mago.fogo': ['Inferno', 'Queima todos os inimigos.', 'dot', 0.5, 11000, 4],
+  'mago.gelo': ['Prisão de Gelo', 'Congela todos por 2s.', 'atordoa', 1.1, 13000, 2],
+  'mago.arcano': ['Barreira Arcana', 'Escudo de magia pura.', 'escudo', 0.3, 15000],
+  'bruxo.aflicao': ['Corrupção', 'Apodrece todos os inimigos.', 'dot', 0.45, 10000, 5],
+  'bruxo.demonologia': ['Pele de Demônio', 'Couraça infernal que absorve dano.', 'escudo', 0.35, 15000],
+  'bruxo.destruicao': ['Rajada Caótica', 'Dispara seis raios seguidos.', 'combo', 0.65, 10000, 6],
+  'druida.equilibrio': ['Fogo Estelar', 'Queima o alvo com luz de estrela.', 'dot', 0.6, 10000, 4],
+  'druida.feral': ['Mordida Feroz', 'Mordida que cura o druida.', 'dreno', 2.2, 10000],
+  'druida.restauracao': ['Casca de Carvalho', 'Escudo de casca grossa.', 'escudo', 0.3, 14000],
+  'monge.vento': ['Chuva de Socos', 'Cinco socos seguidos.', 'combo', 0.75, 9000, 5],
+  'monge.mestre': ['Gole Revigorante', 'Um gole que cura.', 'cura', 0.3, 10000],
+  'monge.tecelao': ['Mão Pesada', 'Atordoa e fere o alvo.', 'atordoa', 1.6, 13000, 2],
+};
+
+function s2Node(cls: ClassId, id: string): TalentNode {
+  const [name, description, kind, power, cooldownMs, hits] = S2[`${cls}.${id}`];
+  return { id: `${cls}.${id}.s2`, name, tier: 3, maxRank: 3, skill: { name, description, kind, power, cooldownMs, ...(hits ? { hits } : {}) } };
+}
+
 /** Ordem dos nós no ramo: passivo (tier 0), passivo (1), habilidade (2), passivo (3), passivo (4). */
 function branch(cls: ClassId, id: string, name: string, description: string, p: [P, P, P, P], s: S): Branch {
   const pas = (i: number, [n, stat, per, maxRank]: P, tier: number): TalentNode => ({ id: `${cls}.${id}.${i}`, name: n, tier, maxRank, stat, per });
@@ -45,7 +84,7 @@ function branch(cls: ClassId, id: string, name: string, description: string, p: 
       pas(0, p[0], 0), pas(1, p[1], 1),
       { id: `${cls}.${id}.s`, name: sn, tier: 2, maxRank: 3, skill: { name: sn, description: sd, kind, power, cooldownMs, ...(hits ? { hits } : {}) } },
       pas(3, [p[2][0], p[2][1], p[2][2], 5], 3), pas(4, p[3], 4),
-      ...deep(cls, id),
+      ...deep(cls, id), s2Node(cls, id),
     ],
   };
 }
@@ -247,11 +286,21 @@ export function talentBonus(t: Talents, extra: Partial<Record<TalentStat, number
 }
 
 /** Habilidade ativa: a inicial da classe ou uma de ramo aprendida (com o bônus dos pontos extras e dos talentos). */
+function scaleSkill(sk: Skill, rank: number, bonus: Record<TalentStat, number>): Skill {
+  const power = sk.power * (1 + (rank > 1 ? (rank - 1) * SKILL_RANK_BONUS : 0)) * (1 + bonus.skill / 100);
+  return { ...sk, power: Math.round((sk.kind === 'cura' || sk.kind === 'escudo' ? Math.min(0.9, power) : power) * 100) / 100, cooldownMs: Math.round(sk.cooldownMs * (1 - Math.min(40, bonus.cd) / 100)) };
+}
+
 export function activeSkill(base: Skill, t: Talents, chosen: string | null, extra: Partial<Record<TalentStat, number>>[] = []): Skill {
   const n = chosen ? NODE_BY_ID[chosen] : undefined;
   const rank = n?.skill ? t[n.id] ?? 0 : 0;
-  const sk = n?.skill && rank > 0 ? n.skill : base;
+  return scaleSkill(n?.skill && rank > 0 ? n.skill : base, rank, talentBonus(t, extra));
+}
+
+/** Todas as outras habilidades que o jogador tem (a da classe e as aprendidas, menos a ativa): disparam juntas, sozinhas. */
+export function laneSkills(base: Skill, t: Talents, chosen: string | null, extra: Partial<Record<TalentStat, number>>[] = []): Skill[] {
   const bonus = talentBonus(t, extra);
-  const power = sk.power * (1 + (rank > 1 ? (rank - 1) * SKILL_RANK_BONUS : 0)) * (1 + bonus.skill / 100);
-  return { ...sk, power: Math.round((sk.kind === 'cura' ? Math.min(0.9, power) : power) * 100) / 100, cooldownMs: Math.round(sk.cooldownMs * (1 - Math.min(40, bonus.cd) / 100)) };
+  const learned = Object.keys(t).filter((id) => t[id] > 0 && NODE_BY_ID[id]?.skill && id !== chosen);
+  const baseActive = !chosen || !NODE_BY_ID[chosen]?.skill || !(t[chosen] > 0); // a base é a ativa?
+  return [...(baseActive ? [] : [scaleSkill(base, 0, bonus)]), ...learned.map((id) => scaleSkill(NODE_BY_ID[id].skill!, t[id], bonus))];
 }
