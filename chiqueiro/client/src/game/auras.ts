@@ -29,7 +29,7 @@ export function startAura(scene: Phaser.Scene, box: Phaser.GameObjects.Container
       if (!p.visible || !scene.textures.exists('fx-glow')) return;
       const r = Math.random;
       const x = p.x + (r() - 0.5) * a.spread * unit, y = p.y + (r() - 0.5) * a.spread * unit;
-      const s = scene.add.image(x, y, 'fx-glow').setTint(a.colors[Math.floor(r() * a.colors.length)]).setBlendMode(1).setScale(a.size * unit * 0.32).setAlpha(0.95);
+      const s = scene.add.image(x, y, 'fx-glow').setTintFill(a.colors[Math.floor(r() * a.colors.length)]).setBlendMode(1).setScale(a.size * unit * 0.32).setAlpha(0.95);
       box.add(s);
       const dy = a.mode === 'sobe' ? -(10 + r() * 14) * unit : a.mode === 'cai' ? (8 + r() * 10) * unit : a.mode === 'orbita' ? (r() - 0.5) * 10 * unit : (r() - 0.5) * 4 * unit;
       const dx = a.mode === 'pisca' ? (r() - 0.5) * 14 * unit : a.mode === 'orbita' ? (r() - 0.5) * 18 * unit : (r() - 0.5) * 6 * unit;
