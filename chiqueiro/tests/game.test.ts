@@ -553,21 +553,43 @@ test('guilda: fundar custa ouro, entrar, bônus por membro, liderança passa ao 
     return { w, me, err };
   };
   const a = mk('Lider', 'token-guilda-a-123456789'), b = mk('Membro', 'token-guilda-b-123456789');
-  a.w.msg({ type: 'guild.create', name: 'Torresmos' });
+  a.w.msg({ type: 'guild.create', name: 'Torresmos', tag: 'PORC' });
   assert.match(a.err(), /custa 500/);
   // o ouro vive em memória: sai (grava), muda no banco e entra de novo
   a.w.close(); b.w.close();
   db.raw.exec('UPDATE characters SET gold = 600');
   const a2 = mk('Lider', 'token-guilda-a-123456789'), b2 = mk('Membro', 'token-guilda-b-123456789');
-  a2.w.msg({ type: 'guild.create', name: 'Torresmos' });
+  a2.w.msg({ type: 'guild.create', name: 'Torresmos', tag: 'PORQUINHO' });
+  assert.match(a2.err(), /sigla/);
+  a2.w.msg({ type: 'guild.create', name: 'Torresmos', tag: 'porc' });
   assert.equal(a2.me().guild?.name, 'Torresmos');
+  assert.equal(a2.me().guild?.tag, 'PORC', 'sigla vira maiúscula');
   assert.equal(a2.me().gold, 100);
-  a2.w.msg({ type: 'guild.create', name: 'Outra' });
+  a2.w.msg({ type: 'guild.create', name: 'Outra', tag: 'OUTR' });
   assert.match(a2.err(), /já está numa guilda/);
   b2.w.msg({ type: 'guild.join', id: a2.me().guild!.id });
   assert.equal(b2.me().guild?.members.length, 2);
   assert.equal(b2.me().guild?.bonus, 0.02);
   assert.equal(a2.me().guild?.leader, true);
+  // chat da guilda chega para os dois e fica no histórico
+  b2.w.msg({ type: 'guild.chat', text: 'salve, guilda!' });
+  for (const x of [a2, b2]) assert.deepEqual(x.w.inbox.filter((m) => m.type === 'guild.msg').map((m) => (m as { text: string }).text), ['salve, guilda!']);
+  b2.w.msg({ type: 'guild.set', open: false });
+  assert.match(b2.err(), /Só o líder/);
+  // fechar a entrada: o novato manda pedido, o líder aceita; expulso perde o bônus
+  a2.w.msg({ type: 'guild.set', open: false });
+  const c3 = mk('Novato', 'token-guilda-c-123456789');
+  c3.w.msg({ type: 'guild.join', id: a2.me().guild!.id });
+  assert.equal(c3.me().guild, null, 'entrada fechada: ainda não entrou');
+  assert.equal(a2.me().guild?.requests.length, 1);
+  a2.w.msg({ type: 'guild.accept', id: a2.me().guild!.requests[0].id });
+  assert.equal(c3.me().guild?.members.length, 3);
+  assert.equal(c3.me().guild?.bonus, 0.03);
+  a2.w.msg({ type: 'guild.kick', id: c3.me().id });
+  assert.equal(c3.me().guild, null, 'expulso sai e perde o bônus');
+  assert.equal(a2.me().guild?.bonus, 0.02);
+  b2.w.msg({ type: 'guild.kick', id: a2.me().id });
+  assert.match(b2.err(), /Só o líder/);
   a2.w.msg({ type: 'guild.leave' });
   assert.equal(a2.me().guild, null);
   assert.equal(b2.me().guild?.leader, true, 'liderança passou para quem ficou');

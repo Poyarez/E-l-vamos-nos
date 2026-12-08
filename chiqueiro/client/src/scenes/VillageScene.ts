@@ -3,6 +3,8 @@
 import Phaser from 'phaser';
 import { REGIONS } from '../../../shared/world.ts';
 import { ITEMS } from '../../../shared/items.ts';
+/** Nome e nível, com a sigla da guilda embaixo. */
+const tagText = (name: string, level: number, tag?: string) => `${name} · Nv ${level}${tag ? `\n[${tag}]` : ''}`;
 const petTex = (id?: string) => (id ? ITEMS[id]?.pet : undefined);
 import type { PresenceView } from '../../../shared/protocol.ts';
 import { HOUSE_STAMPS, S, type Dir } from '../pack/assets.ts';
@@ -55,7 +57,7 @@ export class VillageScene extends Phaser.Scene {
     const p = net.players.find((x) => x.id === c.id);
     const start = p && p.y ? new Phaser.Math.Vector2(p.x, p.y) : new Phaser.Math.Vector2(23.5 * T, 18 * T);
     this.me = new Pig(this, start.x, start.y, { classId: c.classId, appearance: c.appearance });
-    this.myLabel = this.nameLabel(`${c.name} · Nv ${c.level}`, '#E9B95E');
+    this.myLabel = this.nameLabel(tagText(c.name, c.level, c.guild?.tag), '#E9B95E').setAlign('center');
     cam.startFollow(this.me, true, 0.1, 0.1);
     cam.fadeIn(400, 20, 27, 27);
     playMusic(this, 'music-village');
@@ -72,7 +74,7 @@ export class VillageScene extends Phaser.Scene {
     mute.addEventListener('click', () => { mute.textContent = toggleMute(this) ? '🔇' : '🔊'; });
 
     const onPresence = () => this.syncOthers(net.players);
-    const onChar = () => { this.myLabel.setText(`${net.character!.name} · Nv ${net.character!.level}`); this.me.setPet(petTex(net.character!.equipped.mascote)); this.me.setMount(ITEMS[net.character!.equipped.montaria ?? '']?.mount); };
+    const onChar = () => { this.myLabel.setText(tagText(net.character!.name, net.character!.level, net.character!.guild?.tag)); this.me.setPet(petTex(net.character!.equipped.mascote)); this.me.setMount(ITEMS[net.character!.equipped.montaria ?? '']?.mount); };
     onChar();
     const onHunt = (m: { hunt: unknown; reason?: string }) => {
       if (m.hunt) { closePanel(); cam.fadeOut(300, 20, 27, 27); cam.once('camerafadeoutcomplete', () => this.scene.start('hunt')); }
@@ -368,10 +370,10 @@ export class VillageScene extends Phaser.Scene {
       let o = this.others.get(p.id);
       if (!o) {
         const pig = new Pig(this, p.x, p.y, { classId: p.classId, appearance: p.appearance });
-        o = { pig, label: this.nameLabel(`${p.name} · Nv ${p.level}`, '#ffffff') };
+        o = { pig, label: this.nameLabel(tagText(p.name, p.level, p.tag), '#ffffff').setAlign('center') };
         this.others.set(p.id, o);
       }
-      o.label.setText(`${p.name} · Nv ${p.level}`);
+      o.label.setText(tagText(p.name, p.level, p.tag));
       o.pig.setPet(p.pet); o.pig.setMount(p.mount);
       const pig = o.pig;
       const dx = p.x - pig.x, dy = p.y - pig.y;

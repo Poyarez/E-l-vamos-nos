@@ -6,8 +6,8 @@ import type { Slot } from './items.ts';
 
 export interface Appearance { skin: number; eyes: number }
 
-export interface GuildListed { id: number; name: string; members: number; max: number }
-export interface GuildView { id: number; name: string; leader: boolean; bonus: number; members: { id: number; name: string; classId: ClassId; level: number; online: boolean }[] }
+export interface GuildListed { id: number; name: string; tag: string; open: boolean; members: number; max: number }
+export interface GuildView { id: number; name: string; tag: string; open: boolean; leader: boolean; bonus: number; /** pedidos de entrada (só o líder vê) */ requests: { id: number; name: string; level: number }[]; members: { id: number; name: string; classId: ClassId; level: number; online: boolean }[] }
 export interface InventoryItem { id: number; itemId: string; qty: number; equipped: boolean; /** aprimoramento +0 a +5 */ plus: number }
 
 export interface CharacterView {
@@ -47,7 +47,7 @@ export interface CharacterView {
 export interface PlatformStatus { platform: 'twitch' | 'kick' | 'manual' | 'dev'; status: 'online' | 'offline' | 'unknown'; checkedAt: number | null; error?: string }
 export interface GateView { active: boolean; platforms: PlatformStatus[]; /** fim do evento de XP em dobro */ boostUntil?: number | null }
 
-export interface PresenceView { id: number; name: string; classId: ClassId; appearance: Appearance; level: number; x: number; y: number; scene: 'vila' | 'caca'; /** textura do mascote */ pet?: string; /** textura da montaria */ mount?: string }
+export interface PresenceView { id: number; name: string; classId: ClassId; appearance: Appearance; level: number; x: number; y: number; scene: 'vila' | 'caca'; /** textura do mascote */ pet?: string; /** textura da montaria */ mount?: string; /** sigla da guilda */ tag?: string }
 
 export interface HuntView {
   regionId: string;
@@ -81,7 +81,12 @@ export type ClientMsg =
   | { type: 'party.accept' }
   | { type: 'party.leave' }
   | { type: 'guild.list' }
-  | { type: 'guild.create'; name: string }
+  | { type: 'guild.create'; name: string; tag: string }
+  | { type: 'guild.set'; open: boolean }
+  | { type: 'guild.kick'; id: number }
+  | { type: 'guild.accept'; id: number }
+  | { type: 'guild.reject'; id: number }
+  | { type: 'guild.chat'; text: string }
   | { type: 'guild.join'; id: number }
   | { type: 'guild.leave' }
   | { type: 'raid.history' }
@@ -112,6 +117,8 @@ export type ServerMsg =
   | { type: 'login.account'; platform: string; user: string }
   | { type: 'auctions'; list: AuctionView[] }
   | { type: 'guilds'; list: GuildListed[] }
+  | { type: 'guild.msg'; from: string; text: string; at: number }
+  | { type: 'guild.history'; list: { from: string; text: string; at: number }[] }
   | { type: 'party.invited'; from: string }
   | { type: 'raid'; raid: RaidView | null }
   | { type: 'raid.history'; list: RaidRecord[] }

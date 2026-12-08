@@ -86,6 +86,8 @@ const MIGRATIONS = [
      created_at TEXT NOT NULL DEFAULT (datetime('now'))
    );
    ALTER TABLE characters ADD COLUMN guild_id INTEGER;`,
+  `ALTER TABLE guilds ADD COLUMN tag TEXT NOT NULL DEFAULT '';
+   ALTER TABLE guilds ADD COLUMN open INTEGER NOT NULL DEFAULT 1;`,
 ];
 
 export type Db = ReturnType<typeof openDb>;
@@ -106,10 +108,11 @@ export function openDb(path: string) {
     byIdentity: db.prepare('SELECT * FROM characters WHERE platform = ? AND platform_user_id = ?'),
     byId: db.prepare('SELECT * FROM characters WHERE id = ?'),
     search: db.prepare("SELECT * FROM characters WHERE name_key LIKE ? ESCAPE '\\' ORDER BY level DESC LIMIT 10"),
-    gList: db.prepare('SELECT g.id, g.name, g.leader_id, (SELECT COUNT(*) FROM characters c WHERE c.guild_id = g.id) AS members FROM guilds g ORDER BY members DESC, g.id LIMIT 30'),
+    gList: db.prepare('SELECT g.id, g.name, g.tag, g.open, g.leader_id, (SELECT COUNT(*) FROM characters c WHERE c.guild_id = g.id AND c.banned = 0) AS members FROM guilds g ORDER BY members DESC, g.id LIMIT 30'),
     gGet: db.prepare('SELECT * FROM guilds WHERE id = ?'),
-    gMembers: db.prepare('SELECT id, name, class_id, level FROM characters WHERE guild_id = ? ORDER BY level DESC, id'),
-    gAdd: db.prepare('INSERT INTO guilds (name, name_key, leader_id) VALUES (?, ?, ?)'),
+    gMembers: db.prepare('SELECT id, name, class_id, level FROM characters WHERE guild_id = ? AND banned = 0 ORDER BY level DESC, id'),
+    gAdd: db.prepare('INSERT INTO guilds (name, name_key, tag, leader_id) VALUES (?, ?, ?, ?)'),
+    gOpen: db.prepare('UPDATE guilds SET open = ? WHERE id = ?'),
     gDel: db.prepare('DELETE FROM guilds WHERE id = ?'),
     gLeader: db.prepare('UPDATE guilds SET leader_id = ? WHERE id = ?'),
     gSet: db.prepare('UPDATE characters SET guild_id = ? WHERE id = ?'),
@@ -181,11 +184,12 @@ export function openDb(path: string) {
     findById: (id: number) => q.byId.get(id) as CharacterRow | undefined,
     /** Painel do streamer: busca por parte do nome. */
     searchByName: (part: string) => q.search.all(`%${part.toLowerCase().replace(/[\\%_]/g, (m) => '\\' + m)}%`) as unknown as CharacterRow[],
-    guilds: () => q.gList.all() as unknown as { id: number; name: string; leader_id: number; members: number }[],
-    guild: (id: number) => q.gGet.get(id) as unknown as { id: number; name: string; leader_id: number } | undefined,
+    guilds: () => q.gList.all() as unknown as { id: number; name: string; tag: string; open: number; leader_id: number; members: number }[],
+    setGuildOpen: (id: number, open: boolean) => q.gOpen.run(open ? 1 : 0, id),
+    guild: (id: number) => q.gGet.get(id) as unknown as { id: number; name: string; tag: string; open: number; leader_id: number } | undefined,
     guildMembers: (id: number) => q.gMembers.all(id) as unknown as { id: number; name: string; class_id: ClassId; level: number }[],
     guildTaken: (name: string) => !!q.gTaken.get(name.toLowerCase()),
-    createGuild: (name: string, leader: number) => { const id = Number(q.gAdd.run(name, name.toLowerCase(), leader).lastInsertRowid); q.gSet.run(id, leader); return id; },
+    createGuild: (name: string, tag: string, leader: number) => { const id = Number(q.gAdd.run(name, name.toLowerCase(), tag, leader).lastInsertRowid); q.gSet.run(id, leader); return id; },
     setGuild: (charId: number, guildId: number | null) => q.gSet.run(guildId, charId),
     deleteGuild: (id: number) => q.gDel.run(id),
     setGuildLeader: (id: number, leader: number) => q.gLeader.run(leader, id),

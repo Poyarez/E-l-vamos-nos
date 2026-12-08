@@ -308,39 +308,67 @@ export function shopPanel(npcHtml: string) {
 
 // ---------- grupo ----------
 /** Grupo de até 5: caçar na mesma região dá +15% de XP e ouro por companheiro; no Chefe da Live, +25%. */
+/** Chat da guilda: guardado fora do painel para não perder mensagens com ele fechado. */
+let gchat: { from: string; text: string; at: number }[] = [];
+net.on('guild.history', (m: { list: typeof gchat }) => { gchat = m.list; });
+net.on('guild.msg', (m: { from: string; text: string; at: number }) => { gchat.push(m); if (gchat.length > 30) gchat.shift(); });
+
 export function communityPanel() {
   const body = panel('Guilda', '', 'Uma comunidade de até 20 porquinhos. Cada membro dá +1% de XP e ouro para todos, em qualquer região, sem precisar estar no mesmo grupo. Fundar custa 500 de ouro.');
-  let list: { id: number; name: string; members: number; max: number }[] = [];
+  let list: { id: number; name: string; tag: string; open: boolean; members: number; max: number }[] = [];
+  const chatHtml = () => gchat.map((m) => `<div class="gmsg"><b>${esc(m.from)}</b> ${esc(m.text)}</div>`).join('') || '<p class="hint">Ninguém falou ainda.</p>';
+  const drawChat = () => { const box = body.querySelector('.gchat'); if (box) { box.innerHTML = chatHtml(); box.scrollTop = box.scrollHeight; } };
   const draw = () => {
     const c = net.character;
     if (!c) return;
     const g = c.guild;
     if (g) {
-      body.innerHTML = `<h3>${esc(g.name)} <small>(${g.members.length}/20 · +${Math.round(g.bonus * 100)}% XP e ouro)</small></h3>
+      const mine = g.leader;
+      body.innerHTML = `<h3>[${esc(g.tag)}] ${esc(g.name)} <small>(${g.members.length}/20 · +${Math.round(g.bonus * 100)}% XP e ouro)</small></h3>
+        ${mine ? `<label class="hint"><input type="checkbox" data-open="1" ${g.open ? 'checked' : ''}> Entrada livre (desmarcado: quem quiser entrar manda um pedido e você aceita)</label>` : `<p class="hint">${g.open ? 'Entrada livre.' : 'Entrada só com aprovação do líder.'}</p>`}
+        ${mine && g.requests.length ? `<h3>Pedidos de entrada</h3><div class="inv">${g.requests.map((r) => `<div class="item"><span class="n">${esc(r.name)}</span><span class="d">nível ${r.level}</span>
+          <span class="row"><button class="btn green sm" data-acc="${r.id}">Aceitar</button><button class="btn paper sm" data-rej="${r.id}">Recusar</button></span></div>`).join('')}</div>` : ''}
         <div class="inv">${g.members.map((m) => `<div class="item"><span class="n">${m.id === c.id ? '⭐ ' : ''}${esc(m.name)}</span>
-          <span class="d">${esc(CLASS_BY_ID[m.classId].name)} · nível ${m.level}</span><span class="r">${m.online ? '🟢 online' : '⚫ fora'}</span></div>`).join('')}</div>
-        <button class="btn paper" data-leave="1">Sair da guilda</button>${g.leader ? '<p class="hint">Você é o líder. Se sair, a liderança passa para o membro de maior nível.</p>' : ''}`;
+          <span class="d">${esc(CLASS_BY_ID[m.classId].name)} · nível ${m.level}</span><span class="r">${m.online ? '🟢 online' : '⚫ fora'}</span>
+          ${mine && m.id !== c.id ? `<button class="btn paper sm" data-kick="${m.id}" data-n="${esc(m.name)}">Expulsar</button>` : ''}</div>`).join('')}</div>
+        <h3>Chat da guilda</h3><div class="gchat">${chatHtml()}</div>
+        <form class="sellform" data-chat="1"><input maxlength="120" placeholder="Fale com a guilda" style="flex:1"><button class="btn green sm">Enviar</button></form>
+        <button class="btn paper" data-leave="1">Sair da guilda</button>${mine ? '<p class="hint">Você é o líder. Se sair, a liderança passa para o membro de maior nível.</p>' : ''}`;
+      const box = body.querySelector('.gchat'); if (box) box.scrollTop = box.scrollHeight;
       return;
     }
     body.innerHTML = `<h3>Fundar uma guilda</h3>
-      <form class="sellform" data-new="1"><input maxlength="16" placeholder="Nome da guilda (3 a 16 letras)" required><button class="btn green sm" ${c.gold < 500 ? 'disabled' : ''}>Fundar · 🪙 500</button></form>
-      <h3>Guildas abertas</h3>${list.length ? `<div class="inv">${list.map((x) => `<div class="item"><span class="n">${esc(x.name)}</span><span class="d">${x.members}/${x.max} membros · +${x.members}%</span>
-        <button class="btn green sm" data-join="${x.id}" ${x.members >= x.max ? 'disabled' : ''}>Entrar</button></div>`).join('')}</div>` : '<p class="hint">Ainda não há guildas. Funde a primeira!</p>'}`;
+      <form class="sellform" data-new="1"><input data-k="name" maxlength="16" placeholder="Nome (3 a 16 letras)" required><input data-k="tag" maxlength="4" size="5" placeholder="Sigla" style="text-transform:uppercase" required>
+        <button class="btn green sm" ${c.gold < 500 ? 'disabled' : ''}>Fundar · 🪙 500</button></form>
+      <h3>Guildas</h3>${list.length ? `<div class="inv">${list.map((x) => `<div class="item"><span class="n">[${esc(x.tag)}] ${esc(x.name)}</span><span class="d">${x.members}/${x.max} membros · +${x.members}% · ${x.open ? 'entrada livre' : 'só com aprovação'}</span>
+        <button class="btn green sm" data-join="${x.id}" ${x.members >= x.max ? 'disabled' : ''}>${x.open ? 'Entrar' : 'Pedir para entrar'}</button></div>`).join('')}</div>` : '<p class="hint">Ainda não há guildas. Funde a primeira!</p>'}`;
   };
   body.addEventListener('click', (e) => {
-    const b = (e.target as HTMLElement).closest('button');
+    const t = e.target as HTMLElement, b = t.closest('button');
+    if (t instanceof HTMLInputElement && t.dataset.open) { net.send({ type: 'guild.set', open: t.checked }); return; }
     if (!b || b.disabled) return;
     if (b.dataset.join) net.send({ type: 'guild.join', id: Number(b.dataset.join) });
+    if (b.dataset.acc) net.send({ type: 'guild.accept', id: Number(b.dataset.acc) });
+    if (b.dataset.rej) net.send({ type: 'guild.reject', id: Number(b.dataset.rej) });
+    if (b.dataset.kick && confirm(`Expulsar ${b.dataset.n}? Ele perde o bônus da guilda.`)) net.send({ type: 'guild.kick', id: Number(b.dataset.kick) });
     if (b.dataset.leave && confirm('Sair da guilda?')) net.send({ type: 'guild.leave' });
   });
   body.addEventListener('submit', (e) => {
     e.preventDefault();
-    const name = (body.querySelector('[data-new] input') as HTMLInputElement).value;
-    net.send({ type: 'guild.create', name });
+    const f = e.target as HTMLFormElement;
+    if (f.dataset.chat) { const i = f.querySelector('input')!; if (i.value.trim()) net.send({ type: 'guild.chat', text: i.value }); i.value = ''; return; }
+    net.send({ type: 'guild.create', name: (f.querySelector('[data-k=name]') as HTMLInputElement).value, tag: (f.querySelector('[data-k=tag]') as HTMLInputElement).value });
   });
   const onList = (m: { list: typeof list }) => { list = m.list; if (body.isConnected && !net.character?.guild) draw(); };
-  const onChar = () => { if (body.isConnected) { net.send({ type: 'guild.list' }); draw(); } else { net.off('character', onChar); net.off('guilds', onList); } };
+  const onMsg = () => { if (body.isConnected) drawChat(); };
+  const onChar = () => {
+    if (!body.isConnected) { net.off('character', onChar); net.off('guilds', onList); net.off('guild.msg', onMsg); net.off('guild.history', onMsg); return; }
+    const typing = body.contains(document.activeElement) && document.activeElement instanceof HTMLInputElement && document.activeElement.type === 'text';
+    if (!typing) draw();
+  };
   net.on('guilds', onList);
+  net.on('guild.msg', onMsg);
+  net.on('guild.history', onMsg);
   net.on('character', onChar);
   net.send({ type: 'guild.list' });
   draw();

@@ -114,7 +114,7 @@
         avas.set(p.id, a);
       }
       a.p = p;
-      a.el.querySelector('.nome').textContent = p.name;
+      a.el.querySelector('.nome').textContent = (p.tag ? `[${p.tag}] ` : '') + p.name;
     }
     for (const [id, a] of avas) if (!seen.has(id)) { a.el.remove(); avas.delete(id); }
   }
