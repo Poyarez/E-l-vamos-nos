@@ -6,6 +6,8 @@ import type { Slot } from './items.ts';
 
 export interface Appearance { skin: number; eyes: number }
 
+export interface GuildListed { id: number; name: string; members: number; max: number }
+export interface GuildView { id: number; name: string; leader: boolean; bonus: number; members: { id: number; name: string; classId: ClassId; level: number; online: boolean }[] }
 export interface InventoryItem { id: number; itemId: string; qty: number; equipped: boolean; /** aprimoramento +0 a +5 */ plus: number }
 
 export interface CharacterView {
@@ -34,6 +36,8 @@ export interface CharacterView {
   chatCode: string;
   /** contas do chat ligadas, ex.: "twitch/fulano" */
   accounts: string[];
+  /** guilda (comunidade) a que você pertence, com os membros e o bônus de XP/ouro */
+  guild: GuildView | null;
   /** grupo atual (inclui você) */
   party: PartyMember[] | null;
   /** contadores das conquistas (abates e nível inclusos) e ids das feitas */
@@ -76,6 +80,10 @@ export type ClientMsg =
   | { type: 'party.invite'; id: number }
   | { type: 'party.accept' }
   | { type: 'party.leave' }
+  | { type: 'guild.list' }
+  | { type: 'guild.create'; name: string }
+  | { type: 'guild.join'; id: number }
+  | { type: 'guild.leave' }
   | { type: 'raid.history' }
   | { type: 'upgrade'; invId: number }
   | { type: 'auction.list' }
@@ -103,6 +111,7 @@ export type ServerMsg =
   | { type: 'login.code'; code: string }
   | { type: 'login.account'; platform: string; user: string }
   | { type: 'auctions'; list: AuctionView[] }
+  | { type: 'guilds'; list: GuildListed[] }
   | { type: 'party.invited'; from: string }
   | { type: 'raid'; raid: RaidView | null }
   | { type: 'raid.history'; list: RaidRecord[] }

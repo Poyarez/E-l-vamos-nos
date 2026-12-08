@@ -70,6 +70,7 @@ export function mountHud(opts: { menu: boolean }) {
       <button class="btn paper" data-a="inv">🎒 <span class="label">Inventário</span></button>
       <button class="btn paper" data-a="tal">🌳 <span class="label">Talentos</span></button>
       <button class="btn paper" data-a="auc">⚖️ <span class="label">Leilão</span></button>
+      <button class="btn paper" data-a="guild">🏰 <span class="label">Guilda</span></button>
       <button class="btn paper" data-a="party">👥 <span class="label">Grupo</span></button>
       <button class="btn paper" data-a="cred">📜 <span class="label">Créditos</span></button></div>`) : null;
   menu?.addEventListener('click', (e) => {
@@ -79,6 +80,7 @@ export function mountHud(opts: { menu: boolean }) {
     if (a === 'tal') talentsPanel();
     if (a === 'auc') auctionPanel();
     if (a === 'party') partyPanel();
+    if (a === 'guild') communityPanel();
     if (a === 'cred') void creditsPanel();
   });
   const render = () => { renderCard(card, net.character); renderGate(gate, net.gate, net.devGate); };
@@ -306,6 +308,44 @@ export function shopPanel(npcHtml: string) {
 
 // ---------- grupo ----------
 /** Grupo de até 5: caçar na mesma região dá +15% de XP e ouro por companheiro; no Chefe da Live, +25%. */
+export function communityPanel() {
+  const body = panel('Guilda', '', 'Uma comunidade de até 20 porquinhos. Cada membro dá +1% de XP e ouro para todos, em qualquer região, sem precisar estar no mesmo grupo. Fundar custa 500 de ouro.');
+  let list: { id: number; name: string; members: number; max: number }[] = [];
+  const draw = () => {
+    const c = net.character;
+    if (!c) return;
+    const g = c.guild;
+    if (g) {
+      body.innerHTML = `<h3>${esc(g.name)} <small>(${g.members.length}/20 · +${Math.round(g.bonus * 100)}% XP e ouro)</small></h3>
+        <div class="inv">${g.members.map((m) => `<div class="item"><span class="n">${m.id === c.id ? '⭐ ' : ''}${esc(m.name)}</span>
+          <span class="d">${esc(CLASS_BY_ID[m.classId].name)} · nível ${m.level}</span><span class="r">${m.online ? '🟢 online' : '⚫ fora'}</span></div>`).join('')}</div>
+        <button class="btn paper" data-leave="1">Sair da guilda</button>${g.leader ? '<p class="hint">Você é o líder. Se sair, a liderança passa para o membro de maior nível.</p>' : ''}`;
+      return;
+    }
+    body.innerHTML = `<h3>Fundar uma guilda</h3>
+      <form class="sellform" data-new="1"><input maxlength="16" placeholder="Nome da guilda (3 a 16 letras)" required><button class="btn green sm" ${c.gold < 500 ? 'disabled' : ''}>Fundar · 🪙 500</button></form>
+      <h3>Guildas abertas</h3>${list.length ? `<div class="inv">${list.map((x) => `<div class="item"><span class="n">${esc(x.name)}</span><span class="d">${x.members}/${x.max} membros · +${x.members}%</span>
+        <button class="btn green sm" data-join="${x.id}" ${x.members >= x.max ? 'disabled' : ''}>Entrar</button></div>`).join('')}</div>` : '<p class="hint">Ainda não há guildas. Funde a primeira!</p>'}`;
+  };
+  body.addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest('button');
+    if (!b || b.disabled) return;
+    if (b.dataset.join) net.send({ type: 'guild.join', id: Number(b.dataset.join) });
+    if (b.dataset.leave && confirm('Sair da guilda?')) net.send({ type: 'guild.leave' });
+  });
+  body.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const name = (body.querySelector('[data-new] input') as HTMLInputElement).value;
+    net.send({ type: 'guild.create', name });
+  });
+  const onList = (m: { list: typeof list }) => { list = m.list; if (body.isConnected && !net.character?.guild) draw(); };
+  const onChar = () => { if (body.isConnected) { net.send({ type: 'guild.list' }); draw(); } else { net.off('character', onChar); net.off('guilds', onList); } };
+  net.on('guilds', onList);
+  net.on('character', onChar);
+  net.send({ type: 'guild.list' });
+  draw();
+}
+
 export function partyPanel() {
   const body = panel('Grupo', '', 'Até 5 porquinhos. Caçando na mesma região, cada companheiro dá +15% de XP e ouro para todos. No Chefe da Live, quem luta em grupo ganha +25% na recompensa.');
   const draw = () => {

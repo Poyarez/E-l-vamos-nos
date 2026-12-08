@@ -7,7 +7,7 @@ import { upgradeCost } from '../shared/upgrade.ts';
 import { ITEMS } from '../shared/items.ts';
 import { LiveGate } from '../server/livegate.ts';
 import { seededRng } from '../shared/rules.ts';
-import type { ServerMsg } from '../shared/protocol.ts';
+import type { CharacterView, ServerMsg } from '../shared/protocol.ts';
 import type { WebSocket } from 'ws';
 
 /** WebSocket falso: guarda o que o servidor envia e permite simular mensagens. */
@@ -538,4 +538,39 @@ test('aprimorar: custa ouro, sobe +1, soma no atributo e vai junto no Leilão', 
   b.msg({ type: 'auction.cancel', id: ad.id });
   assert.equal(chr().inventory.find((i) => i.itemId === 'espada_sombria')?.plus, 1, 'volta com o +1');
   db.close();
+});
+
+test('guilda: fundar custa ouro, entrar, bônus por membro, liderança passa ao sair e a vazia some', async () => {
+  const db = openDb(':memory:');
+  const gate = new LiveGate([{ platform: 'twitch', check: async () => true }]);
+  await gate.poll();
+  const game = createGame({ db, gate, rng: seededRng(8), log: () => {} });
+  const mk = (name: string, tok: string) => {
+    const w = fakeWs(); game.connect(w.ws);
+    w.msg({ type: 'hello', token: tok }); w.msg({ type: 'create', name, classId: 'guerreiro', appearance: { skin: 0, eyes: 0 } });
+    const me = () => { const m = [...w.inbox].reverse().find((x) => x.type === 'character' || x.type === 'welcome') as { character: CharacterView }; return m.character; };
+    const err = () => (w.inbox.filter((m) => m.type === 'error').at(-1) as Extract<ServerMsg, { type: 'error' }>).message;
+    return { w, me, err };
+  };
+  const a = mk('Lider', 'token-guilda-a-123456789'), b = mk('Membro', 'token-guilda-b-123456789');
+  a.w.msg({ type: 'guild.create', name: 'Torresmos' });
+  assert.match(a.err(), /custa 500/);
+  // o ouro vive em memória: sai (grava), muda no banco e entra de novo
+  a.w.close(); b.w.close();
+  db.raw.exec('UPDATE characters SET gold = 600');
+  const a2 = mk('Lider', 'token-guilda-a-123456789'), b2 = mk('Membro', 'token-guilda-b-123456789');
+  a2.w.msg({ type: 'guild.create', name: 'Torresmos' });
+  assert.equal(a2.me().guild?.name, 'Torresmos');
+  assert.equal(a2.me().gold, 100);
+  a2.w.msg({ type: 'guild.create', name: 'Outra' });
+  assert.match(a2.err(), /já está numa guilda/);
+  b2.w.msg({ type: 'guild.join', id: a2.me().guild!.id });
+  assert.equal(b2.me().guild?.members.length, 2);
+  assert.equal(b2.me().guild?.bonus, 0.02);
+  assert.equal(a2.me().guild?.leader, true);
+  a2.w.msg({ type: 'guild.leave' });
+  assert.equal(a2.me().guild, null);
+  assert.equal(b2.me().guild?.leader, true, 'liderança passou para quem ficou');
+  b2.w.msg({ type: 'guild.leave' });
+  assert.equal(db.guilds().length, 0, 'guilda vazia some');
 });

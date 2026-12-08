@@ -15,7 +15,7 @@ import { ARMOR_NAME, canWear, GEAR_TIERS } from '../shared/gear.ts';
 import { newlyDone, type FeatStat, type Feats } from '../shared/achievements.ts';
 import { UPGRADE_CHANCE, UPGRADE_MAX, upgradeCost } from '../shared/upgrade.ts';
 import { gearDrop } from '../shared/hunt.ts';
-import type { Appearance, AuctionView, CharacterView, ClientMsg, HuntView, PartyMember, PresenceView, RaidView, ServerMsg } from '../shared/protocol.ts';
+import type { Appearance, AuctionView, CharacterView, ClientMsg, GuildView, HuntView, PartyMember, PresenceView, RaidView, ServerMsg } from '../shared/protocol.ts';
 import type { Db, CharacterRow } from './db.ts';
 
 export const AUCTION_MAX_LISTINGS = 10, AUCTION_MAX_PRICE = 1_000_000;
@@ -225,6 +225,7 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
       stats: s,
       talents: c.talents, professions: c.professions, talentPoints: talentPoints(r.level) - spentPoints(c.talents), skill: c.row.skill, activeSkill: skillOf(c), equipped, inventory: db.listInventory(r.id), quest: db.getQuest(r.id), chatCode: chatCode(r.id), accounts: db.accountsOf(r.id),
       feats: { stats: { ...c.feats.stats, kills: r.kills, level: r.level }, done: c.feats.done },
+      guild: guildView(c),
       party: partyOf.has(r.id) ? partyIds(r.id).map((id): PartyMember => { const m = chars.get(id)!; return { id, name: m.row.name, classId: m.row.class_id, level: m.row.level, region: m.hunt?.regionId ?? null }; }) : null,
     };
   }
@@ -272,6 +273,28 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
     duelAt.set(a.row.id, now()); duelAt.set(b.row.id, now());
     announce('level', `⚔️ ${w.row.name} venceu ${l.row.name} num duelo!`);
     return w;
+  }
+
+  // Guildas: comunidade de até 20, bônus de +1% de XP e ouro por membro (todos, mesmo fora do grupo).
+  const GUILD_MAX = 20, GUILD_COST = 500;
+  const guildBonus = (c: LiveChar) => (c.row.guild_id ? Math.min(GUILD_MAX, db.guildMembers(c.row.guild_id).length) * 0.01 : 0);
+  function guildView(c: LiveChar): GuildView | null {
+    const g = c.row.guild_id ? db.guild(c.row.guild_id) : undefined;
+    if (!g) return null;
+    const ms = db.guildMembers(g.id);
+    return { id: g.id, name: g.name, leader: g.leader_id === c.row.id, bonus: Math.min(GUILD_MAX, ms.length) * 0.01,
+      members: ms.map((m) => ({ id: m.id, name: m.name, classId: m.class_id, level: m.level, online: !!chars.get(m.id)?.sockets.size })) };
+  }
+  const guildRefresh = (gid: number) => { for (const m of db.guildMembers(gid)) { const x = chars.get(m.id); if (x) toChar(x, { type: 'character', character: view(x) }); } };
+  function leaveGuild(c: LiveChar) {
+    const gid = c.row.guild_id;
+    if (!gid) return;
+    db.setGuild(c.row.id, null); c.row.guild_id = null;
+    const rest = db.guildMembers(gid), g = db.guild(gid);
+    if (!rest.length) db.deleteGuild(gid);
+    else if (g?.leader_id === c.row.id) db.setGuildLeader(gid, rest[0].id); // passa a liderança para o de maior nível
+    guildRefresh(gid);
+    toChar(c, { type: 'character', character: view(c) });
   }
 
   function presence(): PresenceView[] {
@@ -394,6 +417,8 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
       if (MONSTERS[e.defId].boss) { announce('level', `${c.row.name} derrubou o ${MONSTERS[e.defId].name}!`); bump(c.row.id, 'bosses'); }
       const mates = partyIds(c.row.id).filter((id) => id !== c.row.id && chars.get(id)?.hunt?.regionId === c.hunt!.regionId).length;
       if (mates) { bump(c.row.id, 'party'); e.xp = Math.round(e.xp * (1 + PARTY_BONUS * mates)); e.gold = Math.round(e.gold * (1 + PARTY_BONUS * mates)); }
+      const gb = guildBonus(c);
+      if (gb) { e.xp = Math.round(e.xp * (1 + gb)); e.gold = Math.round(e.gold * (1 + gb)); }
       if (boostOn()) { e.xp *= 2; e.gold *= 2; } // muda o evento antes de enviar: o registro mostra o valor dobrado
       changed = true;
       const r = c.row;
@@ -510,6 +535,10 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
       case '!chefe': {
         const v = raidView(r.id);
         return v ? `👑 ${v.name}: ${Math.round((100 * v.hp) / v.maxHp)}% de vida · ${v.participants} lutando · meu dano ${v.myDmg}` : 'Nenhum chefe da live agora.';
+      }
+      case '!guilda': {
+        const g = guildView(c);
+        return g ? `Guilda ${g.name} · ${g.members.length} membros · +${Math.round(g.bonus * 100)}% XP e ouro` : 'Sem guilda. Funde ou entre numa pelo botão 🏰 Guilda.';
       }
       case '!grupo': {
         const p = partyIds(r.id);
@@ -828,6 +857,31 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
       }
       case 'party.leave':
         return leaveParty(c.row.id);
+      case 'guild.list':
+        return send(ws, { type: 'guilds', list: db.guilds().map((g) => ({ id: g.id, name: g.name, members: g.members, max: GUILD_MAX })) });
+      case 'guild.create': {
+        if (c.row.guild_id) return fail(ws, 'Você já está numa guilda. Saia dela primeiro.');
+        const err = validateName(msg.name);
+        if (err) return fail(ws, err.replace('O nome', 'O nome da guilda'));
+        const name = msg.name.trim();
+        if (db.guildTaken(name)) return fail(ws, 'Já existe uma guilda com esse nome.');
+        if (c.row.gold < GUILD_COST) return fail(ws, `Fundar uma guilda custa ${GUILD_COST} de ouro.`);
+        c.row.gold -= GUILD_COST; persist(c);
+        c.row.guild_id = db.createGuild(name, c.row.id);
+        announce('join', `${c.row.name} fundou a guilda ${name}!`);
+        return toChar(c, { type: 'character', character: view(c) });
+      }
+      case 'guild.join': {
+        if (c.row.guild_id) return fail(ws, 'Você já está numa guilda.');
+        const g = db.guild(msg.id);
+        if (!g) return fail(ws, 'Essa guilda não existe mais.');
+        if (db.guildMembers(g.id).length >= GUILD_MAX) return fail(ws, `Guilda cheia (${GUILD_MAX}).`);
+        db.setGuild(c.row.id, g.id); c.row.guild_id = g.id;
+        guildRefresh(g.id);
+        return send(ws, { type: 'notice', text: `Você entrou na guilda ${g.name}!` });
+      }
+      case 'guild.leave':
+        return leaveGuild(c);
       case 'raid.history':
         return send(ws, { type: 'raid.history', list: db.raidHistory(10) });
       case 'upgrade': {

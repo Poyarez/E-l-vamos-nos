@@ -14,6 +14,7 @@ export interface CharacterRow {
   /** JSON Feats (contadores e conquistas feitas) */ feats: string;
   /** 1 = banido pelo streamer */ banned: number;
   created_at: string;
+  guild_id: number | null;
 }
 
 const MIGRATIONS = [
@@ -77,6 +78,14 @@ const MIGRATIONS = [
   `ALTER TABLE inventory ADD COLUMN plus INTEGER NOT NULL DEFAULT 0;
    ALTER TABLE auctions ADD COLUMN plus INTEGER NOT NULL DEFAULT 0;`,
   `ALTER TABLE characters ADD COLUMN banned INTEGER NOT NULL DEFAULT 0;`,
+  `CREATE TABLE guilds (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     name TEXT NOT NULL,
+     name_key TEXT NOT NULL UNIQUE,
+     leader_id INTEGER NOT NULL,
+     created_at TEXT NOT NULL DEFAULT (datetime('now'))
+   );
+   ALTER TABLE characters ADD COLUMN guild_id INTEGER;`,
 ];
 
 export type Db = ReturnType<typeof openDb>;
@@ -97,6 +106,14 @@ export function openDb(path: string) {
     byIdentity: db.prepare('SELECT * FROM characters WHERE platform = ? AND platform_user_id = ?'),
     byId: db.prepare('SELECT * FROM characters WHERE id = ?'),
     search: db.prepare("SELECT * FROM characters WHERE name_key LIKE ? ESCAPE '\\' ORDER BY level DESC LIMIT 10"),
+    gList: db.prepare('SELECT g.id, g.name, g.leader_id, (SELECT COUNT(*) FROM characters c WHERE c.guild_id = g.id) AS members FROM guilds g ORDER BY members DESC, g.id LIMIT 30'),
+    gGet: db.prepare('SELECT * FROM guilds WHERE id = ?'),
+    gMembers: db.prepare('SELECT id, name, class_id, level FROM characters WHERE guild_id = ? ORDER BY level DESC, id'),
+    gAdd: db.prepare('INSERT INTO guilds (name, name_key, leader_id) VALUES (?, ?, ?)'),
+    gDel: db.prepare('DELETE FROM guilds WHERE id = ?'),
+    gLeader: db.prepare('UPDATE guilds SET leader_id = ? WHERE id = ?'),
+    gSet: db.prepare('UPDATE characters SET guild_id = ? WHERE id = ?'),
+    gTaken: db.prepare('SELECT 1 FROM guilds WHERE name_key = ?'),
     setBanned: db.prepare('UPDATE characters SET banned = ? WHERE id = ?'),
     saveTalents: db.prepare('UPDATE characters SET talents = ?, skill = ? WHERE id = ?'),
     saveProfessions: db.prepare('UPDATE characters SET professions = ? WHERE id = ?'),
@@ -164,6 +181,14 @@ export function openDb(path: string) {
     findById: (id: number) => q.byId.get(id) as CharacterRow | undefined,
     /** Painel do streamer: busca por parte do nome. */
     searchByName: (part: string) => q.search.all(`%${part.toLowerCase().replace(/[\\%_]/g, (m) => '\\' + m)}%`) as unknown as CharacterRow[],
+    guilds: () => q.gList.all() as unknown as { id: number; name: string; leader_id: number; members: number }[],
+    guild: (id: number) => q.gGet.get(id) as unknown as { id: number; name: string; leader_id: number } | undefined,
+    guildMembers: (id: number) => q.gMembers.all(id) as unknown as { id: number; name: string; class_id: ClassId; level: number }[],
+    guildTaken: (name: string) => !!q.gTaken.get(name.toLowerCase()),
+    createGuild: (name: string, leader: number) => { const id = Number(q.gAdd.run(name, name.toLowerCase(), leader).lastInsertRowid); q.gSet.run(id, leader); return id; },
+    setGuild: (charId: number, guildId: number | null) => q.gSet.run(guildId, charId),
+    deleteGuild: (id: number) => q.gDel.run(id),
+    setGuildLeader: (id: number, leader: number) => q.gLeader.run(leader, id),
     setBanned: (id: number, on: boolean) => q.setBanned.run(on ? 1 : 0, id),
     /** Contas de chat ligadas ao porquinho, como "twitch/fulano". */
     accountsOf: (id: number) => (q.accounts.all(String(id)) as { key: string }[]).map((r) => r.key.slice(5).replace(':', '/')),
