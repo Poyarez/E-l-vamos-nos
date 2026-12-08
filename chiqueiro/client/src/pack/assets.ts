@@ -265,6 +265,11 @@ export function weaponArtKey(scene: Phaser.Scene, id: string, art: WeaponArt): s
     rect(cx - 1, 2, 2, 1, M);
   }
   outline();
+  if (art.deco !== 'nenhum') { // halo do elemento colado ao desenho (fogo, gelo, raio...)
+    const halo: [number, number][] = [];
+    for (let Y = 0; Y < H; Y++) for (let X = 0; X < W; X++) if (!has(X, Y) && (has(X - 1, Y) || has(X + 1, Y) || has(X, Y - 1) || has(X, Y + 1))) halo.push([X, Y]);
+    x.globalAlpha = 0.4; for (const [X, Y] of halo) px(X, Y, A); x.globalAlpha = 1;
+  }
   // efeito em volta da arma
   const ys: number[] = []; for (let Y = 0; Y < H; Y++) if ([...Array(W).keys()].some((X) => has(X, Y))) ys.push(Y);
   const top = ys[0] ?? 2, mid = Math.round(((ys[0] ?? 2) + (ys.at(-1) ?? 28)) / 2);
@@ -277,7 +282,7 @@ export function weaponArtKey(scene: Phaser.Scene, id: string, art: WeaponArt): s
     case 'veneno': for (let i = 0; i < 4; i++) { px(cx + 3, mid + i * 3, A); px(cx + 3, mid + i * 3 + 1, AD); } break;
     case 'folhas': for (const [dx, dy] of [[-3, 0], [3, -5], [-3, 7], [4, 6]]) { px(cx + dx, mid + dy, A); px(cx + dx + 1, mid + dy - 1, AD); } break;
     case 'espinhos': for (let Y = mid - 4; Y <= mid + 4; Y += 4) { px(cx - 5, Y, A); px(cx + 5, Y, A); } break;
-    case 'dourado': for (let Y = 0; Y < H; Y++) for (let X = 0; X < W; X++) if (has(X, Y) && x.getImageData(X, Y, 1, 1).data[0] === 26 && Math.random() < 0) px(X, Y, A); break;
+    case 'dourado': for (let Y = 0; Y < H; Y++) for (let X = 0; X < W; X++) if (has(X, Y) && x.getImageData(X, Y, 1, 1).data[0] === 26 && (X * 7 + Y * 3) % 11 === 0) px(X, Y, '#fff6c0'); break; // brilho dourado
     case 'gema': px(cx, 21, A); px(cx + 1, 21, A); break;
     default: break;
   }

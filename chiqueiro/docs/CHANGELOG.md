@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.32.0 — 2026-12-08
+
+- **Peitoral com emblema por estilo:** cruz de escudo (Bastião), presas (Fúria), gema brilhante (Arcano) e X de tiras (Ágil).
+- **Armas com halo do elemento:** um brilho translúcido da cor do efeito contorna a arma (fogo, gelo, raio, veneno...), e armas douradas ganham faíscas. Vale também para os PNGs da overlay.
+
 ## 0.31.0 — 2026-12-08
 
 - **Arma segue a mão de verdade:** o script das armaduras grava a posição da mão em cada quadro (`cf/hands.json`) e a arma é presa nela, em vez de flutuar. Golpes (arco da espada, machado, estocada, cajado, arco e flecha) partem da mão e voltam a ela.

@@ -172,6 +172,17 @@ def paint(fr, part, mat, idx, vi):
             for dy in (-2, -1):
                 if 0 <= y0 + dy and 0 <= sx < 64: out[y0 + dy, sx] = OUTLINE + (255,); 
             if 0 <= sx < 64 and y0 >= 2: out[y0 - 1, sx] = A + (255,)
+    if part == 'c' and vi == 0 and idx >= STYLE0 and y1 - y0 > 7:  # emblema do estilo no peito
+        ey = y0 + 3
+        EM = {0: [(0,-1),(0,0),(0,1),(1,0),(2,0),(-1,0)],  # Bastião: cruz de escudo
+              1: [(0,-1),(0,1),(1,-1),(1,1),(2,0),(1,0)],  # Fúria: presas
+              2: [(-1,0),(0,-1),(0,0),(0,1),(1,0),(2,0)],  # Arcano: gema
+              3: [(0,-1),(0,1),(1,0),(2,-1),(2,1)]}        # Ágil: X
+        for dy, dx in EM[idx - STYLE0]:
+            yy, xx = ey + dy, cx + dx
+            if a[yy, xx] and 0 <= xx < 64:
+                out[yy, xx] = (L if (dx + dy) % 2 else A) + (255,)
+        if idx - STYLE0 == 2: out[ey, cx] = (255, 255, 255, 255)
     if part == 'c' and y1 - y0 > 5:  # cinto com fivela
         for x in range(x0 + 1, x1):
             if a[y1 - 2, x]: out[y1 - 2, x] = (70, 44, 28, 255)
