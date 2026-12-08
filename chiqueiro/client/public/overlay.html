@@ -115,7 +115,11 @@
         avas.set(p.id, a);
       }
       a.p = p;
-      a.el.querySelector('.nome').textContent = (p.tag ? `[${p.tag}] ` : '') + p.name;
+      const hat = { coroa: '👑', cartola: '🎩', festa: '🎉' }[p.outfit && p.outfit.hat] || (p.outfit ? '👘' : '');
+      a.el.querySelector('.nome').textContent = hat + (p.mount ? '🐎' : '') + (p.tag ? `[${p.tag}] ` : '') + p.name;
+      // Cosmético de pelagem: brilho na cor; traje de placas: brilho de aço
+      const glow = p.tint != null ? '#' + p.tint.toString(16).padStart(6, '0') : p.outfit && p.outfit.style === 'placas' ? '#b8c4d0' : '';
+      a.el.querySelector('.spr').style.filter = glow ? `drop-shadow(0 0 4px ${glow})` : '';
     }
     for (const [id, a] of avas) if (!seen.has(id)) { a.el.remove(); avas.delete(id); }
   }
