@@ -39,6 +39,8 @@ const CF: Rig = {
 };
 export let rig: Rig = LPC;
 let sheetDir = '../lpc';
+let gearKeys: string[] = [];
+/** Ferramentas do pacote (ícones 16x16 em fila) e camadas de armadura: só existem se foram geradas. */
 
 export const SKIN_NAMES = ['Rosado', 'Dourado', 'Caramelo', 'Malhado', 'Javali', 'Carvão'];
 export let SKIN_COLORS = ['#F9D5BA', '#FDD082', '#D38B59', '#BA8454', '#AE6B3F', '#9C663E'];
@@ -50,6 +52,7 @@ export async function detectCuteFantasy() {
     if (!r.ok || !(await r.json()).sheets) return;
   } catch { return; }
   rig = CF; sheetDir = '../cf';
+  try { const g = await fetch('cf/gear.json'); if (g.ok) gearKeys = await g.json(); } catch { /* sem armaduras do pacote */ }
   SKIN_COLORS = ['#FAB8C4', '#F8CC70', '#DC965C', '#FAF0E2', '#966442', '#6E6678'];
 }
 /** Retrato do porquinho (quadro parado, de frente) como imagem, para os painéis em HTML. */
@@ -75,6 +78,8 @@ export function preloadPack(scene: Phaser.Scene) {
   const dir = sheetDir, fr = { frameWidth: rig.frame, frameHeight: rig.frame };
   for (const c of CLASSES) for (let s = 0; s < SKIN_NAMES.length; s++) L.spritesheet(charKey(c.id, s), `${dir}/${c.id}_${s}.png`, fr);
   for (const n of NPC_IDS) L.spritesheet(charKey(n), `${dir}/${n}.png`, fr);
+  for (const g of gearKeys) L.spritesheet(`gear-${g}`, `${dir}/gear/${g}.png`, fr);
+  if (gearKeys.length) L.spritesheet('cf-tools', `${dir}/tools.png`, { frameWidth: 16, frameHeight: 16 });
   L.spritesheet('floor', 'tiles/floor.png', { frameWidth: 16, frameHeight: 16 });
   L.spritesheet('nature', 'tiles/nature.png', { frameWidth: 16, frameHeight: 16 });
   L.image('house', 'tiles/house.png');
@@ -97,6 +102,8 @@ export function preloadPack(scene: Phaser.Scene) {
   }
   for (const [k, [w, h]] of Object.entries(FX)) L.spritesheet(`fx-${k}`, `fx/${k}.png`, { frameWidth: w, frameHeight: h });
   L.image('fx-arrow', 'fx/arrow.png');
+  for (const g of gearKeys) scene.textures.get(`gear-${g}`).setFilter(Phaser.Textures.FilterMode.NEAREST);
+  if (gearKeys.length) scene.textures.get('cf-tools').setFilter(Phaser.Textures.FilterMode.NEAREST);
   for (const w of ['potion', 'coin']) L.image(`it-${w}`, `items/${w}.png`);
   L.audio('music-village', 'audio/village.ogg');
   L.audio('music-forest', 'audio/forest.ogg');

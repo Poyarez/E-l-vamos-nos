@@ -204,3 +204,11 @@ test('equipamento: 16 espaços (com mascote, montaria, cosmético e traje), tipo
   assert.ok(mine > plate * 2, `${mine} tecido x ${plate} placa`);
   assert.equal(gearDrop({ regionId: 'vulcao_brasa', classId: 'mago' }, 0, rng), null);
 });
+
+test('cada armadura de peito tem peça própria no corpo (material x tier não se repetem)', async () => {
+  const { gearLayers } = await import('../shared/gearlook.ts');
+  const seen = new Set<string>();
+  for (const mat of ['tecido', 'couro', 'malha', 'placa']) for (let t = 0; t < 6; t++) seen.add(gearLayers({ peito: `eq_${t}_${mat}_peito` })[0]);
+  assert.equal(seen.size, 24);
+  assert.deepEqual(gearLayers({ arma: 'x' }), []);
+});

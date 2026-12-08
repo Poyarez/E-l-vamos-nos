@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.20.0 — 2026-12-08
+
+- **Armaduras e armas com visual do pacote Cute Fantasy (Kenmi):** peito, pernas e pés equipados agora aparecem no corpo do porquinho, como camadas desenhadas pelo pacote que você comprou (Farmer, Lumberjack, Royal e Plate, cada um em várias cores). Material x tier dá uma peça diferente (24 peitos e 24 calças diferentes, 6 sapatos), e as armaduras especiais (Colete de Sapo, Cota de Cristal, Couraça do Demônio…) têm a sua. A arma na mão usa os desenhos do pacote: espada, machado, picareta, martelo, arco, lança, bastão e tocha, escolhidos pelo nome da arma. Todo mundo vê na vila.
+- Como gerar (as imagens do pacote não vão para o GitHub, é licença sem redistribuição): `python3 tools/build_cf_pigs.py && python3 tools/build_cf_gear.py` e depois `npm run build`. Sem as folhas, o jogo cai no desenho simples de antes.
+- Limites: o pacote só tem 8 formas de arma e não tem camadas para capacete, ombros, luvas, cinto nem capa, então esses espaços ainda não aparecem no corpo; as 25 armas dividem as 8 formas (mais de uma arma por forma).
+
 ## 0.19.0 — 2026-12-08
 
 - **Arma visível no porquinho:** a arma equipada aparece na mão dele na vila (todo mundo vê) e na caçada. O desenho vem do nome da arma (espada, cajado, machado ou arco) e a gema tem a cor da raridade. Some quando o porquinho está de costas. Ainda não: armadura de peito/elmo/botas desenhados no corpo (os desenhos atuais não têm camadas de roupa de combate).

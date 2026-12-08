@@ -1,6 +1,7 @@
 // Caçada no Bosque dos Lodos. O servidor simula; esta cena só anima os eventos recebidos, em ordem.
 import Phaser from 'phaser';
 import { CLASS_BY_ID, type SkillKind } from '../../../shared/classes.ts';
+import { gearLayers } from '../../../shared/gearlook.ts';
 import { ITEMS, RARITY, weaponLook } from '../../../shared/items.ts';
 import { ELITES, type EliteId, type HuntEvent } from '../../../shared/hunt.ts';
 import { MONSTERS, REGION_BY_ID } from '../../../shared/world.ts';
@@ -78,6 +79,7 @@ export class HuntScene extends Phaser.Scene {
     this.hero.setTint(ITEMS[c.equipped.cosmetico ?? '']?.tint);
     this.hero.setOutfit(ITEMS[c.equipped.traje ?? '']?.outfit);
     this.hero.setWeapon(weaponLook(c.equipped.arma));
+    this.hero.setGear(gearLayers(c.equipped));
     this.add.text(330, GROUND - this.hero.tall - 18, c.guild ? `${c.name}\n[${c.guild.tag}]` : c.name, { fontFamily: 'Pixelify Sans', fontStyle: '700', fontSize: '20px', color: '#E9B95E', stroke: '#211B2A', strokeThickness: 6, align: 'center' }).setOrigin(0.5).setResolution(2).setDepth(950);
     this.cameras.main.fadeIn(400, 33, 27, 42);
 

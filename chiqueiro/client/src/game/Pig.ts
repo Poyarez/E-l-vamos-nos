@@ -70,14 +70,42 @@ export class Pig extends Phaser.GameObjects.Container {
     }
   }
 
+  private gear: Phaser.GameObjects.Sprite[] = [];
+  private gearId = '';
+  private gearSync = false;
+  /** Armadura do pacote: uma camada por peça (pés, pernas, peito), com o mesmo quadro do corpo. */
+  setGear(keys?: string[]) {
+    const id = (keys ?? []).join(',');
+    if (id === this.gearId) return;
+    this.gearId = id; this.gear.forEach((g) => g.destroy()); this.gear = [];
+    for (const k of keys ?? []) {
+      if (!this.scene.textures.exists(`gear-${k}`)) continue;
+      const s = this.scene.add.sprite(this.sprite.x, this.sprite.y, `gear-${k}`).setOrigin(this.sprite.originX, this.sprite.originY);
+      this.addAt(s, this.getIndex(this.sprite) + 1 + this.gear.length);
+      this.gear.push(s);
+    }
+    if (this.gear.length && !this.gearSync) {
+      this.gearSync = true;
+      this.scene.events.on('postupdate', this.syncGear, this);
+      this.once('destroy', () => this.scene?.events.off('postupdate', this.syncGear, this));
+    }
+    this.syncGear();
+  }
+  private syncGear() {
+    const f = this.sprite.frame.name;
+    for (const g of this.gear) g.setFrame(f).setPosition(this.sprite.x, this.sprite.y).setScale(this.sprite.scaleX, this.sprite.scaleY).setAngle(this.sprite.angle).setVisible(this.sprite.visible).setAlpha(this.sprite.alpha);
+  }
+
   private weapon?: Phaser.GameObjects.Image;
   /** Arma equipada na mão (só aparece de frente e de lado). */
-  setWeapon(w?: { shape: 'espada' | 'cajado' | 'machado' | 'arco'; gem: string }) {
-    const k = w && `${w.shape}${w.gem}`;
+  setWeapon(w?: { shape: 'espada' | 'cajado' | 'machado' | 'arco'; gem: string; icon: number }) {
+    const k = w && `${w.shape}${w.gem}${w.icon}`;
     if (this.weaponId === k) return;
     this.weaponId = k; this.weapon?.destroy(); this.weapon = undefined;
     if (!w) return;
-    this.weapon = this.scene.add.image(0, 0, weaponKey(this.scene, w.shape, w.gem)).setOrigin(0.5, 0.85).setScale(this.unit * 0.8);
+    const pack = this.scene.textures.exists('cf-tools');
+    this.weapon = (pack ? this.scene.add.image(0, 0, 'cf-tools', w.icon).setOrigin(0.5, 0.85).setScale(this.unit * 0.95)
+      : this.scene.add.image(0, 0, weaponKey(this.scene, w.shape, w.gem)).setOrigin(0.5, 0.85).setScale(this.unit * 0.8));
     this.add(this.weapon); this.weaponFace();
   }
   private weaponId?: string;
