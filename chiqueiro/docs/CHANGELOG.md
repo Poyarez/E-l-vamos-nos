@@ -2,6 +2,7 @@
 
 ## 0.16.0 — 2026-12-04
 
+- **Montarias** (15º espaço do Inventário, 🐎): o porquinho anda montado, na vila (todo mundo vê) e na caçada. Vaca Mansa (+4% ouro, 1.500 na Lavagem & Cia.) e Javali de Guerra (+5% XP e +1% crítico, raro dos Javalis da Guarda e do Rei Javali).
 - **Chefe e duelos na overlay:** quando o Chefe da Live aparece, ele surge no palco com barra de vida e quem está lutando contra ele corre até lá e ataca. Duelos pelo chat: `!duelo nome` desafia e o outro digita `!aceitar` (vale por 60 s, 60 s de descanso entre duelos); os dois se encontram no palco, trocam golpes com números de dano e um cai.
 - **Overlay estilo StreamAvatars:** os porquinhos de quem está no jogo (inclusive quem entrou só pelo chat com !entrar) andam numa faixa no rodapé da tela, com nome e mascote, e o que a pessoa digita no chat aparece num balão em cima dela. O ranking e o mural ficaram menores e foram para os cantos da direita, para não cobrir o jogo que o streamer está jogando. Opções: `ava`, `altura`, `palco=0`, `w=palco`.
 - **Overlay mais personalizável:** `&sem=raid,online,top` esconde partes, `&top=10` mostra até 10 no ranking, `&cor=ff66aa` troca a cor de destaque (além de `?w=`, posições e `zoom`, que já existiam).

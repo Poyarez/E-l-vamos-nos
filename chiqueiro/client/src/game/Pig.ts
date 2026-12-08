@@ -48,6 +48,19 @@ export class Pig extends Phaser.GameObjects.Container {
 
   get tall() { return rig.tall * this.unit; }
 
+  private mountSp?: Phaser.GameObjects.Sprite;
+  /** Montaria: o bicho fica embaixo e o porquinho sobe nele (a sombra e o balão acompanham). */
+  setMount(tex?: string) {
+    if (this.mountSp?.texture.key === tex) return;
+    this.mountSp?.destroy(); this.mountSp = undefined;
+    const lift = tex ? this.unit * 7 : 0;
+    this.sprite.y = -lift;
+    if (!tex || !this.scene.textures.exists(tex)) { this.sprite.y = 0; return; }
+    const anim = tex.startsWith('mon-') ? `${tex}:idle` : tex;
+    this.mountSp = this.scene.add.sprite(0, 0, tex).setOrigin(0.5, 1).setScale(S * this.size * 1.1).play(anim);
+    this.addAt(this.mountSp, 1);
+  }
+
   private pet?: Phaser.GameObjects.Sprite;
   /** Mascote: bichinho ao lado do porquinho (textura de 16 px). */
   setPet(tex?: string) {

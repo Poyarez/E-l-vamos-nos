@@ -182,13 +182,13 @@ test('profissões: curva de nível e toda receita tem profissão', async () => {
   assert.ok(per.ferraria > 10 && per.joalheria > 10 && per.alquimia >= 3 && per.couraria > 10 && per.alfaiataria > 10, JSON.stringify(per));
 });
 
-test('equipamento: 14 espaços (com mascote), tipos de armadura por classe e saque da região', async () => {
+test('equipamento: 15 espaços (com mascote e montaria), tipos de armadura por classe e saque da região', async () => {
   const { GEAR_BY_TIER, canWear, CLASS_ARMOR } = await import('../shared/gear.ts');
   const { gearDrop } = await import('../shared/hunt.ts');
   const { ITEMS, SLOTS, slotOf, RECIPES } = await import('../shared/items.ts');
-  assert.equal(SLOTS.length, 14);
+  assert.equal(SLOTS.length, 15);
   assert.equal(slotOf(ITEMS.elmo_presas), 'cabeca');
-  for (const i of Object.values(ITEMS).filter((x) => slotOf(x) === 'mascote')) assert.ok(i.pet?.match(/^(an|mon)-/), `${i.id} sem sprite`);
+  for (const i of Object.values(ITEMS).filter((x) => slotOf(x) === 'mascote' || slotOf(x) === 'montaria')) assert.ok((i.pet ?? i.mount)?.match(/^(an|mon)-/), `${i.id} sem sprite`);
   assert.equal(slotOf(ITEMS.armadura_sombria), 'peito');
   for (const s of SLOTS) assert.ok(Object.values(ITEMS).some((i) => slotOf(i) === s), `ninguém vai em ${s}`);
   assert.ok(canWear('guerreiro', 'tecido') && canWear('guerreiro', 'placa'));

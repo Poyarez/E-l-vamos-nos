@@ -5,12 +5,12 @@ import { BUILD_ITEMS, BUILD_RECIPES } from './classItems.ts';
 import { GEAR_ITEMS, GEAR_RECIPES, type ArmorType, type GearSlot } from './gear.ts';
 
 export type ItemKind = 'material' | 'consumivel' | 'arma' | 'armadura' | 'amuleto';
-export type Slot = 'arma' | 'peito' | 'amuleto' | GearSlot | 'mascote';
+export type Slot = 'arma' | 'peito' | 'amuleto' | GearSlot | 'mascote' | 'montaria';
 /** ordem da ficha: coluna esquerda, coluna direita, mãos */
-export const SLOTS: Slot[] = ['cabeca', 'amuleto', 'ombros', 'capa', 'peito', 'maos', 'cintura', 'pernas', 'pes', 'anel', 'berloque', 'arma', 'secundaria', 'mascote'];
+export const SLOTS: Slot[] = ['cabeca', 'amuleto', 'ombros', 'capa', 'peito', 'maos', 'cintura', 'pernas', 'pes', 'anel', 'berloque', 'arma', 'secundaria', 'mascote', 'montaria'];
 export const SLOT_NAME: Record<Slot, string> = {
   cabeca: 'Cabeça', amuleto: 'Pescoço', ombros: 'Ombros', capa: 'Capa', peito: 'Peito', maos: 'Mãos', cintura: 'Cintura',
-  pernas: 'Pernas', pes: 'Pés', anel: 'Anel', berloque: 'Berloque', arma: 'Arma', secundaria: 'Mão secundária', mascote: 'Mascote',
+  pernas: 'Pernas', pes: 'Pés', anel: 'Anel', berloque: 'Berloque', arma: 'Arma', secundaria: 'Mão secundária', mascote: 'Mascote', montaria: 'Montaria',
 };
 
 export interface ItemDef {
@@ -34,6 +34,8 @@ export interface ItemDef {
   prof?: string;
   /** mascote: textura do bichinho que segue o porquinho */
   pet?: string;
+  /** montaria: textura do bicho que carrega o porquinho */
+  mount?: string;
   value: number; // ouro pago pela loja ao comprar do jogador
 }
 
@@ -134,6 +136,13 @@ export const SHOP: { itemId: string; price: number }[] = [
   { itemId: 'amuleto_sorte', price: 150 },
   { itemId: 'pet_pintinho', price: 250 },
   { itemId: 'pet_galinha', price: 600 },
+  { itemId: 'mont_vaca', price: 1500 },
+];
+
+/** Montarias: o porquinho anda montado (na vila para todo mundo ver e na caçada). */
+const MOUNTS: ItemDef[] = [
+  { id: 'mont_vaca', name: 'Vaca Mansa', kind: 'amuleto', slot: 'montaria', rarity: 'incomum', value: 400, mount: 'an-cow', bonus: { gold: 4 }, description: 'Montaria. Passo tranquilo, bolso cheio. Vendida na Lavagem & Cia.' },
+  { id: 'mont_javali', name: 'Javali de Guerra', kind: 'amuleto', slot: 'montaria', rarity: 'epico', value: 700, mount: 'mon-javali', bonus: { xp: 5, crit: 1 }, description: 'Montaria. Cai dos Javalis da Guarda (raro) e do Rei Javali.' },
 ];
 
 /** Mascotes: seguem o porquinho na vila e na caçada; bônus pequeno, para não virar obrigação. */
@@ -184,7 +193,7 @@ RECIPES.push(...BUILD_RECIPES, ...GEAR_RECIPES,
 );
 // peças antigas que não são do peito
 for (const [id, slot] of [['capacete_minerador', 'cabeca'], ['elmo_presas', 'cabeca'], ['capa_musgo', 'capa'], ['manto_rei', 'capa'], ['manto_chamas', 'capa'], ['manto_fundador', 'capa']] as const) ITEM_LIST.find((i) => i.id === id)!.slot = slot;
-export const ITEMS = Object.fromEntries([...ITEM_LIST, ...BUILD_ITEMS, ...GEAR_ITEMS, ...PETS].map((i) => [i.id, i])) as Record<string, ItemDef>;
+export const ITEMS = Object.fromEntries([...ITEM_LIST, ...BUILD_ITEMS, ...GEAR_ITEMS, ...PETS, ...MOUNTS].map((i) => [i.id, i])) as Record<string, ItemDef>;
 
 export function slotOf(item: ItemDef): Slot | null {
   if (item.slot) return item.slot;
