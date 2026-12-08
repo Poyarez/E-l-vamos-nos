@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.22.0 — 2026-12-08
+
+- **Armas redesenhadas à mão (pixel art por código):** 25 armas com formas próprias (espadas curtas e longas com serrilha e guardas diferentes, adagas, adagas gêmeas, machados simples e duplos, picareta, martelo, arco, cajados com orbe/lua/folha/cristal/totem, cetros, grimório, bastão com faixas), sombreado em 3 tons, contorno e efeitos (chamas, gelo, sombra, raio, runas, veneno, folhas).
+- **Armaduras refeitas:** o pacote dá a silhueta e o jogo pinta por cima com contorno, luz e sombra, ombreiras e cinto: placas com rebites, malha, couro com costura e tecido com dobras. Tier muda a paleta (bronze, ferro, aço azul, carmim, ouro, místico) e as armaduras especiais têm paleta própria (sapo, cristal, sombria, demônio, escamas, templo, espiritual).
+
 ## 0.21.0 — 2026-12-08
 
 - **Cada arma com forma e detalhe próprios:** as 25 armas usam uma forma do pacote (espada, machado, picareta, martelo, arco, lança, vara, tocha), metal recolorido e um detalhe desenhado em código: gema, chamas, espinhos, raio, folhas, runas, debrum dourado, veneno, gelo ou sombra; o tamanho cresce com a raridade. A arma gira no golpe e no feitiço.

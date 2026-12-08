@@ -26,30 +26,83 @@ FAMILIES = [
     ('Feet', 'Shoes_1_', 'shoes'),
 ]
 
-EMBLEMS = ['ponto', 'cruz', 'losango', 'listra', 'v']
-ACCENTS = [(255, 214, 80), (120, 220, 255), (255, 110, 110), (150, 255, 150), (220, 150, 255), (255, 255, 255)]
+# paletas: luz, tom médio, sombra, destaque. 0-5 = tiers; 6-12 = armaduras especiais
+PALS = [
+    ((236, 178, 108), (192, 122, 62), (120, 70, 40), (255, 224, 130)),    # 0 bronze
+    ((214, 222, 234), (150, 162, 178), (88, 98, 116), (255, 255, 255)),   # 1 ferro
+    ((150, 196, 255), (80, 130, 222), (40, 70, 142), (205, 232, 255)),    # 2 aço azul
+    ((255, 140, 140), (204, 62, 72), (120, 30, 46), (255, 214, 120)),     # 3 carmim
+    ((255, 238, 150), (240, 192, 62), (170, 116, 30), (255, 255, 214)),   # 4 ouro
+    ((214, 156, 255), (150, 82, 222), (82, 42, 142), (120, 255, 204)),    # 5 místico
+    ((170, 226, 120), (96, 168, 70), (50, 100, 50), (255, 230, 120)),     # 6 sapo
+    ((190, 245, 255), (96, 200, 235), (50, 120, 170), (255, 255, 255)),   # 7 cristal
+    ((130, 110, 170), (74, 60, 112), (36, 28, 66), (190, 140, 255)),      # 8 sombria
+    ((200, 70, 60), (120, 30, 40), (50, 14, 24), (255, 160, 60)),         # 9 demônio
+    ((120, 220, 200), (60, 150, 150), (30, 90, 100), (230, 255, 200)),    # 10 escamas
+    ((255, 250, 232), (226, 212, 170), (160, 140, 96), (255, 210, 90)),   # 11 templo
+    ((220, 240, 255), (150, 190, 235), (90, 120, 180), (255, 255, 255)),  # 12 espiritual
+]
+MATS = ['tecido', 'couro', 'malha', 'placa']
+OUTLINE = (22, 12, 32)
+BROWN = (150, 104, 62)
 
-def decorate(fr, key):
-    """Detalhe desenhado em código, único por peça (forma e cor vêm do nome): emblema no peito/coxa e debrum nas bordas."""
-    h = sum(ord(ch) * (i + 3) for i, ch in enumerate(key))
-    ys, xs = np.where(fr[..., 3] > 0)
-    if len(ys) < 12: return
-    cx, y0, y1 = int(xs.mean()), ys.min(), ys.max()
-    col = ACCENTS[h % len(ACCENTS)] + (255,)
-    cy = (y0 + y1) // 2
-    if key.startswith('shoes'):
-        fr[y0:y0 + 1, xs.min():xs.max() + 1][fr[y0:y0 + 1, xs.min():xs.max() + 1, 3] > 0] = col  # cano do sapato
-        return
-    pts = {'ponto': [(0, 0)], 'cruz': [(0, -1), (-1, 0), (0, 0), (1, 0), (0, 1)], 'losango': [(0, -1), (-1, 0), (1, 0), (0, 1)],
-           'listra': [(-2, 0), (-1, 0), (0, 0), (1, 0), (2, 0)], 'v': [(-2, -1), (-1, 0), (0, 1), (1, 0), (2, -1)]}[EMBLEMS[(h // 7) % len(EMBLEMS)]]
-    for dy, dx in ((q[1], q[0]) for q in pts):
-        yy, xx = cy + dy, cx + dx
-        if fr[yy, xx, 3] > 0: fr[yy, xx] = col
-    if (h // 3) % 2:  # debrum: borda de cima da peça
-        for x in range(xs.min(), xs.max() + 1):
-            if fr[y0, x, 3] > 0: fr[y0, x] = col
+def pal_for(mat, idx):
+    l, m, d, a = PALS[idx]
+    mix = lambda c, t, k: tuple(int(c[i] * (1 - k) + t[i] * k) for i in range(3))
+    if mat == 'couro': l, m, d = mix(l, BROWN, .5), mix(m, BROWN, .55), mix(d, (70, 44, 28), .5)
+    if mat == 'tecido': l, m, d = mix(l, (255, 255, 255), .3), mix(m, (255, 255, 255), .15), d
+    return l, m, d, a
 
-def gear_sheet(layer, base, key=''):
+def shift(m, dy, dx):
+    o = np.zeros_like(m)
+    H, W = m.shape
+    o[max(0, dy):H + min(0, dy), max(0, dx):W + min(0, dx)] = m[max(0, -dy):H + min(0, -dy), max(0, -dx):W + min(0, -dx)]
+    return o
+def erode(m): return m & shift(m, 1, 0) & shift(m, -1, 0) & shift(m, 0, 1) & shift(m, 0, -1)
+def dilate(m): return m | shift(m, 1, 0) | shift(m, -1, 0) | shift(m, 0, 1) | shift(m, 0, -1)
+
+def paint(fr, part, mat, idx, vi):
+    """Pinta a peça por cima da máscara do pacote: contorno, bisel de luz/sombra, textura do material, ombreiras e cinto."""
+    a = fr[..., 3] > 0
+    if part == 'c': a = dilate(a)  # peito mais volumoso
+    if a.sum() < 8: return
+    ys, xs = np.where(a); y0, y1, x0, x1 = ys.min(), ys.max(), xs.min(), xs.max(); cx = (x0 + x1) // 2
+    L, M, D, A = pal_for(mat, idx)
+    if part == 'c' and vi != 1 and y0 > 3:  # ombreiras nos cantos de cima
+        for sx in (x0 - 1, x1 - 1):
+            for dy, dx in [(-1, 0), (-1, 1), (0, 0), (0, 1), (0, 2), (1, 0), (1, 1), (1, 2), (0, -1) if sx < cx else (0, 3)]:
+                yy, xx = y0 + dy, sx + dx
+                if 0 <= xx < 64: a[yy, xx] = True
+    e1 = erode(a); e2 = erode(e1)
+    out = np.zeros_like(fr)
+    out[a] = OUTLINE + (255,)
+    ring = e1 & ~e2
+    for y, x in zip(*np.where(e1)):
+        top_left = not a[y - 2, x] or not a[y, x - 2]
+        c = M
+        if ring[y, x]: c = L if top_left else D
+        elif mat == 'placa':
+            if (y - y0) % 4 == 3: c = D
+            elif (y - y0) % 4 == 1 and (x - x0) % 5 == 2: c = A  # rebites
+            elif x < cx - 2 and (y - y0) % 4 == 0: c = L
+        elif mat == 'malha': c = D if (x + y) % 2 == 0 else M
+        elif mat == 'couro':
+            if x == cx and y % 2 == 0: c = A  # costura central
+            elif (y - y0) % 6 == 5: c = D
+        else:  # tecido: dobras
+            if (x - x0) % 5 == 0: c = D
+            elif (x - x0) % 5 == 1: c = L
+        out[y, x] = c + (255,)
+    if part == 'c' and y1 - y0 > 5:  # cinto com fivela
+        for x in range(x0 + 1, x1):
+            if a[y1 - 2, x]: out[y1 - 2, x] = (70, 44, 28, 255)
+        if vi != 2: out[y1 - 2, cx] = A + (255,); out[y1 - 2, cx + 1] = A + (255,)
+    if part == 'b':  # cano da bota
+        for x in range(x0 + 1, x1):
+            if a[y0, x]: out[y0, x] = L + (255,)
+    fr[:] = out
+
+def gear_sheet(layer, base, part="", mat="", idx=0):
     """Mesma montagem de B.build, só com a peça: tira a pele humana, estica e aplica a pancinha."""
     for src in B.HUMAN:
         layer[(layer[..., :3] == src).all(-1) & (layer[..., 3] > 0), 3] = 0
@@ -64,7 +117,7 @@ def gear_sheet(layer, base, key=''):
                 if name != 'ko':
                     fr, sh = B.stretch(fr, y); y -= sh
                     if B.BELLY: B.belly(fr, y + 12, x + 5 + (vi == 1))
-                    if key and vi != 2: decorate(fr, key)
+                    if part: paint(fr, part, mat, idx, vi)
                 for d in {0: ['down'], 2: ['up'], 1: ['right', 'left']}[vi]:
                     f2 = fr[:, ::-1] if d == 'left' else fr
                     R = ai * 4 + B.OUT_DIRS.index(d)
@@ -73,14 +126,18 @@ def gear_sheet(layer, base, key=''):
 
 def main():
     if not B.CF.exists(): sys.exit('Pacote Cute Fantasy não encontrado (veja build_cf_pigs.py).')
-    OUT.mkdir(parents=True, exist_ok=True)
+    shutil.rmtree(OUT, ignore_errors=True); OUT.mkdir(parents=True, exist_ok=True)
     base = B.load('Player_Base/Player_Base_animations.png')
+    masks = {'c': 'Chest/Plate_Chest/Plate_Chest_Iron.png', 'l': 'Legs/Plate_Legs/Plate_Legs_Iron.png', 'b': 'Feet/Shoes_1_Black.png'}
     keys = []
-    for folder, prefix, fam in FAMILIES:
-        for p in sorted((PLAYER / folder).glob(f'{prefix}*.png')):
-            key = f'{fam}_{p.stem[len(prefix):].lower()}'
-            Image.fromarray(gear_sheet(B.load(f'{folder}/{p.name}'), base, key)).save(OUT / f'{key}.png', optimize=True)
-            keys.append(key)
+    for part, f in masks.items():
+        for mat in MATS:
+            # peito/pernas: tiers 0-5 (+ especiais 6-12 só no peito); botas: só tiers
+            for idx in range(6 if part != 'c' else len(PALS)):
+                if part == 'b' and mat != 'couro': continue
+                key = f'{part}_{mat}_{idx}'
+                Image.fromarray(gear_sheet(B.load(f), base, part, mat, idx)).save(OUT / f'{key}.png', optimize=True)
+                keys.append(key)
     (B.OUT / 'gear.json').write_text(json.dumps(keys))
     shutil.copy(ICONS, B.OUT / 'tools.png')
     print(f'{len(keys)} camadas em {OUT}')

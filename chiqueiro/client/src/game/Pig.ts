@@ -105,7 +105,7 @@ export class Pig extends Phaser.GameObjects.Container {
     this.weaponId = k; this.weapon?.destroy(); this.weapon = undefined;
     if (!w) return;
     const pack = this.scene.textures.exists('cf-tools');
-    this.weapon = (pack && w.art && w.id ? this.scene.add.image(0, 0, weaponArtKey(this.scene, w.id, w.icon, w.art)).setOrigin(0.5, 0.8).setScale(this.unit * 0.75 * (w.art.scale ?? 1))
+    this.weapon = (pack && w.art && w.id ? this.scene.add.image(0, 0, weaponArtKey(this.scene, w.id, w.art)).setOrigin(0.5, 0.88).setScale(this.unit * 0.62 * (w.art.scale ?? 1))
       : pack ? this.scene.add.image(0, 0, 'cf-tools', w.icon).setOrigin(0.5, 0.85).setScale(this.unit * 0.95)
       : this.scene.add.image(0, 0, weaponKey(this.scene, w.shape, w.gem)).setOrigin(0.5, 0.85).setScale(this.unit * 0.8));
     this.add(this.weapon); this.weaponFace();

@@ -174,7 +174,7 @@ export function weaponLook(id?: string): { shape: 'espada' | 'cajado' | 'machado
   // ícone do pacote Cute Fantasy (cf/tools.png): arco 0, lança 1, picareta 2, machado 3, espada 4, martelo 6, bastão 7, tocha 9
   const icon = /picareta/.test(n) ? 2 : /machado/.test(n) ? 3 : /martelo/.test(n) ? 6 : /arco|besta/.test(n) ? 0 : /grim[oó]rio|defumado|magma|brasa/.test(n) ? 9 : /cetro|lan[cç]a/.test(n) ? 1 : /cajado|totem|graveto|rel[ií]quia/.test(n) ? 7 : 4;
   const art = WEAPON_ART[it.id];
-  return { shape, gem: RARITY[it.rarity].color, icon: art?.icon ?? icon, id: it.id, art };
+  return { shape, gem: RARITY[it.rarity].color, icon, id: it.id, art };
 }
 
 /** Montarias: o porquinho anda montado (na vila para todo mundo ver e na caçada). */

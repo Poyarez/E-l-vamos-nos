@@ -210,5 +210,6 @@ test('cada armadura de peito tem peça própria no corpo (material x tier não s
   const seen = new Set<string>();
   for (const mat of ['tecido', 'couro', 'malha', 'placa']) for (let t = 0; t < 6; t++) seen.add(gearLayers({ peito: `eq_${t}_${mat}_peito` })[0]);
   assert.equal(seen.size, 24);
+  assert.equal(gearLayers({ peito: 'cota_cristal' })[0], 'c_malha_7');
   assert.deepEqual(gearLayers({ arma: 'x' }), []);
 });

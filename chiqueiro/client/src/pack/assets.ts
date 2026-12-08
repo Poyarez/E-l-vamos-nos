@@ -178,36 +178,103 @@ export function outfitKey(scene: Phaser.Scene, base: string, hue: number, style?
   return key;
 }
 
-/** Arma única: forma do pacote (cf-tools), metal recolorido e um detalhe desenhado em código (gema, chamas, espinhos…). Retorna a textura 24x24. */
-export function weaponArtKey(scene: Phaser.Scene, id: string, icon: number, art: WeaponArt): string {
+/** Arma desenhada em pixel art por código (textura 24x32, cabo embaixo): forma, sombreado em 3 tons, contorno e efeito. */
+export function weaponArtKey(scene: Phaser.Scene, id: string, art: WeaponArt): string {
   const key = `arma-${id}`;
   if (scene.textures.exists(key)) return key;
-  const N = 24, c = document.createElement('canvas'); c.width = c.height = N;
+  const W = 24, H = 32, cx = 12, c = document.createElement('canvas'); c.width = W; c.height = H;
   const x = c.getContext('2d', { willReadFrequently: true })!;
-  x.imageSmoothingEnabled = false;
-  x.drawImage(scene.textures.get('cf-tools').getSourceImage() as CanvasImageSource, icon * 16, 0, 16, 16, 4, 4, 16, 16);
-  const d = x.getImageData(0, 0, N, N), t = [1, 3, 5].map((i) => parseInt(art.tint.slice(i, i + 2), 16));
-  const alpha = (px: number, py: number) => px >= 0 && py >= 0 && px < N && py < N && d.data[(py * N + px) * 4 + 3] > 0;
-  for (let i = 0; i < d.data.length; i += 4) { // metal (cinza claro, pouca cor) ganha a cor da arma; madeira fica
-    const [r, g, b, al] = [d.data[i], d.data[i + 1], d.data[i + 2], d.data[i + 3]];
-    if (al && Math.max(r, g, b) - Math.min(r, g, b) < 45 && r > 100) for (let k = 0; k < 3; k++) d.data[i + k] = Math.min(255, (d.data[i + k] / 255) * t[k] * 1.15);
-  }
-  x.putImageData(d, 0, 0);
+  const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  const tone = (hex: string, k: number) => `rgb(${rgb(hex).map((v) => Math.min(255, Math.round(v * k))).join(',')})`;
+  const L = tone(art.metal, 1.35), M = tone(art.metal, 1), D = tone(art.metal, 0.6), O = '#1a1020', A = art.accent, AD = tone(A, 0.6);
+  const wood = art.wood ?? '#8a5a30', WL = tone(wood, 1.3), WD = tone(wood, 0.65);
   const px = (X: number, Y: number, col: string) => { x.fillStyle = col; x.fillRect(X, Y, 1, 1); };
-  const ys = [...Array(N).keys()].filter((y) => [...Array(N).keys()].some((xx) => alpha(xx, y)));
-  const top = ys[0] ?? 4, mid = Math.round((top + (ys.at(-1) ?? 20)) / 2), cx = [...Array(N).keys()].filter((xx) => alpha(xx, mid)).reduce((s, v, _, a2) => s + v / a2.length, 12) | 0 || 12;
-  const A = art.accent;
+  const rect = (X: number, Y: number, w: number, h: number, col: string) => { x.fillStyle = col; x.fillRect(X, Y, w, h); };
+  const has = (X: number, Y: number) => X >= 0 && Y >= 0 && X < W && Y < H && x.getImageData(X, Y, 1, 1).data[3] > 0;
+  const outline = () => { // contorno escuro em volta de tudo que foi desenhado
+    const pts: [number, number][] = [];
+    for (let Y = 0; Y < H; Y++) for (let X = 0; X < W; X++) if (!has(X, Y) && (has(X + 1, Y) || has(X - 1, Y) || has(X, Y + 1) || has(X, Y - 1))) pts.push([X, Y]);
+    for (const [X, Y] of pts) px(X, Y, O);
+  };
+  const grip = (y0: number, y1: number) => { for (let Y = y0; Y <= y1; Y++) { px(cx - 1, Y, WL); px(cx, Y, Y % 2 ? WD : wood); } };
+  const shaft = (y0: number, y1: number) => grip(y0, y1);
+  const blade = (y0: number, y1: number, w: number, serra = false) => {
+    const half = (w - 1) / 2;
+    for (let Y = y0; Y <= y1; Y++) {
+      const t = Y - y0, hw = t < 3 ? Math.min(half, t * (half / 3) + (t === 0 ? 0 : 0.5)) : half, n = Math.max(1, Math.round(hw * 2 + 1));
+      const left = cx - Math.floor(n / 2) - (w % 2 ? 0 : 0);
+      for (let i = 0; i < n; i++) px(left + i, Y, n === 1 ? M : i === 0 ? L : i === n - 1 ? D : M);
+      if (serra && Y > y0 + 3 && Y % 3 === 0) { px(left + n, Y, M); px(left - 1, Y + 1, L); }
+    }
+    for (let Y = y0 + 3; Y < y1 - 1; Y++) if (w >= 5) px(cx, Y, L); // sulco central das lâminas largas
+  };
+  const guard = (y: number, style: string) => {
+    if (style === 'disco') { rect(cx - 3, y, 7, 2, A); rect(cx - 2, y + 2, 5, 1, AD); px(cx, y, '#ffffffcc'); }
+    else if (style === 'asas') { rect(cx - 5, y + 1, 11, 2, A); px(cx - 6, y, A); px(cx + 6, y, A); px(cx - 5, y + 3, AD); px(cx + 5, y + 3, AD); rect(cx - 3, y, 7, 1, AD); }
+    else { rect(cx - 4, y, 9, 2, A); rect(cx - 4, y + 2, 9, 1, AD); px(cx - 4, y, '#ffffffaa'); }
+  };
+  const orb = (cy: number, r: number, col: string) => { for (let Y = -r; Y <= r; Y++) for (let X = -r; X <= r; X++) if (X * X + Y * Y <= r * r + 1) px(cx + X, cy + Y, Y < 0 && X < 0 ? tone(col, 1.5) : Y > 0 && X > 0 ? tone(col, 0.6) : col); px(cx - 1, cy - 1, '#ffffffcc'); };
+  const k = art.kind;
+  if (k === 'espada' || k === 'adaga') {
+    const len = art.len ?? (k === 'adaga' ? 11 : 17), w = art.w ?? 3, yb = 21 - len + (k === 'adaga' ? 2 : 0), yg = 21 + (k === 'adaga' ? 2 : 0);
+    blade(yb, yg - 1, k === 'adaga' ? 3 : w, art.serra); guard(yg, k === 'adaga' ? 'cruz' : art.guard ?? 'cruz'); grip(yg + 3, yg + 6); rect(cx - 1, yg + 7, 2, 2, A);
+  } else if (k === 'gemeas') {
+    for (const dx of [-4, 4]) { const sx = cx; const ox = dx; x.save(); x.translate(ox, 0);
+      blade(10, 20, 3, false); rect(cx - 2, 21, 5, 1, A); grip(22, 26); rect(cx - 1, 27, 2, 1, A); x.restore(); void sx; }
+  } else if (k === 'machado' || k === 'machado2') {
+    shaft(5, 29); rect(cx - 1, 29, 2, 1, A);
+    const head = [3, 5, 6, 7, 7, 6, 5, 3];
+    for (let i = 0; i < head.length; i++) for (let j = 0; j < head[i]; j++) { px(cx - 2 - j, 4 + i, j === head[i] - 1 ? L : j === 0 ? D : M); if (k === 'machado2') px(cx + 1 + j, 4 + i, j === head[i] - 1 ? D : j === 0 ? D : M); }
+    px(cx - 1, 6, A); px(cx, 6, A);
+  } else if (k === 'picareta') {
+    shaft(6, 29);
+    for (let X = -9; X <= 9; X++) { const Y = 4 + Math.floor((X * X) / 18); px(cx + X, Y, X < 0 ? L : M); px(cx + X, Y + 1, D); }
+    px(cx - 1, 5, A); px(cx, 5, A);
+  } else if (k === 'martelo') {
+    shaft(10, 29); rect(cx - 6, 3, 12, 7, M); rect(cx - 6, 3, 12, 1, L); rect(cx - 6, 9, 12, 1, D); rect(cx - 6, 3, 1, 7, L); rect(cx + 5, 3, 1, 7, D); rect(cx - 6, 5, 12, 1, A); px(cx - 1, 6, '#ffffffcc');
+  } else if (k === 'arco') {
+    for (let Y = 3; Y <= 29; Y++) { const t = (Y - 16) / 13, X = cx + 5 - Math.round(7 * (1 - t * t)); px(X, Y, Y % 2 ? WL : wood); px(X - 1, Y, WD); }
+    for (let Y = 4; Y <= 28; Y++) px(cx + 5, Y, A); // corda
+    px(cx + 4, 3, A); px(cx + 4, 29, A);
+    rect(cx - 4, 14, 2, 4, '#4a2a18');
+  } else if (k === 'cajado') {
+    shaft(10, 30);
+    const top = art.top ?? 'orbe';
+    if (top === 'orbe') { orb(6, 4, A); for (let X = -5; X <= 5; X++) if (Math.abs(X) > 3) px(cx + X, 6, M); rect(cx - 2, 10, 4, 1, M); }
+    else if (top === 'lua') { for (let a = 0.6; a < 5.7; a += 0.25) px(cx + Math.round(Math.cos(a) * 5), 6 - Math.round(Math.sin(a) * 5), a < 2 ? L : a < 4 ? M : D); orb(6, 2, A); }
+    else if (top === 'folha') { for (const sx of [-1, 1]) for (let i = 0; i < 6; i++) { px(cx + sx * (1 + i), 8 - i, i % 2 ? M : L); px(cx + sx * (1 + i), 9 - i, D); } orb(5, 2, A); }
+    else if (top === 'cristal') { for (let i = 0; i <= 5; i++) { rect(cx - i, 6 - 5 + i * 1, 1 + i * 2, 1, i < 2 ? L : M); } for (let i = 0; i < 5; i++) rect(cx - 4 + i, 6 + i, 9 - i * 2, 1, i < 2 ? M : D); px(cx - 1, 3, '#ffffffcc'); }
+    else if (top === 'totem') { rect(cx - 3, 2, 7, 4, M); rect(cx - 3, 2, 7, 1, L); px(cx - 2, 3, A); px(cx + 1, 3, A); rect(cx - 2, 5, 5, 1, D); rect(cx - 2, 6, 5, 3, wood); px(cx - 1, 7, A); px(cx + 1, 7, A); }
+    else { orb(6, 4, '#e8e1cf'); px(cx - 2, 6, O); px(cx + 1, 6, O); rect(cx - 1, 8, 3, 1, O); }
+  } else if (k === 'cetro') {
+    shaft(12, 30); rect(cx - 3, 10, 7, 2, A); rect(cx - 2, 12, 5, 1, AD); orb(6, 3, art.accent);
+    for (const dx of [-4, -2, 0, 2, 4]) { px(cx + dx, 2 + Math.abs(dx) / 2, M); px(cx + dx, 3 + Math.abs(dx) / 2, L); }
+  } else if (k === 'tocha') {
+    shaft(14, 30); rect(cx - 2, 11, 5, 3, M); for (let i = 0; i < 9; i++) px(cx - 2 + (i % 5), 2 + Math.floor(i / 3) * 3 + (i % 2), i % 2 ? '#ffe27a' : A);
+  } else if (k === 'livro') { // grimório: livro aberto-fechado com fecho
+    rect(cx - 5, 8, 11, 15, M); rect(cx - 5, 8, 11, 1, L); rect(cx - 5, 22, 11, 1, D); rect(cx - 5, 8, 1, 15, L); rect(cx + 5, 8, 1, 15, D);
+    rect(cx - 3, 9, 7, 13, tone(art.metal, 0.8)); rect(cx - 5, 12, 1, 3, A); orb(15, 2, A); rect(cx - 4, 10, 1, 11, A); rect(cx + 3, 10, 1, 11, A);
+  } else { // bastão com faixas
+    shaft(3, 29);
+    for (let Y = 5; Y < 28; Y += 4) { rect(cx - 1, Y, 2, 2, A); }
+    rect(cx - 1, 2, 2, 1, M);
+  }
+  outline();
+  // efeito em volta da arma
+  const ys: number[] = []; for (let Y = 0; Y < H; Y++) if ([...Array(W).keys()].some((X) => has(X, Y))) ys.push(Y);
+  const top = ys[0] ?? 2, mid = Math.round(((ys[0] ?? 2) + (ys.at(-1) ?? 28)) / 2);
   switch (art.deco) {
-    case 'gema': px(cx, mid, A); px(cx + 1, mid, A); px(cx, mid + 1, A); px(cx + 1, mid + 1, shadeHex(A)); px(cx, mid, '#ffffffcc'); break;
-    case 'chamas': for (let i = 0; i < 7; i++) { const fx = cx - 3 + ((i * 5) % 7), fy = top - 1 - (i % 3); px(fx, fy, i % 2 ? A : '#ffe27a'); px(fx, fy + 1, A); } break;
-    case 'espinhos': for (let y = mid - 3; y <= mid + 3; y += 3) { px(cx - 3, y, A); px(cx - 4, y - 1, A); px(cx + 4, y, A); px(cx + 5, y - 1, A); } break;
-    case 'raio': for (let i = 0; i < 9; i++) px(cx - 4 + i, mid - 3 + (i % 2) * 2 + (i > 4 ? 1 : 0), A); px(cx, top, A); px(cx + 1, top - 1, A); break;
-    case 'folhas': for (const [dx, dy] of [[-2, 0], [2, -3], [-2, 4], [3, 3]]) { px(cx + dx, mid + dy, A); px(cx + dx + 1, mid + dy - 1, shadeHex(A)); } break;
-    case 'runas': for (let y = top + 2; y < top + 14; y += 3) { px(cx, y, A); px(cx + 1, y + 1, A); px(cx - 1, y + 1, A); } break;
-    case 'dourado': for (let Y = 0; Y < N; Y++) for (let X = 0; X < N; X++) if (!alpha(X, Y) && (alpha(X + 1, Y) || alpha(X - 1, Y) || alpha(X, Y + 1) || alpha(X, Y - 1))) px(X, Y, A); break;
-    case 'veneno': for (let i = 0; i < 4; i++) { px(cx + 2 - i, mid + i, A); px(cx + 2 - i, mid + i + 2, A); } px(cx, top - 1, A); break;
-    case 'gelo': for (let i = 0; i < 5; i++) { px(cx - 3 + i * 2, mid - 2 - (i % 2) * 2, A); px(cx - 3 + i * 2, top + i, '#ffffff'); } break;
-    case 'sombra': for (let Y = 0; Y < N; Y++) for (let X = 0; X < N; X++) if (!alpha(X, Y) && (alpha(X + 1, Y) || alpha(X - 1, Y))) px(X, Y, '#2a1a4acc'); for (let i = 0; i < 6; i++) px(cx - 5 + ((i * 7) % 11), top + ((i * 5) % 14), A); break;
+    case 'chamas': for (let i = 0; i < 9; i++) { const fx = cx - 4 + ((i * 5) % 9), fy = Math.max(0, top - 1 - (i % 3)); px(fx, fy, i % 2 ? A : '#ffe27a'); px(fx, fy + 1, A); } break;
+    case 'raio': for (let i = 0; i < 9; i++) px(cx - 4 + i, mid - 3 + (i % 2) * 2 + (i > 4 ? 1 : 0), A); break;
+    case 'runas': for (let Y = top + 3; Y < top + 15; Y += 3) { px(cx - 3, Y, A); px(cx + 3, Y + 1, A); } break;
+    case 'gelo': for (let i = 0; i < 5; i++) { px(cx - 5 + i * 2, mid - 3 - (i % 2) * 3, '#ffffff'); px(cx - 5 + i * 2, mid - 2 - (i % 2) * 3, A); } break;
+    case 'sombra': for (let i = 0; i < 8; i++) px(cx - 6 + ((i * 7) % 13), top + ((i * 5) % 20), A); break;
+    case 'veneno': for (let i = 0; i < 4; i++) { px(cx + 3, mid + i * 3, A); px(cx + 3, mid + i * 3 + 1, AD); } break;
+    case 'folhas': for (const [dx, dy] of [[-3, 0], [3, -5], [-3, 7], [4, 6]]) { px(cx + dx, mid + dy, A); px(cx + dx + 1, mid + dy - 1, AD); } break;
+    case 'espinhos': for (let Y = mid - 4; Y <= mid + 4; Y += 4) { px(cx - 5, Y, A); px(cx + 5, Y, A); } break;
+    case 'dourado': for (let Y = 0; Y < H; Y++) for (let X = 0; X < W; X++) if (has(X, Y) && x.getImageData(X, Y, 1, 1).data[0] === 26 && Math.random() < 0) px(X, Y, A); break;
+    case 'gema': px(cx, 21, A); px(cx + 1, 21, A); break;
+    default: break;
   }
   scene.textures.addCanvas(key, c);
   scene.textures.get(key).setFilter(Phaser.Textures.FilterMode.NEAREST);
