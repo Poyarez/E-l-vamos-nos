@@ -590,7 +590,22 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
     say(c.row.id, c.hunt ? `Partiu ${REGION_BY_ID[c.hunt.regionId].name}!` : 'Cheguei na vila!');
   }
 
-  function chat({ platform, user, text }: ChatMsg) {
+  /** Sub, presente, bits e raid da Twitch viram ouro para o porquinho ligado e um aviso no mural/overlay. */
+  function liveEvent(platform: string, user: string, ev: NonNullable<ChatMsg['event']>) {
+    const gold = ev.kind === 'bits' ? Math.min(ev.amount * 10, 20_000) : ev.kind === 'raid' ? 0 : ev.kind === 'gift' ? 1000 : 2000;
+    const text = ev.kind === 'bits' ? `${user} mandou ${ev.amount} bits!` : ev.kind === 'sub' ? `${user} virou sub!` : ev.kind === 'gift' ? `${user} presenteou um sub!` : `${user} chegou numa raid com ${ev.amount} pessoas!`;
+    announce('live', `💜 ${text}`);
+    const id = Number(db.getSetting(`chat:${platform}:${user}`));
+    if (!id || !gold) return;
+    const c = chars.get(id);
+    if (!c) return db.addGoldOffline(id, gold);
+    c.row.gold += gold; persist(c);
+    toChar(c, { type: 'notice', text: `💜 Obrigado! +${gold} de ouro pelo apoio na live.` });
+    toChar(c, { type: 'character', character: view(c) });
+  }
+
+  function chat({ platform, user, text, event }: ChatMsg) {
+    if (event) return liveEvent(platform, user, event);
     const key = `chat:${platform}:${user}`;
     const link = /^!porco\s+([0-9a-f]{6})\b/i.exec(text.trim());
     const wait = link && loginCodes.get(link[1].toUpperCase());

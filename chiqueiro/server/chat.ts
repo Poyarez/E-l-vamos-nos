@@ -1,16 +1,26 @@
 // Leitura do chat da live (só leitura, sem chaves): Twitch pelo IRC anônimo, Kick pelo WebSocket público (Pusher) do site.
 // Cada mensagem vira onMsg({ platform, user, text }); reconecta sozinho se cair.
 
-export interface ChatMsg { platform: 'twitch' | 'kick'; user: string; text: string }
+export interface ChatMsg { platform: 'twitch' | 'kick'; user: string; text: string; /** evento da live (sub, presente, bits, raid) em vez de mensagem */ event?: { kind: 'sub' | 'gift' | 'bits' | 'raid'; amount: number } }
 type OnMsg = (m: ChatMsg) => void;
 type Log = (...a: unknown[]) => void;
 
 /** Linha IRC da Twitch → mensagem (ou null). Usa o display-name das tags quando existe. */
 export function parseTwitchLine(line: string): ChatMsg | null {
+  const tag = (t: string, k: string) => new RegExp(`(?:^|;)${k}=([^;]*)`).exec(t)?.[1];
+  const u = /^(?:@(\S+) )?:tmi\.twitch\.tv USERNOTICE #\w+/.exec(line.trim());
+  if (u) { // sub, resub, sub de presente e raid chegam como USERNOTICE; só funciona com a tag msg-id (CAP tags)
+    const t = u[1] ?? '', id = tag(t, 'msg-id') ?? '';
+    const user = (tag(t, 'display-name') || tag(t, 'login') || '').toLowerCase();
+    const kind = /^(sub|resub)$/.test(id) ? 'sub' : /^(subgift|anonsubgift)$/.test(id) ? 'gift' : id === 'raid' ? 'raid' : null;
+    if (!kind || !user) return null;
+    return { platform: 'twitch', user, text: '', event: { kind, amount: kind === 'raid' ? Number(tag(t, 'msg-param-viewerCount')) || 1 : 1 } };
+  }
   const m = /^(?:@(\S+) )?:(\w+)!\S+ PRIVMSG #\w+ :(.*)$/.exec(line.trim());
   if (!m) return null;
-  const display = /(?:^|;)display-name=([^;]*)/.exec(m[1] ?? '')?.[1];
-  return { platform: 'twitch', user: (display || m[2]).toLowerCase(), text: m[3] };
+  const display = tag(m[1] ?? '', 'display-name');
+  const bits = Number(tag(m[1] ?? '', 'bits')) || 0;
+  return { platform: 'twitch', user: (display || m[2]).toLowerCase(), text: m[3], ...(bits > 0 && { event: { kind: 'bits' as const, amount: bits } }) };
 }
 
 /** Evento do Pusher da Kick → mensagem (ou null). */
@@ -36,7 +46,7 @@ export function twitchChat(channel: string, onMsg: OnMsg, log: Log = console.log
   const k = keepAlive('Twitch', (done) => {
     const ws = new WebSocket('wss://irc-ws.chat.twitch.tv:443');
     ws.onopen = () => {
-      ws.send('CAP REQ :twitch.tv/tags');
+      ws.send('CAP REQ :twitch.tv/tags twitch.tv/commands');
       ws.send(`NICK justinfan${Math.floor(10000 + Math.random() * 80000)}`);
       ws.send(`JOIN #${ch}`);
       k.ok(); log(`[chat] lendo o chat da Twitch #${ch}`);

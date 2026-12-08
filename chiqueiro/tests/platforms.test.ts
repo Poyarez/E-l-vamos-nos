@@ -162,3 +162,11 @@ test('login OAuth: Kick com PKCE, troca o código pelo nome e esquece o estado',
   assert.ok(!a.owns(state));
   await assert.rejects(a.finish('kick', 'abc', state), /expirou/);
 });
+
+test('Twitch: sub, presente, raid e bits viram eventos', async () => {
+  const { parseTwitchLine } = await import('../server/chat.ts');
+  assert.deepEqual(parseTwitchLine('@display-name=Ana;msg-id=resub :tmi.twitch.tv USERNOTICE #poyarex :oi')?.event, { kind: 'sub', amount: 1 });
+  assert.deepEqual(parseTwitchLine('@display-name=Bia;msg-id=raid;msg-param-viewerCount=42 :tmi.twitch.tv USERNOTICE #poyarex')?.event, { kind: 'raid', amount: 42 });
+  assert.deepEqual(parseTwitchLine('@bits=100;display-name=Cadu :cadu!cadu@cadu.tmi.twitch.tv PRIVMSG #poyarex :cheer100')?.event, { kind: 'bits', amount: 100 });
+  assert.equal(parseTwitchLine('@msg-id=ritual;display-name=X :tmi.twitch.tv USERNOTICE #poyarex'), null);
+});

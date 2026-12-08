@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.18.0 — 2026-12-08
+
+- **Eventos da Twitch (sem chaves):** o jogo lê pelo chat anônimo os subs, resubs, subs de presente, bits e raids. Sub dá 2.000 de ouro ao porquinho ligado (!porco) da pessoa, presente 1.000, bits 10 de ouro por bit (máx. 20.000). Tudo aparece no mural e na overlay (💜). Quem não está no jogo recebe o ouro ao voltar. Ainda não: follow, Kicks (Kick) e pontos do canal, que exigem login/chaves (EventSub).
+
 ## 0.17.0 — 2026-12-08
 
 - **Overlay:** quem tem traje, montaria ou pelagem aparece com um ícone (👑🎩🎉👘🐎) antes do nome e brilho na cor do cosmético.
