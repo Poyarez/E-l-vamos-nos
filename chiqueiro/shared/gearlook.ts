@@ -13,9 +13,9 @@ const STYLE_IDX: Record<string, number> = { bastiao: 13, furia: 14, arcano: 15, 
 
 export function gearLayers(eq: Record<string, string | undefined>): string[] {
   const out: string[] = [];
-  for (const [slot, part] of [['pes', 'b'], ['pernas', 'l'], ['peito', 'c']] as const) {
+  for (const [slot, part] of [['pes', 'b'], ['pernas', 'l'], ['peito', 'c'], ['cintura', 't'], ['maos', 'g'], ['ombros', 's'], ['cabeca', 'h']] as const) {
     const id = eq[slot];
-    const m = id && /^eq_(\d)_([a-z]+)_(peito|pernas|pes)(?:_([a-z]+))?$/.exec(id);
+    const m = id && /^eq_(\d)_([a-z]+)_(peito|pernas|pes|cintura|maos|ombros|cabeca)(?:_([a-z]+))?$/.exec(id);
     if (m) out.push(`${part}_${part === 'b' ? 'couro' : m[2]}_${m[4] ? STYLE_IDX[m[4]] : Number(m[1]) % 6}`);
     else if (part === 'c' && id && SPECIAL[id]) out.push(`c_${SPECIAL[id][0]}_${SPECIAL[id][1]}`);
   }

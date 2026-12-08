@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.27.0 — 2026-12-08
+
+- **Elmo, ombreiras, luvas e cinto agora aparecem no porquinho** (antes só peito, pernas e botas): camadas novas `h`, `s`, `g`, `t` em `tools/build_cf_gear.py`, a partir das máscaras do pacote (elmo como calota que deixa o focinho à mostra). Valem para os 6 níveis e os 4 estilos.
+
 ## 0.26.0 — 2026-12-08
 
 - **Visual das armas novas:** conceitos por IA (`tools/art/conceito_armas_C-F.png`) e desenho por código para as 48 armas do arsenal (forma, metal, gema e efeito próprios de cada uma).

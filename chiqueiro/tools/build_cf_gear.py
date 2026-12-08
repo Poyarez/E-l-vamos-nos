@@ -69,7 +69,7 @@ def dilate(m): return m | shift(m, 1, 0) | shift(m, -1, 0) | shift(m, 0, 1) | sh
 def paint(fr, part, mat, idx, vi):
     """Pinta a peça por cima da máscara do pacote: contorno, bisel de luz/sombra, textura do material, ombreiras e cinto."""
     a = fr[..., 3] > 0
-    if part == 'c': a = dilate(a)  # peito mais volumoso
+    if part in ('c', 's'): a = dilate(a)  # peito/ombros mais volumosos
     if a.sum() < 8: return
     ys, xs = np.where(a); y0, y1, x0, x1 = ys.min(), ys.max(), xs.min(), xs.max(); cx = (x0 + x1) // 2
     L, M, D, A = pal_for(mat, idx)
@@ -120,10 +120,26 @@ def paint(fr, part, mat, idx, vi):
             if a[y0, x]: out[y0, x] = L + (255,)
     fr[:] = out
 
+def cut(fr, part):
+    """Ombreiras (cantos de cima do peito) e cinto (faixa de baixo), tirados da máscara do peito."""
+    a = fr[..., 3] > 0
+    if a.sum() < 8: return
+    ys, xs = np.where(a); y0, y1, x0, x1 = ys.min(), ys.max(), xs.min(), xs.max(); cx = (x0 + x1) // 2
+    keep = np.zeros_like(a)
+    if part == 'h':  # só a calota: o focinho do porquinho continua à mostra
+        keep[y0:y0 + max(3, int((y1 - y0) * 0.5)), :] = True
+    elif part == 's':
+        keep[y0:y0 + 6, :] = True
+        keep[:, cx - 2:cx + 3] = False
+    else:
+        keep[max(y1 - 3, 0):y1 - 1, :] = True
+    fr[~(a & keep), 3] = 0
+
 def gear_sheet(layer, base, part="", mat="", idx=0):
     """Mesma montagem de B.build, só com a peça: tira a pele humana, estica e aplica a pancinha."""
-    for src in B.HUMAN:
-        layer[(layer[..., :3] == src).all(-1) & (layer[..., 3] > 0), 3] = 0
+    if part != 'g':  # luvas usam a própria mão (pele) como máscara
+        for src in B.HUMAN:
+            layer[(layer[..., :3] == src).all(-1) & (layer[..., 3] > 0), 3] = 0
     sheet = np.zeros((len(B.ORDER) * 4 * B.F, B.COLS * B.F, 4), np.uint8)
     for ai, name in enumerate(B.ORDER):
         rows, n, _ = B.SRC[name]
@@ -135,6 +151,7 @@ def gear_sheet(layer, base, part="", mat="", idx=0):
                 if name != 'ko':
                     fr, sh = B.stretch(fr, y); y -= sh
                     if B.BELLY: B.belly(fr, y + 12, x + 5 + (vi == 1))
+                    if part in ('s', 't', 'h'): cut(fr, part)
                     if part: paint(fr, part, mat, idx, vi)
                 for d in {0: ['down'], 2: ['up'], 1: ['right', 'left']}[vi]:
                     f2 = fr[:, ::-1] if d == 'left' else fr
@@ -146,7 +163,7 @@ def main():
     if not B.CF.exists(): sys.exit('Pacote Cute Fantasy não encontrado (veja build_cf_pigs.py).')
     shutil.rmtree(OUT, ignore_errors=True); OUT.mkdir(parents=True, exist_ok=True)
     base = B.load('Player_Base/Player_Base_animations.png')
-    masks = {'c': 'Chest/Plate_Chest/Plate_Chest_Iron.png', 'l': 'Legs/Plate_Legs/Plate_Legs_Iron.png', 'b': 'Feet/Shoes_1_Black.png'}
+    masks = {'h': 'Head/Plate_Helmet_1/Plate_Helmet_1_Iron.png', 'g': 'Hands/Hands_1_Bare.png', 's': 'Chest/Plate_Chest/Plate_Chest_Iron.png', 't': 'Chest/Plate_Chest/Plate_Chest_Iron.png', 'c': 'Chest/Plate_Chest/Plate_Chest_Iron.png', 'l': 'Legs/Plate_Legs/Plate_Legs_Iron.png', 'b': 'Feet/Shoes_1_Black.png'}
     keys = []
     for part, f in masks.items():
         for mat in MATS:

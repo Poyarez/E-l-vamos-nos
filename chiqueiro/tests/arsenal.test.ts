@@ -61,3 +61,9 @@ test('estilos de armadura: peças com defesa trocada por foco e bônus de conjun
   assert.equal(setBonuses(furia).length, 2);
   assert.deepEqual(gearLayers({ peito: 'eq_2_malha_peito_agil' }), ['c_malha_16']);
 });
+
+test('armadura aparece no corpo: elmo, ombreiras, luvas e cinto também têm camada', async () => {
+  const { gearLayers } = await import('../shared/gearlook.ts');
+  const eq = Object.fromEntries(['cabeca', 'ombros', 'peito', 'maos', 'cintura', 'pernas', 'pes'].map((s) => [s, `eq_1_placa_${s}_furia`]));
+  assert.deepEqual(gearLayers(eq), ['b_couro_14', 'l_placa_14', 'c_placa_14', 't_placa_14', 'g_placa_14', 's_placa_14', 'h_placa_14']);
+});
