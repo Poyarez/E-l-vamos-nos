@@ -1,4 +1,4 @@
-import type { WeaponArt } from '../../../shared/weaponart.ts';
+import { AI_WEAPONS, type WeaponArt } from '../../../shared/weaponart.ts';
 // Assets do pacote Ninja Adventure (CC0) gerados por tools/build_pack.py em client/public/pack/.
 import Phaser from 'phaser';
 import { CLASSES } from '../../../shared/classes.ts';
@@ -79,6 +79,7 @@ export function preloadPack(scene: Phaser.Scene) {
   const dir = sheetDir, fr = { frameWidth: rig.frame, frameHeight: rig.frame };
   for (const c of CLASSES) for (let s = 0; s < SKIN_NAMES.length; s++) L.spritesheet(charKey(c.id, s), `${dir}/${c.id}_${s}.png`, fr);
   for (const n of NPC_IDS) L.spritesheet(charKey(n), `${dir}/${n}.png`, fr);
+  for (const w of AI_WEAPONS) L.image(`wai-${w}`, `../weapons/hand/${w}.png`);
   for (const g of gearKeys) L.spritesheet(`gear-${g}`, `${dir}/gear/${g}.png`, fr);
   if (gearKeys.length) L.spritesheet('cf-tools', `${dir}/tools.png`, { frameWidth: 16, frameHeight: 16 });
   L.spritesheet('floor', 'tiles/floor.png', { frameWidth: 16, frameHeight: 16 });
@@ -103,6 +104,7 @@ export function preloadPack(scene: Phaser.Scene) {
   }
   for (const [k, [w, h]] of Object.entries(FX)) L.spritesheet(`fx-${k}`, `fx/${k}.png`, { frameWidth: w, frameHeight: h });
   L.image('fx-arrow', 'fx/arrow.png');
+  for (const w of AI_WEAPONS) scene.textures.get(`wai-${w}`).setFilter(Phaser.Textures.FilterMode.NEAREST);
   for (const g of gearKeys) scene.textures.get(`gear-${g}`).setFilter(Phaser.Textures.FilterMode.NEAREST);
   if (gearKeys.length) scene.textures.get('cf-tools').setFilter(Phaser.Textures.FilterMode.NEAREST);
   for (const w of ['potion', 'coin']) L.image(`it-${w}`, `items/${w}.png`);

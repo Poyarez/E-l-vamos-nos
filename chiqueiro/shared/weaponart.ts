@@ -35,3 +35,6 @@ export const WEAPON_ART: Record<string, WeaponArt> = {
   arma_druida: { kind: 'cajado', metal: '#6a9a4a', accent: '#9be05a', deco: 'folhas', top: 'cristal', wood: '#5a4a2a' },
   arma_monge: { kind: 'bastao', metal: '#d9534f', accent: '#f5c542', deco: 'dourado', wood: '#c0392b' },
 };
+
+/** Armas com arte gerada por IA (tools/build_ai_weapons.py): ícone grande no inventário e versão limpa de 24 px na mão. */
+export const AI_WEAPONS = new Set(['lamina_magma', 'lamina_espiritual', 'presa_fundador', 'machado_demonio', 'arma_paladino', 'arma_cacador', 'arma_mago', 'cajado_templo', 'cetro_rei', 'arma_bruxo', 'arma_ladino']);

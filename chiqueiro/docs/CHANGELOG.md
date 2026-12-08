@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.23.0 — 2026-12-08
+
+- **Armas com arte gerada por IA:** 11 armas (Lâmina de Magma, Lâmina Espiritual, Presa Dourada, Machado do Demônio, Martelo Consagrado, Arco de Chifre, Cajado Defumado, Cajado do Templo, Cetro do Rei, Grimório, Adagas Gêmeas) têm ícone grande no inventário e uma versão limpa de 24 px (8 cores, contorno) na mão do porquinho. As outras 14 seguem com o desenho feito por código. Fonte: `tools/art/ia_armas.png`; gerar de novo com `python3 tools/build_ai_weapons.py`.
+
 ## 0.22.0 — 2026-12-08
 
 - **Armas redesenhadas à mão (pixel art por código):** 25 armas com formas próprias (espadas curtas e longas com serrilha e guardas diferentes, adagas, adagas gêmeas, machados simples e duplos, picareta, martelo, arco, cajados com orbe/lua/folha/cristal/totem, cetros, grimório, bastão com faixas), sombreado em 3 tons, contorno e efeitos (chamas, gelo, sombra, raio, runas, veneno, folhas).

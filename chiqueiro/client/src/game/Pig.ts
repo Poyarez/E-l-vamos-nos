@@ -105,7 +105,9 @@ export class Pig extends Phaser.GameObjects.Container {
     this.weaponId = k; this.weapon?.destroy(); this.weapon = undefined;
     if (!w) return;
     const pack = this.scene.textures.exists('cf-tools');
-    this.weapon = (pack && w.art && w.id ? this.scene.add.image(0, 0, weaponArtKey(this.scene, w.id, w.art)).setOrigin(0.5, 0.88).setScale(this.unit * 0.62 * (w.art.scale ?? 1))
+    const ai = w.id && this.scene.textures.exists(`wai-${w.id}`);
+    this.weapon = (ai ? this.scene.add.image(0, 0, `wai-${w.id}`).setOrigin(0.12, 0.88).setScale(this.unit * 0.9)
+      : pack && w.art && w.id ? this.scene.add.image(0, 0, weaponArtKey(this.scene, w.id, w.art)).setOrigin(0.5, 0.88).setScale(this.unit * 0.62 * (w.art.scale ?? 1))
       : pack ? this.scene.add.image(0, 0, 'cf-tools', w.icon).setOrigin(0.5, 0.85).setScale(this.unit * 0.95)
       : this.scene.add.image(0, 0, weaponKey(this.scene, w.shape, w.gem)).setOrigin(0.5, 0.85).setScale(this.unit * 0.8));
     this.add(this.weapon); this.weaponFace();
@@ -114,9 +116,13 @@ export class Pig extends Phaser.GameObjects.Container {
   private weaponFace() {
     if (!this.weapon) return;
     this.weapon.setVisible(this.dir !== 'up');
-    this.weapon.x = this.dir === 'down' ? this.unit * 8 : this.facing * this.unit * 9;
-    this.weapon.y = this.sprite.y - this.tall * 0.2;
-    this.weapon.setAngle(this.facing * 35);
+    const ai0 = this.weapon.texture.key.startsWith('wai-');
+    this.weapon.x = this.dir === 'down' ? this.unit * (ai0 ? 5 : 8) : this.facing * this.unit * (ai0 ? 5 : 9);
+    this.weapon.y = this.sprite.y - this.tall * (ai0 ? 0.1 : 0.2);
+    // arte da IA é diagonal (cabo embaixo à esquerda, ponta em cima à direita): só espelha, sem girar
+    const ai = this.weapon.texture.key.startsWith('wai-');
+    this.weapon.setFlipX(ai && this.facing < 0);
+    this.weapon.setAngle(ai ? 0 : this.facing * 35);
   }
 
   /** A capa fica atrás: some de frente, aparece inteira de costas e estreita de lado. */

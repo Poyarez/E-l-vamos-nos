@@ -1,3 +1,4 @@
+import { AI_WEAPONS } from '../../../shared/weaponart.ts';
 // Interface em HTML/CSS sobre o canvas: texto sempre nítido e nunca coberto pela arte.
 import type Phaser from 'phaser';
 import { CLASS_BY_ID } from '../../../shared/classes.ts';
@@ -174,7 +175,7 @@ function itemStats(d: (typeof ITEMS)[string]) {
 
 const ICON: Record<string, string> = { arma: '⚔️', armadura: '🛡️', amuleto: '📿', consumivel: '🧪', material: '💎',
   peito: '🥋', cabeca: '⛑️', ombros: '🦺', capa: '🧣', maos: '🧤', cintura: '🎗️', pernas: '👖', pes: '👢', secundaria: '🛡️', anel: '💍', berloque: '🔮', mascote: '🐾', montaria: '🐎', cosmetico: '✨', traje: '👘' };
-const iconOf = (d: (typeof ITEMS)[string]) => ICON[slotOf(d) ?? d.kind] ?? ICON[d.kind];
+const iconOf = (d: (typeof ITEMS)[string]) => AI_WEAPONS.has(d.id) ? `<img class="wico" src="weapons/inv/${d.id}.png" alt="">` : ICON[slotOf(d) ?? d.kind] ?? ICON[d.kind];
 /** item que a classe não pode usar: restrição de classe ou armadura pesada demais */
 const cantUse = (d: (typeof ITEMS)[string], cls: Parameters<typeof canWear>[0]) => (!!d.classes && !d.classes.includes(cls)) || !canWear(cls, d.armor);
 const pct = (v: number) => `${Math.round(v * 100)}%`;
