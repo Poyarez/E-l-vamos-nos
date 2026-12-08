@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.34.0 — 2026-12-08
+
+- **Overlay do OBS:** a arma agora segue a mão medida em cada quadro (`cf/hands.json`), como no jogo, e o rosto fica livre de frente.
+- **Adagas gêmeas do Ladino:** o sprite de IA era grande demais e tapava o rosto; agora usa a arte por código, no tamanho certo.
+- Conferido em captura: cetro do Sacerdote (sagrado) e adagas do Ladino (estocada).
+
 ## 0.33.0 — 2026-12-08
 
 - **Overlay do OBS com golpe animado:** a arma prepara, corta e volta no ataque, e balança de leve parado ou andando.

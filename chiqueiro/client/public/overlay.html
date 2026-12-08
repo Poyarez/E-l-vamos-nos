@@ -264,13 +264,16 @@
         a.wep.style.display = back ? 'none' : 'block';
         a.wep.style.height = wh + 'px'; a.wep.style.width = wh * 0.75 + 'px';
         const right = d === RIG.R || d === RIG.D;
-        a.wep.style.left = `calc(50% + ${(d === RIG.D ? 0.17 : right ? 0.15 : -0.15) * size}px)`;
-        a.wep.style.translate = '-50% 0'; a.wep.style.bottom = body * 0.2 + 'px';
+        const u = RIG.scale * AVA, hand = RIG.dir === 'cf' ? HANDS[idx] : null; // mão medida na folha: a arma segue o quadro
+        const hx = hand ? (hand[0] - 32) * u + (d === RIG.D ? 0.1 * size : (d === RIG.L ? -u : u)) : (d === RIG.D ? 0.17 : right ? 0.15 : -0.15) * size;
+        const hb = hand ? (RIG.foot - hand[1]) * u : body * 0.2;
+        a.wep.style.left = `calc(50% + ${hx}px)`;
+        a.wep.style.translate = '-50% 0'; a.wep.style.bottom = hb + 'px';
         const sw = a.act?.kind === 'slash' ? Math.max(0, Math.min(4, 4 - (a.act.until - tick))) : -1; // golpe: prepara (-50°) → corta (+70°) → volta
         const ang = sw < 0 ? 25 + 3 * Math.sin(tick * (walking ? 0.9 : 0.3)) : [-25, -50, 70, 55, 25][sw];
-        a.wep.style.bottom = body * 0.2 + (sw < 0 ? Math.sin(tick * (walking ? 0.9 : 0.3)) * 1.5 : sw === 2 ? -3 : 0) + 'px';
+        a.wep.style.bottom = hb + (sw < 0 ? Math.sin(tick * (walking ? 0.9 : 0.3)) * 1.5 : sw === 2 ? -3 : 0) + 'px';
         a.wep.style.transform = (d === RIG.L ? 'scaleX(-1) ' : '') + `rotate(${ang}deg)`;
-        if (a.p.welem && !back && tick % 2 === 0) fx(a, AURA[a.p.welem], parseFloat(a.wep.style.left.slice(10)) || 0, body * 0.75, body);
+        if (a.p.welem && !back && tick % 2 === 0) fx(a, AURA[a.p.welem], hx, hb + body * 0.5, body);
       }
       const st = styleOf(a.p.gear);
       if (st && tick % 3 === 0) fx(a, AURA[st], 0, body * 0.35, body);
@@ -284,6 +287,8 @@
       } else pet.style.backgroundImage = 'none';
     }
   }, 100);
+
+  let HANDS = {}; fetch('cf/hands.json').then((r) => r.ok && r.json()).then((h) => { if (h) HANDS = h; }).catch(() => {});
 
   async function poll() {
     try {
