@@ -258,8 +258,7 @@ def build(skin, look, base, layers):
     for lay in layers:
         over(body, lay, 0, 0)
     tools = {}
-    if look.get('weapon') == 'sword':
-        tools['sword'] = load('Tools/Iron/Iron_Sword.png')
+    # a espada não vem mais na folha: a arma equipada é desenhada pelo jogo (Pig.setWeapon); o arco continua (quadros de tiro)
     if look.get('weapon') == 'bow':
         tools['bow'] = load('Tools/Bow/Wooden_Bow.png')
     h = hat(*look['hat']) if look.get('hat') else None

@@ -26,7 +26,30 @@ FAMILIES = [
     ('Feet', 'Shoes_1_', 'shoes'),
 ]
 
-def gear_sheet(layer, base):
+EMBLEMS = ['ponto', 'cruz', 'losango', 'listra', 'v']
+ACCENTS = [(255, 214, 80), (120, 220, 255), (255, 110, 110), (150, 255, 150), (220, 150, 255), (255, 255, 255)]
+
+def decorate(fr, key):
+    """Detalhe desenhado em código, único por peça (forma e cor vêm do nome): emblema no peito/coxa e debrum nas bordas."""
+    h = sum(ord(ch) * (i + 3) for i, ch in enumerate(key))
+    ys, xs = np.where(fr[..., 3] > 0)
+    if len(ys) < 12: return
+    cx, y0, y1 = int(xs.mean()), ys.min(), ys.max()
+    col = ACCENTS[h % len(ACCENTS)] + (255,)
+    cy = (y0 + y1) // 2
+    if key.startswith('shoes'):
+        fr[y0:y0 + 1, xs.min():xs.max() + 1][fr[y0:y0 + 1, xs.min():xs.max() + 1, 3] > 0] = col  # cano do sapato
+        return
+    pts = {'ponto': [(0, 0)], 'cruz': [(0, -1), (-1, 0), (0, 0), (1, 0), (0, 1)], 'losango': [(0, -1), (-1, 0), (1, 0), (0, 1)],
+           'listra': [(-2, 0), (-1, 0), (0, 0), (1, 0), (2, 0)], 'v': [(-2, -1), (-1, 0), (0, 1), (1, 0), (2, -1)]}[EMBLEMS[(h // 7) % len(EMBLEMS)]]
+    for dy, dx in ((q[1], q[0]) for q in pts):
+        yy, xx = cy + dy, cx + dx
+        if fr[yy, xx, 3] > 0: fr[yy, xx] = col
+    if (h // 3) % 2:  # debrum: borda de cima da peça
+        for x in range(xs.min(), xs.max() + 1):
+            if fr[y0, x, 3] > 0: fr[y0, x] = col
+
+def gear_sheet(layer, base, key=''):
     """Mesma montagem de B.build, só com a peça: tira a pele humana, estica e aplica a pancinha."""
     for src in B.HUMAN:
         layer[(layer[..., :3] == src).all(-1) & (layer[..., 3] > 0), 3] = 0
@@ -41,6 +64,7 @@ def gear_sheet(layer, base):
                 if name != 'ko':
                     fr, sh = B.stretch(fr, y); y -= sh
                     if B.BELLY: B.belly(fr, y + 12, x + 5 + (vi == 1))
+                    if key and vi != 2: decorate(fr, key)
                 for d in {0: ['down'], 2: ['up'], 1: ['right', 'left']}[vi]:
                     f2 = fr[:, ::-1] if d == 'left' else fr
                     R = ai * 4 + B.OUT_DIRS.index(d)
@@ -55,7 +79,7 @@ def main():
     for folder, prefix, fam in FAMILIES:
         for p in sorted((PLAYER / folder).glob(f'{prefix}*.png')):
             key = f'{fam}_{p.stem[len(prefix):].lower()}'
-            Image.fromarray(gear_sheet(B.load(f'{folder}/{p.name}'), base)).save(OUT / f'{key}.png', optimize=True)
+            Image.fromarray(gear_sheet(B.load(f'{folder}/{p.name}'), base, key)).save(OUT / f'{key}.png', optimize=True)
             keys.append(key)
     (B.OUT / 'gear.json').write_text(json.dumps(keys))
     shutil.copy(ICONS, B.OUT / 'tools.png')

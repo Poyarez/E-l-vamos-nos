@@ -1,3 +1,4 @@
+import type { WeaponArt } from '../../../shared/weaponart.ts';
 // Assets do pacote Ninja Adventure (CC0) gerados por tools/build_pack.py em client/public/pack/.
 import Phaser from 'phaser';
 import { CLASSES } from '../../../shared/classes.ts';
@@ -176,6 +177,43 @@ export function outfitKey(scene: Phaser.Scene, base: string, hue: number, style?
   animsFor(scene.anims, key);
   return key;
 }
+
+/** Arma única: forma do pacote (cf-tools), metal recolorido e um detalhe desenhado em código (gema, chamas, espinhos…). Retorna a textura 24x24. */
+export function weaponArtKey(scene: Phaser.Scene, id: string, icon: number, art: WeaponArt): string {
+  const key = `arma-${id}`;
+  if (scene.textures.exists(key)) return key;
+  const N = 24, c = document.createElement('canvas'); c.width = c.height = N;
+  const x = c.getContext('2d', { willReadFrequently: true })!;
+  x.imageSmoothingEnabled = false;
+  x.drawImage(scene.textures.get('cf-tools').getSourceImage() as CanvasImageSource, icon * 16, 0, 16, 16, 4, 4, 16, 16);
+  const d = x.getImageData(0, 0, N, N), t = [1, 3, 5].map((i) => parseInt(art.tint.slice(i, i + 2), 16));
+  const alpha = (px: number, py: number) => px >= 0 && py >= 0 && px < N && py < N && d.data[(py * N + px) * 4 + 3] > 0;
+  for (let i = 0; i < d.data.length; i += 4) { // metal (cinza claro, pouca cor) ganha a cor da arma; madeira fica
+    const [r, g, b, al] = [d.data[i], d.data[i + 1], d.data[i + 2], d.data[i + 3]];
+    if (al && Math.max(r, g, b) - Math.min(r, g, b) < 45 && r > 100) for (let k = 0; k < 3; k++) d.data[i + k] = Math.min(255, (d.data[i + k] / 255) * t[k] * 1.15);
+  }
+  x.putImageData(d, 0, 0);
+  const px = (X: number, Y: number, col: string) => { x.fillStyle = col; x.fillRect(X, Y, 1, 1); };
+  const ys = [...Array(N).keys()].filter((y) => [...Array(N).keys()].some((xx) => alpha(xx, y)));
+  const top = ys[0] ?? 4, mid = Math.round((top + (ys.at(-1) ?? 20)) / 2), cx = [...Array(N).keys()].filter((xx) => alpha(xx, mid)).reduce((s, v, _, a2) => s + v / a2.length, 12) | 0 || 12;
+  const A = art.accent;
+  switch (art.deco) {
+    case 'gema': px(cx, mid, A); px(cx + 1, mid, A); px(cx, mid + 1, A); px(cx + 1, mid + 1, shadeHex(A)); px(cx, mid, '#ffffffcc'); break;
+    case 'chamas': for (let i = 0; i < 7; i++) { const fx = cx - 3 + ((i * 5) % 7), fy = top - 1 - (i % 3); px(fx, fy, i % 2 ? A : '#ffe27a'); px(fx, fy + 1, A); } break;
+    case 'espinhos': for (let y = mid - 3; y <= mid + 3; y += 3) { px(cx - 3, y, A); px(cx - 4, y - 1, A); px(cx + 4, y, A); px(cx + 5, y - 1, A); } break;
+    case 'raio': for (let i = 0; i < 9; i++) px(cx - 4 + i, mid - 3 + (i % 2) * 2 + (i > 4 ? 1 : 0), A); px(cx, top, A); px(cx + 1, top - 1, A); break;
+    case 'folhas': for (const [dx, dy] of [[-2, 0], [2, -3], [-2, 4], [3, 3]]) { px(cx + dx, mid + dy, A); px(cx + dx + 1, mid + dy - 1, shadeHex(A)); } break;
+    case 'runas': for (let y = top + 2; y < top + 14; y += 3) { px(cx, y, A); px(cx + 1, y + 1, A); px(cx - 1, y + 1, A); } break;
+    case 'dourado': for (let Y = 0; Y < N; Y++) for (let X = 0; X < N; X++) if (!alpha(X, Y) && (alpha(X + 1, Y) || alpha(X - 1, Y) || alpha(X, Y + 1) || alpha(X, Y - 1))) px(X, Y, A); break;
+    case 'veneno': for (let i = 0; i < 4; i++) { px(cx + 2 - i, mid + i, A); px(cx + 2 - i, mid + i + 2, A); } px(cx, top - 1, A); break;
+    case 'gelo': for (let i = 0; i < 5; i++) { px(cx - 3 + i * 2, mid - 2 - (i % 2) * 2, A); px(cx - 3 + i * 2, top + i, '#ffffff'); } break;
+    case 'sombra': for (let Y = 0; Y < N; Y++) for (let X = 0; X < N; X++) if (!alpha(X, Y) && (alpha(X + 1, Y) || alpha(X - 1, Y))) px(X, Y, '#2a1a4acc'); for (let i = 0; i < 6; i++) px(cx - 5 + ((i * 7) % 11), top + ((i * 5) % 14), A); break;
+  }
+  scene.textures.addCanvas(key, c);
+  scene.textures.get(key).setFilter(Phaser.Textures.FilterMode.NEAREST);
+  return key;
+}
+const shadeHex = (hex: string) => `#${[1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) * 0.6).toString(16).padStart(2, '0')).join('')}`;
 
 /** Arma na mão do porquinho (pixel art em canvas): forma pelo nome da arma, cor da gema pela raridade. */
 export function weaponKey(scene: Phaser.Scene, shape: 'espada' | 'cajado' | 'machado' | 'arco', gem: string): string {

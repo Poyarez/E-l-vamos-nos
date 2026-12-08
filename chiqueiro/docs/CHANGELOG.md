@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.21.0 — 2026-12-08
+
+- **Cada arma com forma e detalhe próprios:** as 25 armas usam uma forma do pacote (espada, machado, picareta, martelo, arco, lança, vara, tocha), metal recolorido e um detalhe desenhado em código: gema, chamas, espinhos, raio, folhas, runas, debrum dourado, veneno, gelo ou sombra; o tamanho cresce com a raridade. A arma gira no golpe e no feitiço.
+- **Armaduras com emblema próprio:** cada peça ganha um emblema (ponto, cruz, losango, listra ou V) numa cor de destaque e, às vezes, debrum, desenhados em código por cima do pacote.
+- A espada embutida nas folhas dos porquinhos saiu (`build_cf_pigs.py`): quem aparece com espada é quem tem arma equipada. Rode de novo `build_cf_pigs.py` e `build_cf_gear.py`.
+
 ## 0.20.0 — 2026-12-08
 
 - **Armaduras e armas com visual do pacote Cute Fantasy (Kenmi):** peito, pernas e pés equipados agora aparecem no corpo do porquinho, como camadas desenhadas pelo pacote que você comprou (Farmer, Lumberjack, Royal e Plate, cada um em várias cores). Material x tier dá uma peça diferente (24 peitos e 24 calças diferentes, 6 sapatos), e as armaduras especiais (Colete de Sapo, Cota de Cristal, Couraça do Demônio…) têm a sua. A arma na mão usa os desenhos do pacote: espada, machado, picareta, martelo, arco, lança, bastão e tocha, escolhidos pelo nome da arma. Todo mundo vê na vila.

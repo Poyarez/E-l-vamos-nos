@@ -2,7 +2,8 @@
 import Phaser from 'phaser';
 import { CLASS_BY_ID, type ClassId } from '../../../shared/classes.ts';
 import type { Appearance } from '../../../shared/protocol.ts';
-import { weaponKey, capeKey, charKey, hatKey, outfitKey, rig, S, type Dir, type OutfitStyle } from '../pack/assets.ts';
+import type { WeaponArt } from '../../../shared/weaponart.ts';
+import { weaponArtKey, weaponKey, capeKey, charKey, hatKey, outfitKey, rig, S, type Dir, type OutfitStyle } from '../pack/assets.ts';
 
 export interface PigLook { classId: ClassId; appearance: Appearance; npc?: string }
 
@@ -98,13 +99,14 @@ export class Pig extends Phaser.GameObjects.Container {
 
   private weapon?: Phaser.GameObjects.Image;
   /** Arma equipada na mão (só aparece de frente e de lado). */
-  setWeapon(w?: { shape: 'espada' | 'cajado' | 'machado' | 'arco'; gem: string; icon: number }) {
-    const k = w && `${w.shape}${w.gem}${w.icon}`;
+  setWeapon(w?: { shape: 'espada' | 'cajado' | 'machado' | 'arco'; gem: string; icon: number; id?: string; art?: WeaponArt }) {
+    const k = w && `${w.id ?? w.shape}${w.gem}${w.icon}`;
     if (this.weaponId === k) return;
     this.weaponId = k; this.weapon?.destroy(); this.weapon = undefined;
     if (!w) return;
     const pack = this.scene.textures.exists('cf-tools');
-    this.weapon = (pack ? this.scene.add.image(0, 0, 'cf-tools', w.icon).setOrigin(0.5, 0.85).setScale(this.unit * 0.95)
+    this.weapon = (pack && w.art && w.id ? this.scene.add.image(0, 0, weaponArtKey(this.scene, w.id, w.icon, w.art)).setOrigin(0.5, 0.8).setScale(this.unit * 0.75 * (w.art.scale ?? 1))
+      : pack ? this.scene.add.image(0, 0, 'cf-tools', w.icon).setOrigin(0.5, 0.85).setScale(this.unit * 0.95)
       : this.scene.add.image(0, 0, weaponKey(this.scene, w.shape, w.gem)).setOrigin(0.5, 0.85).setScale(this.unit * 0.8));
     this.add(this.weapon); this.weaponFace();
   }
@@ -112,9 +114,9 @@ export class Pig extends Phaser.GameObjects.Container {
   private weaponFace() {
     if (!this.weapon) return;
     this.weapon.setVisible(this.dir !== 'up');
-    this.weapon.x = this.dir === 'down' ? this.unit * 6 : this.facing * this.unit * 5;
-    this.weapon.y = this.sprite.y - this.tall * 0.3;
-    this.weapon.setAngle(this.facing * 25);
+    this.weapon.x = this.dir === 'down' ? this.unit * 8 : this.facing * this.unit * 9;
+    this.weapon.y = this.sprite.y - this.tall * 0.2;
+    this.weapon.setAngle(this.facing * 35);
   }
 
   /** A capa fica atrás: some de frente, aparece inteira de costas e estreita de lado. */
@@ -219,10 +221,20 @@ export class Pig extends Phaser.GameObjects.Container {
 
   private lunge(px: number, ms: number) {
     this.scene.tweens.add({ targets: this.sprite, x: px * this.facing * this.unit, duration: ms, yoyo: true, ease: 'Quad.easeOut' });
+
+  }
+
+  /** A arma gira para frente e volta durante o golpe. */
+  private swing(ms: number) {
+    if (!this.weapon) return;
+    this.scene.tweens.killTweensOf(this.weapon);
+    this.weaponFace(); // volta à pose base antes de girar, senão golpes seguidos acumulam ângulo
+    const a = this.weapon.angle;
+    this.scene.tweens.add({ targets: this.weapon, angle: a + this.facing * 110, duration: ms, yoyo: true, ease: 'Quad.easeOut', onComplete: () => this.weaponFace() });
   }
 
   async attackMelee(onImpact?: () => void, big = false) {
-    this.lunge(big ? 10 : 5, big ? 160 : 120);
+    this.lunge(big ? 10 : 5, big ? 160 : 120); this.swing(big ? 160 : 120);
     await this.act(big ? 'slash2' : 'slash', onImpact);
   }
 
@@ -232,7 +244,8 @@ export class Pig extends Phaser.GameObjects.Container {
     return archer ? this.act('shoot', onRelease) : this.attackMelee(onRelease);
   }
 
-  async cast(onRelease?: () => void, _big = false) { await this.act('cast', onRelease); }
+  async cast(onRelease?: () => void, _big = false) {
+    this.swing(220); await this.act('cast', onRelease); }
 
   hurt() {
     if (this.ko) return;
