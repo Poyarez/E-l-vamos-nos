@@ -1,4 +1,5 @@
 // Aventureiro suíno: sprite de 4 direções com andar, guarda, golpe, magia, tiro e caído (folhas descritas pelo rig).
+import { handMap } from '../pack/assets.ts';
 import { ELEM_AURA, STYLE_AURA, startAura } from './auras.ts';
 import Phaser from 'phaser';
 import { CLASS_BY_ID, type ClassId } from '../../../shared/classes.ts';
@@ -256,6 +257,7 @@ export class Pig extends Phaser.GameObjects.Container {
 
   private weaponBusy = false;
   private wBase = { x: 0, y: 0, a: 0 };
+  private wOff = { x: 0, y: 0, a: 0 };
   private weaponKind = 'espada';
   private idleOn = false;
 
@@ -267,22 +269,29 @@ export class Pig extends Phaser.GameObjects.Container {
     type St = [dx: number, dy: number, da: number, ms: number, ease: string];
     const steps: St[] = act === 'cast' ? [[-1, -5, -20, 160, 'Sine.easeOut'], [0, -6, -10, 140, 'Sine.easeInOut'], [4, -3, 35, 110, 'Cubic.easeIn'], [0, 0, 0, 200, 'Sine.easeInOut']]
       : act === 'shoot' ? [[-2, 0, 12, 260, 'Sine.easeOut'], [3, 0, 14, 60, 'Cubic.easeIn'], [0, 0, 0, 180, 'Sine.easeInOut']]
-      : heavy ? [[-1, -5, -75, 170, 'Sine.easeOut'], [4, 2, 105, 110, 'Cubic.easeIn'], [4, 2, 100, 60, 'Linear'], [0, 0, 0, 240, 'Sine.easeInOut']]
-      : stab ? [[-3, 0, -10, 100, 'Sine.easeOut'], [7, 0, 30, 90, 'Cubic.easeIn'], [7, 0, 30, 60, 'Linear'], [0, 0, 0, 200, 'Sine.easeInOut']]
-      : [[-2, -1, -45, act === 'slash2' ? 140 : 120, 'Sine.easeOut'], [5, 1, 95, 140, 'Cubic.easeIn'], [0, 0, 0, 200, 'Sine.easeInOut']];
-    this.scene.tweens.killTweensOf(w); this.weaponFace(); this.weaponBusy = true;
-    const f = this.facing, u = this.unit, b = this.wBase;
-    this.scene.tweens.chain({ targets: w, tweens: steps.map(([dx, dy, da, ms, ease]) => ({ x: b.x + dx * u * f, y: b.y + dy * u, angle: b.a + da * f, duration: ms, ease })),
-      onComplete: () => { this.weaponBusy = false; this.weaponFace(); } });
+      : heavy ? [[-1, -3, -60, 170, 'Sine.easeOut'], [3, 2, 100, 110, 'Cubic.easeIn'], [3, 2, 95, 60, 'Linear'], [0, 0, 0, 240, 'Sine.easeInOut']]
+      : stab ? [[-2, 0, -10, 100, 'Sine.easeOut'], [5, 0, 30, 90, 'Cubic.easeIn'], [5, 0, 30, 60, 'Linear'], [0, 0, 0, 200, 'Sine.easeInOut']]
+      : [[-1, -1, -40, act === 'slash2' ? 140 : 120, 'Sine.easeOut'], [3, 1, 90, 140, 'Cubic.easeIn'], [0, 0, 0, 200, 'Sine.easeInOut']];
+    this.scene.tweens.killTweensOf(this.wOff); this.weaponBusy = true;
+    const f = this.facing, u = this.unit;
+    this.scene.tweens.chain({ targets: this.wOff, tweens: steps.map(([dx, dy, da, ms, ease]) => ({ x: dx * u * f, y: dy * u, a: da * f, duration: ms, ease })),
+      onComplete: () => { this.weaponBusy = false; this.wOff.x = this.wOff.y = this.wOff.a = 0; } });
   }
 
-  /** Parada ou andando, a arma acompanha o corpo: sobe e desce com o passo e balança de leve. */
+  /** A arma segue a mão do porquinho quadro a quadro (posição medida na folha do pacote) e, parada ou andando, balança de leve. */
   private weaponIdle() {
     const w = this.weapon;
-    if (!w || this.weaponBusy || !w.active) return;
-    const t = this.scene.time.now, walk = this._walking;
-    w.y = this.wBase.y + Math.sin(t * (walk ? 0.022 : 0.004)) * this.unit * (walk ? 1.3 : 0.35);
-    w.angle = this.wBase.a + this.facing * Math.sin(t * (walk ? 0.011 : 0.003)) * (walk ? 7 : 2);
+    if (!w || !w.active) return;
+    const fr = Number(this.sprite.frame?.name), hand = handMap[fr];
+    let bx = this.wBase.x, by = this.wBase.y;
+    if (hand && this.dir !== 'up') {
+      bx = this.sprite.x + (hand[0] - 32) * this.sprite.scaleX + (this.dir === 'down' ? 0 : this.facing * this.unit * 1);
+      by = this.sprite.y + (hand[1] - rig.foot) * this.sprite.scaleY;
+    }
+    const t = this.scene.time.now, walk = this._walking, idle = this.weaponBusy ? 0 : 1;
+    w.x = bx + this.wOff.x;
+    w.y = by + this.wOff.y + idle * Math.sin(t * (walk ? 0.022 : 0.004)) * this.unit * (walk ? 0.8 : 0.25);
+    w.angle = this.wBase.a + this.wOff.a + idle * this.facing * Math.sin(t * (walk ? 0.011 : 0.003)) * (walk ? 6 : 2);
   }
 
   async attackMelee(onImpact?: () => void, big = false) {

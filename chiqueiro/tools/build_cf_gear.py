@@ -196,7 +196,9 @@ def cut(fr, part):
         keep[max(y1 - 3, 0):y1 - 1, :] = True
     fr[~(a & keep), 3] = 0
 
-def gear_sheet(layer, base, part="", mat="", idx=0):
+HANDS = {}  # índice do quadro -> [x, y] da mão que segura a arma (pixels do quadro 64x64)
+
+def gear_sheet(layer, base, part="", mat="", idx=0, rec=False):
     """Mesma montagem de B.build, só com a peça: tira a pele humana, estica e aplica a pancinha."""
     if part != 'g':  # luvas usam a própria mão (pele) como máscara
         for src in B.HUMAN:
@@ -212,6 +214,13 @@ def gear_sheet(layer, base, part="", mat="", idx=0):
                 if name != 'ko':
                     fr, sh = B.stretch(fr, y); y -= sh
                     if B.BELLY: B.belly(fr, y + 12, x + 5 + (vi == 1))
+                    if rec:
+                        ys, xs = np.where(fr[..., 3] > 0)
+                        for d in {0: ['down'], 2: ['up'], 1: ['right', 'left']}[vi]:
+                            if len(xs) and d != 'up':
+                                m = xs if d != 'left' else 63 - xs  # espelha para 'left'
+                                sel = m >= np.median(m) if d != 'down' else m >= 32
+                                if sel.any(): HANDS[(ai * 4 + B.OUT_DIRS.index(d)) * B.COLS + k] = [round(float(m[sel].mean() if d != 'left' else 63 - m[sel].mean()), 1), round(float(ys[sel].mean()), 1)]
                     if part in ('s', 't', 'h'): cut(fr, part)
                     if part: paint(fr, part, mat, idx, vi)
                 for d in {0: ['down'], 2: ['up'], 1: ['right', 'left']}[vi]:
@@ -234,6 +243,8 @@ def main():
                 key = f'{part}_{mat}_{idx}'
                 Image.fromarray(gear_sheet(B.load(f), base, part, mat, idx)).save(OUT / f'{key}.png', optimize=True)
                 keys.append(key)
+    gear_sheet(B.load(masks['g']), base, 'g', 'couro', 0, True)  # só para medir onde fica a mão em cada quadro
+    (B.OUT / 'hands.json').write_text(json.dumps(HANDS))
     (B.OUT / 'gear.json').write_text(json.dumps(keys))
     shutil.copy(ICONS, B.OUT / 'tools.png')
     print(f'{len(keys)} camadas em {OUT}')

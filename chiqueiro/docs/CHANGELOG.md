@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.31.0 — 2026-12-08
+
+- **Arma segue a mão de verdade:** o script das armaduras grava a posição da mão em cada quadro (`cf/hands.json`) e a arma é presa nela, em vez de flutuar. Golpes (arco da espada, machado, estocada, cajado, arco e flecha) partem da mão e voltam a ela.
+- **Limites conhecidos:** a overlay do OBS ainda mostra a arma parada na mão (sem o golpe animado); o pacote de arte (Cute Fantasy) continua fora do repositório, gere com `python3 tools/build_cf_gear.py`.
+
 ## 0.30.0 — 2026-12-08
 
 - **Silhuetas de armadura diferentes (não só cor):** cada estilo e material muda o formato da peça. Elmos: chifres (Fúria), cume alto (Bastião), capuz pontudo (Arcano), tiara (Ágil), crista, chapéu, gorjal e capuz por material. Ombreiras: espinhos, espaldares enormes, cristais flutuantes. Peito: saia de manto, barra de malha, faldões de placa, tabardo, barra serrilhada, túnica longa.

@@ -41,6 +41,8 @@ const CF: Rig = {
 export let rig: Rig = LPC;
 let sheetDir = '../lpc';
 let gearKeys: string[] = [];
+/** Onde fica a mão que segura a arma em cada quadro da folha (pixels do quadro): medido de cf/hands.json. */
+export let handMap: Record<string, [number, number]> = {};
 /** Ferramentas do pacote (ícones 16x16 em fila) e camadas de armadura: só existem se foram geradas. */
 
 export const SKIN_NAMES = ['Rosado', 'Dourado', 'Caramelo', 'Malhado', 'Javali', 'Carvão'];
@@ -54,6 +56,7 @@ export async function detectCuteFantasy() {
   } catch { return; }
   rig = CF; sheetDir = '../cf';
   try { const g = await fetch('cf/gear.json'); if (g.ok) gearKeys = await g.json(); } catch { /* sem armaduras do pacote */ }
+  try { const h = await fetch('cf/hands.json'); if (h.ok) handMap = await h.json(); } catch { /* sem mapa de mãos: a arma usa a posição fixa */ }
   SKIN_COLORS = ['#FAB8C4', '#F8CC70', '#DC965C', '#FAF0E2', '#966442', '#6E6678'];
 }
 /** Retrato do porquinho (quadro parado, de frente) como imagem, para os painéis em HTML. */
