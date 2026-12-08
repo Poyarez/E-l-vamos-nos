@@ -596,3 +596,27 @@ test('guilda: fundar custa ouro, entrar, bônus por membro, liderança passa ao 
   b2.w.msg({ type: 'guild.leave' });
   assert.equal(db.guilds().length, 0, 'guilda vazia some');
 });
+
+test('temporada: abates contam, a virada premia o top e zera só a temporada', async () => {
+  const db = openDb(':memory:');
+  const gate = new LiveGate([{ platform: 'twitch', check: async () => true }]);
+  await gate.poll();
+  const game = createGame({ db, gate, rng: seededRng(9), log: () => {} });
+  const w = fakeWs(); game.connect(w.ws);
+  w.msg({ type: 'hello', token: 'token-temporada-1234567890' });
+  w.msg({ type: 'create', name: 'Campeao', classId: 'guerreiro', appearance: { skin: 0, eyes: 0 } });
+  db.raw.exec('UPDATE characters SET season_kills = 7, kills = 7');
+  assert.equal(db.seasonNumber(), 1);
+  assert.deepEqual(db.seasonTop(5).map((t) => [t.name, t.season_kills]), [['Campeao', 7]]);
+  w.close(); // grava e sai da memória
+  db.raw.exec('UPDATE characters SET season_kills = 7, kills = 7, gold = 0');
+  const w2 = fakeWs(); game.connect(w2.ws);
+  w2.msg({ type: 'hello', token: 'token-temporada-1234567890' });
+  const top = game.endSeason();
+  assert.equal(top[0].name, 'Campeao');
+  assert.equal(db.seasonNumber(), 2);
+  const row = db.findById(top[0].id)!;
+  assert.equal(row.season_kills, 0);
+  assert.equal(row.kills, 7, 'abates totais ficam');
+  assert.equal(row.gold, 5000, 'campeão leva 5.000');
+});

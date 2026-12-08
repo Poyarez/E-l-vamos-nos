@@ -15,6 +15,7 @@ export interface CharacterRow {
   /** 1 = banido pelo streamer */ banned: number;
   created_at: string;
   guild_id: number | null;
+  season_kills: number;
 }
 
 const MIGRATIONS = [
@@ -88,6 +89,12 @@ const MIGRATIONS = [
    ALTER TABLE characters ADD COLUMN guild_id INTEGER;`,
   `ALTER TABLE guilds ADD COLUMN tag TEXT NOT NULL DEFAULT '';
    ALTER TABLE guilds ADD COLUMN open INTEGER NOT NULL DEFAULT 1;`,
+  `ALTER TABLE characters ADD COLUMN season_kills INTEGER NOT NULL DEFAULT 0;
+   CREATE TABLE seasons (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     ended_at TEXT NOT NULL DEFAULT (datetime('now')),
+     winners TEXT NOT NULL
+   );`,
 ];
 
 export type Db = ReturnType<typeof openDb>;
@@ -125,7 +132,7 @@ export function openDb(path: string) {
     nameTaken: db.prepare('SELECT 1 FROM characters WHERE name_key = ?'),
     insert: db.prepare(`INSERT INTO characters (platform, platform_user_id, name, name_key, class_id, appearance)
                         VALUES (?, ?, ?, ?, ?, ?)`),
-    save: db.prepare(`UPDATE characters SET level = ?, xp = ?, gold = ?, kills = ?, updated_at = datetime('now') WHERE id = ?`),
+    save: db.prepare(`UPDATE characters SET level = ?, xp = ?, gold = ?, kills = ?, season_kills = ?, updated_at = datetime('now') WHERE id = ?`),
     inv: db.prepare('SELECT id, item_id, qty, equipped, plus FROM inventory WHERE character_id = ? ORDER BY id'),
     invSetPlus: db.prepare('UPDATE inventory SET plus = ? WHERE id = ?'),
     invStack: db.prepare('SELECT id FROM inventory WHERE character_id = ? AND item_id = ? AND equipped = 0'),
@@ -148,6 +155,9 @@ export function openDb(path: string) {
     aucDel: db.prepare('DELETE FROM auctions WHERE id = ?'),
     aucCount: db.prepare('SELECT COUNT(*) AS n FROM auctions WHERE seller_id = ?'),
     addGold: db.prepare('UPDATE characters SET gold = gold + ? WHERE id = ?'),
+    seasonTop: db.prepare('SELECT id, name, class_id, season_kills FROM characters WHERE season_kills > 0 AND banned = 0 ORDER BY season_kills DESC, id ASC LIMIT ?'),
+    seasonCount: db.prepare('SELECT COUNT(*) AS n FROM seasons'),
+    seasonAdd: db.prepare('INSERT INTO seasons (winners) VALUES (?)'),
     raidAdd: db.prepare('INSERT INTO raids (boss, won, participants) VALUES (?, ?, ?)'),
     raidList: db.prepare('SELECT boss, at, won, participants FROM raids ORDER BY id DESC LIMIT ?'),
   };
@@ -205,8 +215,18 @@ export function openDb(path: string) {
         return id;
       });
     },
-    saveCharacter: (c: { id: number; level: number; xp: number; gold: number; kills: number }) =>
-      q.save.run(c.level, c.xp, c.gold, c.kills, c.id),
+    saveCharacter: (c: { id: number; level: number; xp: number; gold: number; kills: number; season_kills: number }) =>
+      q.save.run(c.level, c.xp, c.gold, c.kills, c.season_kills, c.id),
+    /** Temporada: ranking por abates desde a última virada. */
+    seasonTop: (n: number) => q.seasonTop.all(n) as unknown as { id: number; name: string; class_id: ClassId; season_kills: number }[],
+    seasonNumber: () => (q.seasonCount.get() as { n: number }).n + 1,
+    /** Fecha a temporada: guarda os vencedores e zera os abates de todos. */
+    endSeason: () => tx(() => {
+      const top = q.seasonTop.all(10) as unknown as { id: number; name: string; season_kills: number }[];
+      q.seasonAdd.run(JSON.stringify(top.map((t) => ({ id: t.id, name: t.name, kills: t.season_kills }))));
+      db.exec('UPDATE characters SET season_kills = 0');
+      return top;
+    }),
     listInventory,
     addItem,
     /** Remove `qty` do item; devolve false se não houver o suficiente. */

@@ -225,6 +225,7 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
       stats: s,
       talents: c.talents, professions: c.professions, talentPoints: talentPoints(r.level) - spentPoints(c.talents), skill: c.row.skill, activeSkill: skillOf(c), equipped, inventory: db.listInventory(r.id), quest: db.getQuest(r.id), chatCode: chatCode(r.id), accounts: db.accountsOf(r.id),
       feats: { stats: { ...c.feats.stats, kills: r.kills, level: r.level }, done: c.feats.done },
+      season: { number: db.seasonNumber(), kills: r.season_kills, rank: r.season_kills ? db.seasonTop(100).findIndex((x) => x.id === r.id) + 1 || null : null },
       guild: guildView(c),
       party: partyOf.has(r.id) ? partyIds(r.id).map((id): PartyMember => { const m = chars.get(id)!; return { id, name: m.row.name, classId: m.row.class_id, level: m.row.level, region: m.hunt?.regionId ?? null }; }) : null,
     };
@@ -385,7 +386,7 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
 
   const auctions = (me: number): AuctionView[] => db.listAuctions().map((a) => ({ id: a.id, itemId: a.item_id, qty: a.qty, price: a.price, seller: a.seller, mine: a.seller_id === me, plus: a.plus }))
     .filter((a) => ITEMS[a.itemId]); // item removido do jogo: some da lista
-  function persist(c: LiveChar) { db.saveCharacter({ id: c.row.id, level: c.row.level, xp: c.row.xp, gold: c.row.gold, kills: c.row.kills }); }
+  function persist(c: LiveChar) { db.saveCharacter({ id: c.row.id, level: c.row.level, xp: c.row.xp, gold: c.row.gold, kills: c.row.kills, season_kills: c.row.season_kills }); }
 
   function endHunt(c: LiveChar, reason?: string) {
     c.hunt = null;
@@ -426,7 +427,7 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
       if (boostOn()) { e.xp *= 2; e.gold *= 2; } // muda o evento antes de enviar: o registro mostra o valor dobrado
       changed = true;
       const r = c.row;
-      r.kills++;
+      r.kills++; r.season_kills++;
       const title = TITLES.find((t) => t.kills === r.kills);
       if (title) { announce('level', `${r.name} agora é ${title.name}!`); toChar(c, { type: 'notice', text: `Novo título da Guilda: ${title.name}!` }); }
       r.gold += e.gold;
@@ -539,6 +540,10 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
       case '!chefe': {
         const v = raidView(r.id);
         return v ? `👑 ${v.name}: ${Math.round((100 * v.hp) / v.maxHp)}% de vida · ${v.participants} lutando · meu dano ${v.myDmg}` : 'Nenhum chefe da live agora.';
+      }
+      case '!temporada': {
+        const rank = r.season_kills ? db.seasonTop(1000).findIndex((x) => x.id === r.id) + 1 : 0;
+        return `Temporada ${db.seasonNumber()}: ${r.season_kills} abates${rank ? ` · #${rank}` : ' · ainda sem posição'}`;
       }
       case '!guilda': {
         const g = guildView(c);
@@ -1065,6 +1070,7 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
         gate: gateView(),
         online: presence().map(({ name, classId, level, scene, appearance }) => ({ name, classId, level, scene, skin: appearance.skin })),
         feed: feed.filter((f) => f.id > since),
+        season: { number: db.seasonNumber(), top: db.seasonTop(5).map((r) => ({ name: r.name, kills: r.season_kills })) },
         top: db.top(10).map((r) => ({ name: r.name, classId: r.class_id, level: r.level, kills: r.kills })),
         total: db.countCharacters(),
         raid: raidView(),
@@ -1118,6 +1124,21 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
       announce('live', gate.isActive() ? 'A live começou: o mundo acordou!' : 'A live acabou: o mundo dorme até a próxima.');
     },
     saveAll() { for (const c of chars.values()) persist(c); },
+    /** Painel do streamer: fecha a temporada, premia o top 10 e zera os abates da temporada. */
+    endSeason() {
+      for (const c of chars.values()) persist(c);
+      const n = db.seasonNumber(), top = db.endSeason();
+      for (const c of chars.values()) c.row.season_kills = 0; // antes dos prêmios: persist() regravaria o valor antigo
+      const prize = [5000, 3000, 1500];
+      top.forEach((t, i) => {
+        const gold = prize[i] ?? 500, c = chars.get(t.id);
+        if (c) { c.row.gold += gold; persist(c); toChar(c, { type: 'notice', text: `🏅 Temporada ${n}: você ficou em #${i + 1}! +${gold} de ouro.` }); } else db.addGoldOffline(t.id, gold);
+      });
+      for (const c of chars.values()) toChar(c, { type: 'character', character: view(c) });
+      const text = top.length ? `🏅 Fim da Temporada ${n}! 1º ${top[0].name} (${top[0].season_kills} abates)${top[1] ? `, 2º ${top[1].name}` : ''}${top[2] ? `, 3º ${top[2].name}` : ''}. Temporada ${n + 1} começou!` : `Temporada ${n} encerrada sem vencedores. Temporada ${n + 1} começou!`;
+      announce('level', text); broadcast({ type: 'notice', text });
+      return top;
+    },
     /** Painel do streamer: procura porquinhos pelo nome. */
     findPlayers(part: string) {
       return db.searchByName(part).map((r) => {

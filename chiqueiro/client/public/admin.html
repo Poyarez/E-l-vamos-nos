@@ -68,6 +68,12 @@
       <div class="row"><button id="raidgo">Chamar o chefe agora</button></div>
     </section>
     <section>
+      <h2>🏅 Temporada</h2>
+      <p id="season" class="muted"></p>
+      <div class="row"><button id="seasongo" class="off">Encerrar temporada e premiar</button></div>
+      <p class="muted">Premia o top 10 em ouro (5.000 / 3.000 / 1.500 / 500 cada) e zera os abates da temporada de todo mundo. O nível e o resto do progresso ficam.</p>
+    </section>
+    <section>
       <h2>Aviso para todos os jogadores</h2>
       <form id="af" class="row"><input id="atext" maxlength="140" placeholder="Ex.: Evento de XP em 10 minutos!" style="flex:1" required><button>Enviar</button></form>
     </section>
@@ -127,6 +133,7 @@
       : 'Chave manual desligada. Se a Twitch/Kick estiverem configuradas, elas ligam o mundo sozinhas.';
     $('boost').textContent = s.gate.boostUntil ? `Ativo até ${new Date(s.gate.boostUntil).toLocaleTimeString('pt-BR')}. Também aparece no jogo e no overlay.` : 'Nenhum evento agora. Ótimo para recompensar o chat (meta de subs, raid, hype train).';
     $('raid').textContent = s.raid ? `${s.raid.name}: ${s.raid.hp}/${s.raid.maxHp} de vida, ${s.raid.participants} lutando, termina às ${new Date(s.raid.endsAt).toLocaleTimeString('pt-BR')}.` : 'Nenhum chefe agora. Ele aparece sozinho depois de 20 min de live e a cada 40 min; todo mundo que estiver caçando acerta ele.';
+    $('season').textContent = `Temporada ${s.season.number}. Líderes: ` + (s.season.top.map((p, i) => `${i + 1}º ${p.name} (${p.kills})`).join(' · ') || 'ninguém ainda');
     $('raidgo').disabled = !!s.raid || !s.gate.active;
     $('on').disabled = !!s.manualSince; $('off').disabled = !s.manualSince;
     $('n').textContent = s.online.length; $('total').textContent = s.total;
@@ -145,6 +152,7 @@
   $('on').onclick = async () => render(await api('live', { on: true }));
   $('off').onclick = async () => { if (confirm('Pausar o mundo para todos?')) render(await api('live', { on: false })); };
   document.querySelectorAll('[data-boost]').forEach((b) => { b.onclick = async () => { try { render(await api('boost', { minutes: Number(b.dataset.boost) })); } catch (err) { alert(err.message); } }; });
+  $('seasongo').onclick = async () => { if (confirm('Encerrar a temporada, premiar o top 10 e zerar os abates da temporada de todos?')) try { render(await api('season', {})); } catch (err) { alert(err.message); } };
   $('raidgo').onclick = async () => { try { render(await api('raid', {})); } catch (err) { alert(err.message); } };
   let items = [];
   async function findPlayers() {

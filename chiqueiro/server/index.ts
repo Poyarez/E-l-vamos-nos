@@ -172,6 +172,11 @@ export async function startServer(o: ServerOptions = {}) {
         adminDid(`${b.on ? 'Baniu' : 'Desbaniu'} ${name}`);
         return json(res, 200, status());
       }
+      if (url.pathname === '/api/admin/season' && req.method === 'POST') {
+        const top = game.endSeason();
+        adminDid(`Encerrou a temporada (${top.length} no ranking)`);
+        return json(res, 200, status());
+      }
       if (url.pathname === '/api/admin/announce' && req.method === 'POST') {
         let text: unknown;
         try { text = JSON.parse(await readBody(req)).text; } catch { return json(res, 400, { error: 'Corpo inválido.' }); }

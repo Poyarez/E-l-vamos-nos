@@ -350,11 +350,14 @@ export class VillageScene extends Phaser.Scene {
   private plazaPanel() {
     const here = net.players;
     const body = panel('Praça do Focinho Dourado', `<p>A estátua do Fundador vigia a praça há 200 anos. Ninguém sabe quem a esculpiu.</p>
+      <h3>🏅 Temporada ${net.character?.season.number ?? ''}</h3><div class="season">Carregando…</div>
       <h3>🏆 Mural dos Heróis</h3><div class="rank">Carregando…</div>
       <h3>Conectados agora (${here.length})</h3>
       <div class="inv">${here.map((p) => `<div class="item"><span class="n">${esc(p.name)}</span><span class="d">Nível ${p.level} · ${p.scene === 'caca' ? 'caçando' : 'na vila'}</span></div>`).join('')}</div>`,
     'Jogadores reais conectados ao servidor — nenhum é simulado.');
-    void fetch('/api/overlay').then((r) => r.json()).then((s: { top: { name: string; classId: string; level: number; kills: number }[] }) => {
+    void fetch('/api/overlay').then((r) => r.json()).then((s: { top: { name: string; classId: string; level: number; kills: number }[]; season: { top: { name: string; kills: number }[] } }) => {
+      const se = body.querySelector('.season');
+      if (se) se.innerHTML = s.season.top.length ? `<ol>${s.season.top.map((p) => `<li><b>${esc(p.name)}</b> · ${p.kills} abates</li>`).join('')}</ol>` : '<p class="hint">Ninguém pontuou ainda. Cada abate conta.</p>';
       const box = body.querySelector('.rank');
       if (box) box.innerHTML = `<ol>${s.top.map((p) => `<li><b>${esc(p.name)}</b> · Nível ${p.level} · ${p.kills} abates</li>`).join('')}</ol>`;
     }).catch(() => { const box = body.querySelector('.rank'); if (box) box.textContent = 'Mural indisponível agora.'; });

@@ -62,6 +62,7 @@
   <h2><span>🏆 Chiqueiro</span><span id="live" class="live">offline</span></h2>
   <div id="online" style="font-size:18px;font-weight:700;margin-bottom:6px"></div>
   <div id="raid" hidden></div>
+  <div id="season" style="font-size:15px;margin:2px 0 6px;color:#8a5a12"></div>
   <ol id="top"></ol>
 </section>
 <div id="feed" aria-live="polite"></div>
@@ -260,6 +261,8 @@
       if (on) on.textContent = `${ps.length} no jogo · ${ps.filter((p) => p.hunting || p.scene === 'caca').length} caçando${s.gate.boostUntil ? ' · ⚡ XP em dobro' : ''}`;
       const raid = document.getElementById('raid');
       if (raid) { raid.hidden = !s.raid; if (s.raid) raid.innerHTML = `👑 ${esc(s.raid.name)} · ${s.raid.participants} lutando<div class="bar"><i style="width:${(100 * s.raid.hp / s.raid.maxHp).toFixed(1)}%"></i></div>`; }
+      const se = document.getElementById('season');
+      if (se && s.season) se.textContent = `🏅 Temporada ${s.season.number}` + (s.season.top[0] ? ` · 1º ${s.season.top[0].name} (${s.season.top[0].kills})` : '');
       const top = document.getElementById('top');
       if (top) top.innerHTML = s.top.slice(0, TOPN).map((p, i) => `<li>${['🥇', '🥈', '🥉'][i] || (i + 1) + '.'} ${esc(p.name)} <span class="lv">Nv ${p.level}</span></li>`).join('') || '<li>Seja o primeiro!</li>';
       const feed = document.getElementById('feed');

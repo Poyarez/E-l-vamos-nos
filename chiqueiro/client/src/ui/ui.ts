@@ -135,6 +135,7 @@ export function characterPanel() {
       <div class="stat"><span>Defesa</span><b>${c.stats.def}</b></div>
       <div class="stat"><span>Ouro</span><b>${c.gold}</b></div>
       <div class="stat"><span>Abates</span><b>${c.kills}</b></div>
+      <div class="stat"><span>Temporada ${c.season.number}</span><b>${c.season.kills}${c.season.rank ? ` · #${c.season.rank}` : ''}</b></div>
     </div>
     <div class="skillbox"><b>${esc(cls.skill.name)}</b><br>${esc(cls.skill.description)} <small>(recarga ${cls.skill.cooldownMs / 1000}s)</small></div>
     <p><b>Arma:</b> ${esc(c.equipped.arma ? ITEMS[c.equipped.arma].name : 'mãos limpas')} · <b>Peito:</b> ${esc(c.equipped.peito ? ITEMS[c.equipped.peito].name : 'túnica de classe')}</p>

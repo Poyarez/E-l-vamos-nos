@@ -36,6 +36,8 @@ export interface CharacterView {
   chatCode: string;
   /** contas do chat ligadas, ex.: "twitch/fulano" */
   accounts: string[];
+  /** temporada atual: número, seus abates e posição (null = ainda sem abates) */
+  season: { number: number; kills: number; rank: number | null };
   /** guilda (comunidade) a que você pertence, com os membros e o bônus de XP/ouro */
   guild: GuildView | null;
   /** grupo atual (inclui você) */
