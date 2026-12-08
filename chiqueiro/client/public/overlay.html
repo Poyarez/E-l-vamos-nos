@@ -15,6 +15,9 @@
   #palco { position: absolute; left: 0; right: 0; bottom: var(--chao, 0px); height: 0; pointer-events: none; }
   .ava { position: absolute; bottom: 0; transition: left 0.1s linear; }
   .ava .spr { position: absolute; left: 50%; bottom: 0; translate: -50% 0; image-rendering: pixelated; background-repeat: no-repeat; }
+  .ava .gear { position: absolute; left: 50%; bottom: 0; translate: -50% 0; image-rendering: pixelated; background-repeat: no-repeat; }
+  .ava .wep { position: absolute; image-rendering: pixelated; background: no-repeat center bottom / contain; pointer-events: none; }
+  .ava .fx { position: absolute; border-radius: 50%; pointer-events: none; }
   .ava .pet { position: absolute; bottom: 0; image-rendering: pixelated; background-repeat: no-repeat; }
   .ava .nome { position: absolute; left: 50%; translate: -50% 0; white-space: nowrap; font: 800 15px/1 system-ui, sans-serif; color: #fff;
     text-shadow: 0 2px 0 var(--ink), 2px 0 0 var(--ink), -2px 0 0 var(--ink), 0 -2px 0 var(--ink); }
@@ -90,8 +93,8 @@
   const chao = Number(q.get('altura')); if (chao > 0 && chao < 600) document.documentElement.style.setProperty('--chao', chao + 'px');
   const AVA = Math.min(3, Math.max(0.5, Number(q.get('ava')) || 1));
   // mesmas folhas do jogo: Cute Fantasy (cf/) se o PC tiver, senão as LPC
-  let RIG = { dir: 'lpc', cols: 13, frame: 64, foot: 62, tall: 50, scale: 2.4, walk: (d, f) => d * 13 + 1 + (f % 8), idle: (d) => d * 13, slash: (d, f) => (4 + d) * 13 + (f % 6), ko: () => 16 * 13 + 5, L: 1, R: 3, D: 2 };
-  fetch('cf/manifest.json').then((r) => r.ok && r.json()).then((m) => { if (m && m.sheets) RIG = { dir: 'cf', cols: 8, frame: 64, foot: 40, tall: 27, scale: 4.5, walk: (d, f) => (4 + d) * 8 + (f % 6), idle: (d, f) => d * 8 + (f % 5), slash: (d, f) => (8 + d) * 8 + (f % 4), ko: (d) => (32 + d) * 8, L: 2, R: 3, D: 0 }; }).catch(() => {});
+  let RIG = { dir: 'lpc', cols: 13, frame: 64, foot: 62, tall: 50, scale: 2.4, walk: (d, f) => d * 13 + 1 + (f % 8), idle: (d) => d * 13, slash: (d, f) => (4 + d) * 13 + (f % 6), ko: () => 16 * 13 + 5, L: 1, R: 3, D: 2, U: 0 };
+  fetch('cf/manifest.json').then((r) => r.ok && r.json()).then((m) => { if (m && m.sheets) RIG = { dir: 'cf', cols: 8, frame: 64, foot: 40, tall: 27, scale: 4.5, walk: (d, f) => (4 + d) * 8 + (f % 6), idle: (d, f) => d * 8 + (f % 5), slash: (d, f) => (8 + d) * 8 + (f % 4), ko: (d) => (32 + d) * 8, L: 2, R: 3, D: 0, U: 1 }; }).catch(() => {});
   const avas = new Map();
   const W = () => window.innerWidth;
   function frame(el, sheet, idx, size, cols) {
@@ -115,6 +118,9 @@
         avas.set(p.id, a);
       }
       a.p = p;
+      const gk = (p.gear || []).join();
+      if (a.gk !== gk) { a.gk = gk; a.el.querySelectorAll('.gear').forEach((g) => g.remove()); a.gearEls = (p.gear || []).map((k) => { const g = document.createElement('div'); g.className = 'gear'; g.dataset.k = k; a.el.querySelector('.spr').after(g); return g; }); }
+      if (a.wk !== p.weapon) { a.wk = p.weapon; a.el.querySelector('.wep')?.remove(); a.wep = null; if (p.weapon) { const w = document.createElement('div'); w.className = 'wep'; w.style.backgroundImage = `url(weapons/hand/${p.weapon}.png)`; a.el.appendChild(w); a.wep = w; } }
       const hat = { coroa: '👑', cartola: '🎩', festa: '🎉' }[p.outfit && p.outfit.hat] || (p.outfit ? '👘' : '');
       a.el.querySelector('.nome').textContent = hat + (p.mount ? '🐎' : '') + (p.tag ? `[${p.tag}] ` : '') + p.name;
       // Cosmético de pelagem: brilho na cor; traje de placas: brilho de aço
@@ -204,6 +210,23 @@
     D.banner.remove(); A.lock = B.lock = false; A.face = B.face = null; dueling = null; nextDuel();
   }
 
+  // efeitos de elemento (arma) e de estilo (conjunto de armadura): partículas que sobem, caem ou piscam
+  const AURA = {
+    fogo: { c: ['#ffd24a', '#ff8a2a', '#ff4a1a'], m: 'up' }, gelo: { c: ['#e8f8ff', '#aee6ff', '#7ad7ff'], m: 'down' }, raio: { c: ['#fff2a0', '#ffe14a', '#fff'], m: 'zap' },
+    veneno: { c: ['#b8ff7a', '#7cd44a'], m: 'up' }, sagrado: { c: ['#fff', '#fff2a8', '#ffd96a'], m: 'up' }, sombra: { c: ['#b07cff', '#7a4ac0'], m: 'up' },
+    bastiao: { c: ['#ffe9a0', '#fff'], m: 'zap' }, furia: { c: ['#ff6a4a', '#ff3a2a', '#ffb04a'], m: 'up' }, arcano: { c: ['#5af0ff', '#b07cff', '#fff'], m: 'zap' }, agil: { c: ['#e8fff0', '#9be05a'], m: 'down' },
+  };
+  const STYLE_N = ['bastiao', 'furia', 'arcano', 'agil'];
+  const styleOf = (gear) => { for (let i = 0; i < 4; i++) if ((gear || []).filter((k) => k.endsWith('_' + (13 + i))).length >= 3) return STYLE_N[i]; };
+  function fx(a, cfg, dx, y, body) {
+    const e = document.createElement('i'), r = Math.random, sz = Math.max(3, body * 0.06);
+    e.className = 'fx'; e.style.width = e.style.height = sz + 'px'; e.style.background = cfg.c[Math.floor(r() * cfg.c.length)];
+    e.style.left = `calc(50% + ${dx + (r() - 0.5) * body * 0.4}px)`; e.style.bottom = y + (r() - 0.5) * body * 0.3 + 'px';
+    a.el.appendChild(e);
+    const up = cfg.m === 'up' ? body * (0.2 + r() * 0.3) : cfg.m === 'down' ? -body * 0.25 : (r() - 0.5) * body * 0.15;
+    e.animate([{ transform: 'translate(0,0) scale(1)', opacity: 1 }, { transform: `translate(${(r() - 0.5) * body * 0.4}px,${-up}px) scale(0.2)`, opacity: 0 }], { duration: 600 + r() * 500 }).onfinish = () => e.remove();
+  }
+
   let tick = 0, topZ = 1;
   setInterval(() => {
     tick++;
@@ -234,6 +257,20 @@
       frame(spr, `${RIG.dir}/${a.p.classId}_${a.p.skin % 6}.png`, idx, size, RIG.cols);
       spr.style.bottom = -(RIG.frame - RIG.foot) * RIG.scale * AVA + 'px';
       a.el.querySelector('.nome').style.bottom = (RIG.tall * RIG.scale * AVA + 6) + 'px';
+      for (const g of a.gearEls || []) { g.style.display = RIG.dir === 'cf' ? 'block' : 'none'; frame(g, `cf/gear/${g.dataset.k}.png`, idx, size, RIG.cols); g.style.bottom = spr.style.bottom; }
+      const body = RIG.tall * RIG.scale * AVA;
+      if (a.wep) {
+        const wh = body * 0.95, back = d === RIG.U;
+        a.wep.style.display = back ? 'none' : 'block';
+        a.wep.style.height = wh + 'px'; a.wep.style.width = wh * 0.75 + 'px';
+        const right = d === RIG.R || d === RIG.D;
+        a.wep.style.left = `calc(50% + ${(d === RIG.D ? 0.17 : right ? 0.15 : -0.15) * size}px)`;
+        a.wep.style.translate = '-50% 0'; a.wep.style.bottom = body * 0.2 + 'px';
+        a.wep.style.transform = d === RIG.L ? 'scaleX(-1) rotate(25deg)' : 'rotate(25deg)';
+        if (a.p.welem && !back && tick % 2 === 0) fx(a, AURA[a.p.welem], parseFloat(a.wep.style.left.slice(10)) || 0, body * 0.75, body);
+      }
+      const st = styleOf(a.p.gear);
+      if (st && tick % 3 === 0) fx(a, AURA[st], 0, body * 0.35, body);
       const pet = a.el.querySelector('.pet');
       if (a.p.pet && a.p.pet.startsWith('an-')) {
         const ps = 16 * 3 * AVA;

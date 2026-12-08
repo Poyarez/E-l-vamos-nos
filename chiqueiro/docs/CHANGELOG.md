@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.29.0 — 2026-12-08
+
+- **Overlay do OBS com o visual do jogo:** os porquinhos da overlay agora mostram a armadura do pacote (peito, pernas, botas, cinto, luvas, ombreiras, elmo), a arma na mão e os efeitos de elemento (fogo, gelo, raio...) e de conjunto (Bastião, Fúria, Arcano, Ágil). As armas desenhadas por código vão como PNG em `client/public/weapons/hand/` (gere de novo com `tools/build_code_weapons.mts`). As camadas de armadura continuam vindo do pacote (`python3 tools/build_cf_gear.py`); sem ele a overlay mostra só o porquinho.
+
 ## 0.28.0 — 2026-12-08
 
 - **Efeitos de elemento nas armas:** arma de fogo solta brasas e chamas, gelo solta cristais caindo, raio faísca, veneno borbulha, sagrado cintila e sombra solta fumaça roxa (`client/src/game/auras.ts`).

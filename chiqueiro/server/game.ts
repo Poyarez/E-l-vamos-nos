@@ -196,6 +196,7 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
 
   const tintOf = (charId: number) => { const id = equippedOf(charId).cosmetico; const t = id && ITEMS[id]?.tint; return t ? { tint: t } : {}; };
   const gearOf = (charId: number) => { const g = gearLayers(equippedOf(charId)); return g.length ? { gear: g } : {}; };
+  const elemOf = (charId: number) => { const e = ITEMS[equippedOf(charId).arma ?? '']?.element; return e ? { welem: e } : {}; };
   const weaponOf = (charId: number) => { const w = equippedOf(charId).arma; return w ? { weapon: w } : {}; };
   const outfitOf = (charId: number) => { const id = equippedOf(charId).traje; const o = id && ITEMS[id]?.outfit; return o ? { outfit: o } : {}; };
   const mountOf = (charId: number) => { const id = equippedOf(charId).montaria; return id && ITEMS[id]?.mount ? { mount: ITEMS[id].mount } : {}; };
@@ -1087,7 +1088,7 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
     overlay(since = 0, chatSince = 0, duelSince = 0) {
       return {
         // todo porquinho na memória (inclui quem entrou só pelo chat com !entrar), para o palco da overlay
-        avatars: [...chars.values()].map((c) => ({ id: c.row.id, name: c.row.name, classId: c.row.class_id, skin: c.appearance.skin, level: c.row.level, hunting: !!c.hunt, ...petOf(c.row.id), ...mountOf(c.row.id), ...tagOf(c.row.id), ...tintOf(c.row.id), ...outfitOf(c.row.id) })),
+        avatars: [...chars.values()].map((c) => ({ id: c.row.id, name: c.row.name, classId: c.row.class_id, skin: c.appearance.skin, level: c.row.level, hunting: !!c.hunt, ...petOf(c.row.id), ...mountOf(c.row.id), ...tagOf(c.row.id), ...tintOf(c.row.id), ...outfitOf(c.row.id), ...gearOf(c.row.id), ...weaponOf(c.row.id), ...elemOf(c.row.id) })),
         chat: chatLog.filter((m) => m.seq > chatSince).map(({ seq, who, text }) => ({ seq, id: who, text })),
         chatLast: chatSeq,
         duels: duelLog.filter((d) => d.seq > duelSince),
