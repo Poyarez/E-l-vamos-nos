@@ -59,5 +59,5 @@ test('estilos de armadura: peças com defesa trocada por foco e bônus de conjun
   assert.equal(setBonuses(furia.slice(0, 2)).length, 0);
   assert.equal(setBonuses(furia.slice(0, 3)).length, 1);
   assert.equal(setBonuses(furia).length, 2);
-  assert.deepEqual(gearLayers({ peito: 'eq_2_malha_peito_agil' }), ['c_malha_2']);
+  assert.deepEqual(gearLayers({ peito: 'eq_2_malha_peito_agil' }), ['c_malha_16']);
 });

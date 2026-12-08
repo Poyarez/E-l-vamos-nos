@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.26.0 — 2026-12-08
+
+- **Visual das armas novas:** conceitos por IA (`tools/art/conceito_armas_C-F.png`) e desenho por código para as 48 armas do arsenal (forma, metal, gema e efeito próprios de cada uma).
+- **Visual dos 4 estilos de armadura:** conceito por IA (`tools/art/conceito_armaduras.png`) e pintura por código em `tools/build_cf_gear.py` (Bastião azul-aço com faixas e rebites, Fúria carmim com listras e espinhos nos ombros, Arcano roxo com runas ciano, Ágil verde com tiras de couro) para peito, pernas e botas. Rode `python3 tools/build_cf_gear.py` para gerar as camadas (o pacote Cute Fantasy não vai no repositório).
+
 ## 0.25.0 — 2026-12-08
 
 - **Mais 28 armas (48 no arsenal)** com perfis opostos: lentas e esmagadoras (Espada Titã), rápidas e críticas (Adaga do Assassino), defensivas, curandeiras, de dano contínuo, de controle (gelo/atordoar). Algumas trocam defesa por ataque.

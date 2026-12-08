@@ -41,7 +41,12 @@ PALS = [
     ((120, 220, 200), (60, 150, 150), (30, 90, 100), (230, 255, 200)),    # 10 escamas
     ((255, 250, 232), (226, 212, 170), (160, 140, 96), (255, 210, 90)),   # 11 templo
     ((220, 240, 255), (150, 190, 235), (90, 120, 180), (255, 255, 255)),  # 12 espiritual
+    ((140, 176, 216), (70, 100, 150), (34, 50, 86), (255, 224, 130)),     # 13 estilo Bastião (aço azul pesado)
+    ((220, 80, 80), (130, 28, 40), (40, 12, 20), (255, 200, 80)),         # 14 estilo Fúria (carmim e preto)
+    ((190, 130, 255), (110, 60, 200), (50, 30, 110), (90, 240, 255)),     # 15 estilo Arcano (roxo e ciano)
+    ((160, 200, 110), (96, 140, 70), (54, 78, 44), (230, 200, 120)),      # 16 estilo Ágil (verde e couro)
 ]
+STYLE0 = 13
 MATS = ['tecido', 'couro', 'malha', 'placa']
 OUTLINE = (22, 12, 32)
 BROWN = (150, 104, 62)
@@ -92,7 +97,20 @@ def paint(fr, part, mat, idx, vi):
         else:  # tecido: dobras
             if (x - x0) % 5 == 0: c = D
             elif (x - x0) % 5 == 1: c = L
+        if idx >= STYLE0 and not ring[y, x]:  # detalhes de estilo
+            st, ry, rx = idx - STYLE0, y - y0, x - x0
+            if st == 0 and (ry % 3 == 0 and part == 'c') or (st == 0 and rx % 6 == 0 and ry % 3 == 1): c = D if st == 0 and ry % 3 == 0 else A  # faixas e rebites grossos
+            elif st == 1 and (rx + ry) % 6 == 0: c = D  # listras diagonais escuras
+            elif st == 1 and ry == 0 and rx % 3 == 0: c = A  # pontas
+            elif st == 2 and (x == cx or (ry % 5 == 4 and rx % 2 == 0)): c = A  # runas brilhantes
+            elif st == 3 and abs((x - cx) - (ry - 3)) <= 0 and part == 'c': c = BROWN  # tira diagonal
+            elif st == 3 and rx % 4 == 0 and part != 'c': c = BROWN
         out[y, x] = c + (255,)
+    if part == 'c' and idx == STYLE0 + 1:  # Fúria: espinhos nos ombros
+        for sx in (x0 - 1, x1):
+            for dy in (-2, -1):
+                if 0 <= y0 + dy and 0 <= sx < 64: out[y0 + dy, sx] = OUTLINE + (255,); 
+            if 0 <= sx < 64 and y0 >= 2: out[y0 - 1, sx] = A + (255,)
     if part == 'c' and y1 - y0 > 5:  # cinto com fivela
         for x in range(x0 + 1, x1):
             if a[y1 - 2, x]: out[y1 - 2, x] = (70, 44, 28, 255)
@@ -133,7 +151,7 @@ def main():
     for part, f in masks.items():
         for mat in MATS:
             # peito/pernas: tiers 0-5 (+ especiais 6-12 só no peito); botas: só tiers
-            for idx in range(6 if part != 'c' else len(PALS)):
+            for idx in ([*range(6), *range(STYLE0, STYLE0 + 4)] if part != 'c' else range(len(PALS))):
                 if part == 'b' and mat != 'couro': continue
                 key = f'{part}_{mat}_{idx}'
                 Image.fromarray(gear_sheet(B.load(f), base, part, mat, idx)).save(OUT / f'{key}.png', optimize=True)

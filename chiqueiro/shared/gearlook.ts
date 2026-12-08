@@ -9,12 +9,14 @@ const SPECIAL: Record<string, [string, number]> = {
 };
 
 /** Chaves das camadas visíveis (botas, pernas, peito) para o que está equipado; o cliente ignora as que não tiver. */
+const STYLE_IDX: Record<string, number> = { bastiao: 13, furia: 14, arcano: 15, agil: 16 };
+
 export function gearLayers(eq: Record<string, string | undefined>): string[] {
   const out: string[] = [];
   for (const [slot, part] of [['pes', 'b'], ['pernas', 'l'], ['peito', 'c']] as const) {
     const id = eq[slot];
-    const m = id && /^eq_(\d)_([a-z]+)_(peito|pernas|pes)(?:_[a-z]+)?$/.exec(id);
-    if (m) out.push(`${part}_${part === 'b' ? 'couro' : m[2]}_${Number(m[1]) % 6}`);
+    const m = id && /^eq_(\d)_([a-z]+)_(peito|pernas|pes)(?:_([a-z]+))?$/.exec(id);
+    if (m) out.push(`${part}_${part === 'b' ? 'couro' : m[2]}_${m[4] ? STYLE_IDX[m[4]] : Number(m[1]) % 6}`);
     else if (part === 'c' && id && SPECIAL[id]) out.push(`c_${SPECIAL[id][0]}_${SPECIAL[id][1]}`);
   }
   return out;
