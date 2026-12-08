@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.28.0 — 2026-12-08
+
+- **Efeitos de elemento nas armas:** arma de fogo solta brasas e chamas, gelo solta cristais caindo, raio faísca, veneno borbulha, sagrado cintila e sombra solta fumaça roxa (`client/src/game/auras.ts`).
+- **Efeitos de estilo nas armaduras:** com 3 ou mais peças do mesmo estilo o porquinho ganha aura (Bastião brilhos dourados, Fúria brasas, Arcano faíscas ciano/roxas, Ágil rastros de vento).
+- **Elmos:** todos são calota que deixa olhos e focinho à mostra; o capacete do minerador e o elmo de presas também aparecem no corpo.
+
 ## 0.27.0 — 2026-12-08
 
 - **Elmo, ombreiras, luvas e cinto agora aparecem no porquinho** (antes só peito, pernas e botas): camadas novas `h`, `s`, `g`, `t` em `tools/build_cf_gear.py`, a partir das máscaras do pacote (elmo como calota que deixa o focinho à mostra). Valem para os 6 níveis e os 4 estilos.

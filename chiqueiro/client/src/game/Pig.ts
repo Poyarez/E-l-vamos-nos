@@ -1,4 +1,5 @@
 // Aventureiro suíno: sprite de 4 direções com andar, guarda, golpe, magia, tiro e caído (folhas descritas pelo rig).
+import { ELEM_AURA, STYLE_AURA, startAura } from './auras.ts';
 import Phaser from 'phaser';
 import { CLASS_BY_ID, type ClassId } from '../../../shared/classes.ts';
 import type { Appearance } from '../../../shared/protocol.ts';
@@ -78,6 +79,7 @@ export class Pig extends Phaser.GameObjects.Container {
   setGear(keys?: string[]) {
     const id = (keys ?? []).join(',');
     if (id === this.gearId) return;
+    this.styleFx(keys ?? []);
     this.gearId = id; this.gear.forEach((g) => g.destroy()); this.gear = [];
     for (const k of keys ?? []) {
       if (!this.scene.textures.exists(`gear-${k}`)) continue;
@@ -99,10 +101,11 @@ export class Pig extends Phaser.GameObjects.Container {
 
   private weapon?: Phaser.GameObjects.Image;
   /** Arma equipada na mão (só aparece de frente e de lado). */
-  setWeapon(w?: { shape: 'espada' | 'cajado' | 'machado' | 'arco'; gem: string; icon: number; id?: string; art?: WeaponArt }) {
+  setWeapon(w?: { shape: 'espada' | 'cajado' | 'machado' | 'arco'; gem: string; icon: number; id?: string; art?: WeaponArt; element?: string }) {
     const k = w && `${w.id ?? w.shape}${w.gem}${w.icon}`;
     if (this.weaponId === k) return;
     this.weaponId = k; this.weapon?.destroy(); this.weapon = undefined;
+    this.stopWeaponFx?.(); this.stopWeaponFx = undefined;
     if (!w) return;
     const pack = this.scene.textures.exists('cf-tools');
     const ai = w.id && this.scene.textures.exists(`wai-${w.id}`);
@@ -111,6 +114,24 @@ export class Pig extends Phaser.GameObjects.Container {
       : pack ? this.scene.add.image(0, 0, 'cf-tools', w.icon).setOrigin(0.5, 0.85).setScale(this.unit * 0.95)
       : this.scene.add.image(0, 0, weaponKey(this.scene, w.shape, w.gem)).setOrigin(0.5, 0.85).setScale(this.unit * 0.8));
     this.add(this.weapon); this.weaponFace();
+    const aura = w.element && ELEM_AURA[w.element];
+    if (aura) { // elemento: partículas saindo da arma, como se ela estivesse em chamas/gelo/raios
+      const wp = this.weapon;
+      this.stopWeaponFx = startAura(this.scene, this, aura, () => ({ x: wp.x + (wp.flipX ? -1 : 1) * this.unit * 3, y: wp.y - wp.displayHeight * 0.55, visible: wp.visible }), this.unit);
+    }
+  }
+  private stopWeaponFx?: () => void;
+  private stopGearFx?: () => void;
+  private gearStyle = '';
+  /** Conjunto de armadura (3+ peças do mesmo estilo): aura em volta do corpo. */
+  private styleFx(keys: string[]) {
+    const names = ['bastiao', 'furia', 'arcano', 'agil'];
+    const n = names.map((_, i) => keys.filter((k) => k.endsWith(`_${13 + i}`)).length);
+    const best = n.findIndex((c) => c >= 3);
+    const st = best >= 0 ? names[best] : '';
+    if (st === this.gearStyle) return;
+    this.gearStyle = st; this.stopGearFx?.(); this.stopGearFx = undefined;
+    if (st) this.stopGearFx = startAura(this.scene, this, STYLE_AURA[st], () => ({ x: 0, y: this.sprite.y - this.tall * 0.28, visible: true }), this.unit);
   }
   private weaponId?: string;
   private weaponFace() {
