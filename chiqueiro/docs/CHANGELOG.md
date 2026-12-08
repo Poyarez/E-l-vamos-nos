@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.33.0 — 2026-12-08
+
+- **Overlay do OBS com golpe animado:** a arma prepara, corta e volta no ataque, e balança de leve parado ou andando.
+- Conferido em captura no jogo: cajado do mago (ergue e dispara), espada sombria, martelo de trovão (golpe largo) e adaga de veneno, com armaduras Fúria, Arcano, Bastião e Ágil.
+
 ## 0.32.0 — 2026-12-08
 
 - **Peitoral com emblema por estilo:** cruz de escudo (Bastião), presas (Fúria), gema brilhante (Arcano) e X de tiras (Ágil).
