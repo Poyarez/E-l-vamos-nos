@@ -6,12 +6,12 @@ import { BUILD_ITEMS, BUILD_RECIPES } from './classItems.ts';
 import { GEAR_ITEMS, GEAR_RECIPES, type ArmorType, type GearSlot } from './gear.ts';
 
 export type ItemKind = 'material' | 'consumivel' | 'arma' | 'armadura' | 'amuleto';
-export type Slot = 'arma' | 'peito' | 'amuleto' | GearSlot | 'mascote' | 'montaria' | 'cosmetico';
+export type Slot = 'arma' | 'peito' | 'amuleto' | GearSlot | 'mascote' | 'montaria' | 'cosmetico' | 'traje';
 /** ordem da ficha: coluna esquerda, coluna direita, mãos */
-export const SLOTS: Slot[] = ['cabeca', 'amuleto', 'ombros', 'capa', 'peito', 'maos', 'cintura', 'pernas', 'pes', 'anel', 'berloque', 'arma', 'secundaria', 'mascote', 'montaria', 'cosmetico'];
+export const SLOTS: Slot[] = ['cabeca', 'amuleto', 'ombros', 'capa', 'peito', 'maos', 'cintura', 'pernas', 'pes', 'anel', 'berloque', 'arma', 'secundaria', 'mascote', 'montaria', 'cosmetico', 'traje'];
 export const SLOT_NAME: Record<Slot, string> = {
   cabeca: 'Cabeça', amuleto: 'Pescoço', ombros: 'Ombros', capa: 'Capa', peito: 'Peito', maos: 'Mãos', cintura: 'Cintura',
-  pernas: 'Pernas', pes: 'Pés', anel: 'Anel', berloque: 'Berloque', arma: 'Arma', secundaria: 'Mão secundária', mascote: 'Mascote', montaria: 'Montaria', cosmetico: 'Cosmético',
+  pernas: 'Pernas', pes: 'Pés', anel: 'Anel', berloque: 'Berloque', arma: 'Arma', secundaria: 'Mão secundária', mascote: 'Mascote', montaria: 'Montaria', cosmetico: 'Cosmético', traje: 'Traje',
 };
 
 export interface ItemDef {
@@ -39,6 +39,8 @@ export interface ItemDef {
   mount?: string;
   /** cosmético: cor que tinge o porquinho (0xRRGGBB) */
   tint?: number;
+  /** traje: gira a cor das roupas (graus de matiz) e põe um chapéu opcional */
+  outfit?: { hue: number; hat?: 'coroa' | 'cartola' | 'festa' };
   /** item exclusivo de temporada: a loja não compra */
   unique?: boolean;
   value: number; // ouro pago pela loja ao comprar do jogador
@@ -142,6 +144,16 @@ export const SHOP: { itemId: string; price: number }[] = [
   { itemId: 'pet_pintinho', price: 250 },
   { itemId: 'pet_galinha', price: 600 },
   { itemId: 'mont_vaca', price: 1500 },
+  { itemId: 'traje_carmesim', price: 2500 },
+  { itemId: 'traje_esmeralda', price: 2500 },
+  { itemId: 'traje_cartola', price: 4000 },
+];
+
+/** Trajes: roupas de outra cor (e chapéu). Os da loja são para sempre; os de temporada, não. */
+const OUTFITS: ItemDef[] = [
+  { id: 'traje_carmesim', name: 'Traje Carmesim', kind: 'amuleto', slot: 'traje', rarity: 'incomum', value: 600, outfit: { hue: 330 }, description: 'Cosmético. Roupas vermelho-vivo. Vendido na Lavagem & Cia.' },
+  { id: 'traje_esmeralda', name: 'Traje Esmeralda', kind: 'amuleto', slot: 'traje', rarity: 'incomum', value: 600, outfit: { hue: 110 }, description: 'Cosmético. Roupas verde-esmeralda. Vendido na Lavagem & Cia.' },
+  { id: 'traje_cartola', name: 'Traje de Gala com Cartola', kind: 'amuleto', slot: 'traje', rarity: 'raro', value: 1000, outfit: { hue: 250, hat: 'cartola' }, description: 'Cosmético. Roupas azul-noite e uma cartola elegante. Vendido na Lavagem & Cia.' },
 ];
 
 /** Montarias: o porquinho anda montado (na vila para todo mundo ver e na caçada). */
@@ -198,7 +210,7 @@ RECIPES.push(...BUILD_RECIPES, ...GEAR_RECIPES,
 );
 // peças antigas que não são do peito
 for (const [id, slot] of [['capacete_minerador', 'cabeca'], ['elmo_presas', 'cabeca'], ['capa_musgo', 'capa'], ['manto_rei', 'capa'], ['manto_chamas', 'capa'], ['manto_fundador', 'capa']] as const) ITEM_LIST.find((i) => i.id === id)!.slot = slot;
-export const ITEMS = Object.fromEntries([...ITEM_LIST, ...BUILD_ITEMS, ...GEAR_ITEMS, ...PETS, ...MOUNTS, ...seasonItems()].map((i) => [i.id, i])) as Record<string, ItemDef>;
+export const ITEMS = Object.fromEntries([...ITEM_LIST, ...BUILD_ITEMS, ...GEAR_ITEMS, ...PETS, ...MOUNTS, ...OUTFITS, ...seasonItems()].map((i) => [i.id, i])) as Record<string, ItemDef>;
 
 export function slotOf(item: ItemDef): Slot | null {
   if (item.slot) return item.slot;

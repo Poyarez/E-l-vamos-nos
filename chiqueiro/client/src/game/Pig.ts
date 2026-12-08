@@ -2,7 +2,7 @@
 import Phaser from 'phaser';
 import { CLASS_BY_ID, type ClassId } from '../../../shared/classes.ts';
 import type { Appearance } from '../../../shared/protocol.ts';
-import { charKey, rig, S, type Dir } from '../pack/assets.ts';
+import { charKey, hatKey, outfitKey, rig, S, type Dir } from '../pack/assets.ts';
 
 export interface PigLook { classId: ClassId; appearance: Appearance; npc?: string }
 
@@ -48,6 +48,21 @@ export class Pig extends Phaser.GameObjects.Container {
 
   get tall() { return rig.tall * this.unit; }
 
+  private outfit?: { hue: number; hat?: string };
+  private hat?: Phaser.GameObjects.Image;
+  /** Traje cosmético: roupas de outra cor e, se tiver, um chapéu na cabeça. */
+  setOutfit(o?: { hue: number; hat?: string }) {
+    if (JSON.stringify(o) === JSON.stringify(this.outfit)) return;
+    this.outfit = o;
+    this.hat?.destroy(); this.hat = undefined;
+    this.build(this.look);
+    const hk = o?.hat && hatKey(this.scene, o.hat);
+    if (hk) {
+      this.hat = this.scene.add.image(0, this.sprite.y - this.tall + this.unit * 5, hk).setOrigin(0.5, 1).setScale(this.unit * 1.6);
+      this.add(this.hat);
+    }
+  }
+
   /** Cosmético: tinge o porquinho. */
   setTint(c?: number) { if (c) this.sprite.setTint(c); else this.sprite.clearTint(); }
 
@@ -58,6 +73,7 @@ export class Pig extends Phaser.GameObjects.Container {
     this.mountSp?.destroy(); this.mountSp = undefined;
     const lift = tex ? this.unit * 7 : 0;
     this.sprite.y = -lift;
+    if (this.hat) this.hat.y = this.sprite.y - this.tall + this.unit * 5;
     if (!tex || !this.scene.textures.exists(tex)) { this.sprite.y = 0; return; }
     const anim = tex.startsWith('mon-') ? `${tex}:idle` : tex;
     this.mountSp = this.scene.add.sprite(0, 0, tex).setOrigin(0.5, 1).setScale(S * this.size * 1.1).play(anim);
@@ -77,7 +93,8 @@ export class Pig extends Phaser.GameObjects.Container {
 
   build(look: PigLook) {
     this.look = look;
-    this.key = look.npc ? charKey(look.npc) : charKey(look.classId, look.appearance.skin % 6);
+    const base = look.npc ? charKey(look.npc) : charKey(look.classId, look.appearance.skin % 6);
+    this.key = this.outfit && !look.npc ? outfitKey(this.scene, base, this.outfit.hue) : base;
     this.ko = false;
     this.busy = false;
     this.sprite.setAngle(0);

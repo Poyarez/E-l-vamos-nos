@@ -620,6 +620,6 @@ test('temporada: abates contam, a virada premia o top e zera só a temporada', a
   assert.equal(row.kills, 7, 'abates totais ficam');
   assert.equal(row.gold, 5000, 'campeão leva 5.000');
   const inv = db.listInventory(top[0].id).map((i) => i.itemId);
-  assert.deepEqual(inv.filter((x) => x.startsWith('s1_')).sort(), ['s1_cos0', 's1_mont'], 'campeão leva a montaria e a pelagem de ouro da T1');
+  assert.deepEqual(inv.filter((x) => x.startsWith('s1_')).sort(), ['s1_cos0', 's1_mont', 's1_tr0'], 'campeão leva a montaria e a pelagem de ouro da T1');
   assert.ok(ITEMS.s1_mont.unique && ITEMS.s1_mont.mount && ITEMS.s2_mont.name !== ITEMS.s1_mont.name, 'cada temporada tem a sua');
 });

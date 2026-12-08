@@ -14,7 +14,7 @@ const TIERS = [
   { name: 'Pelagem de Participante', tint: 0x9be39b, rarity: 'incomum' as const },
 ];
 
-export const seasonItemId = (n: number, kind: 'mont' | 'cos0' | 'cos1' | 'cos2' | 'cos3') => `s${n}_${kind}`;
+export const seasonItemId = (n: number, kind: 'mont' | 'cos0' | 'cos1' | 'cos2' | 'cos3' | 'tr0' | 'tr1' | 'tr2' | 'tr3') => `s${n}_${kind}`;
 
 export function seasonItems(): ItemDef[] {
   const out: ItemDef[] = [];
@@ -24,6 +24,11 @@ export function seasonItems(): ItemDef[] {
       description: `Montaria exclusiva do campeão da Temporada ${n}. Nunca mais será distribuída.` });
     TIERS.forEach((t, i) => out.push({ id: seasonItemId(n, `cos${i}` as 'cos0'), name: `${t.name} · T${n}`, kind: 'amuleto', slot: 'cosmetico', rarity: t.rarity, value: 1, unique: true, tint: t.tint,
       description: `Cosmético da Temporada ${n} (${['1º lugar', '2º lugar', '3º lugar', 'top 10'][i]}). Só saiu naquela temporada.` }));
+    // trajes: cada temporada gira o matiz de um jeito (os 4 níveis da mesma temporada ficam parecidos, de cor própria da temporada)
+    const hue = (n * 47) % 360;
+    ([['coroa', 'Traje Real'], ['cartola', 'Traje de Gala'], ['festa', 'Traje de Festa'], [undefined, 'Traje']] as const).forEach(([hat, nm], i) => out.push({
+      id: seasonItemId(n, `tr${i}` as 'tr0'), name: `${nm} · T${n}`, kind: 'amuleto', slot: 'traje', rarity: i < 3 ? 'epico' : 'raro', value: 1, unique: true, outfit: { hue, hat },
+      description: `Traje cosmético da Temporada ${n} (${['1º lugar', '2º lugar', '3º lugar', 'top 10'][i]}). Só saiu naquela temporada.` }));
   }
   return out;
 }
@@ -34,7 +39,7 @@ export function seasonPrize(n: number, place: number) {
   const items: string[] = [];
   if (n <= SEASON_MAX) {
     if (place === 1) items.push(seasonItemId(n, 'mont'));
-    items.push(seasonItemId(n, `cos${Math.min(place, 4) - 1}` as 'cos0'));
+    items.push(seasonItemId(n, `cos${Math.min(place, 4) - 1}` as 'cos0'), seasonItemId(n, `tr${Math.min(place, 4) - 1}` as 'tr0'));
   }
   return { gold, items };
 }

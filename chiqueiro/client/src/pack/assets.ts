@@ -104,18 +104,73 @@ export function preloadPack(scene: Phaser.Scene) {
   L.setPath('');
 }
 
+function animsFor(A: Phaser.Animations.AnimationManager, k: string) {
+  for (const [dir, d] of Object.entries(rig.dir)) {
+    for (const [name, a] of Object.entries(rig.anims)) {
+      const frames = a.cols.map((c, i) => ({ key: k, frame: ((a.rows?.[i] ?? a.row) + d) * rig.cols + c, duration: a.ms?.[i] ?? 0 }));
+      A.create({ key: `${k}:${name}-${dir}`, frames, frameRate: a.fps ?? 10, repeat: a.loop ? -1 : 0 });
+    }
+  }
+}
+
+/**
+ * Traje cosmético: cópia da folha do personagem com as ROUPAS giradas de matiz. As roupas são os pixels que não mudam
+ * entre duas peles diferentes da mesma classe; a pele, o contorno e os pretos/brancos (pouca cor) ficam como estão.
+ */
+export function outfitKey(scene: Phaser.Scene, base: string, hue: number): string {
+  const key = `${base}~${hue}`;
+  if (scene.textures.exists(key)) return key;
+  const m = /^ch-(.+)_(\d)$/.exec(base);
+  const ref = m && `ch-${m[1]}_${m[2] === '3' ? 0 : 3}`;
+  if (!ref || !scene.textures.exists(ref)) return base;
+  const grab = (k: string) => {
+    const img = scene.textures.get(k).getSourceImage() as HTMLImageElement;
+    const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
+    const x = c.getContext('2d', { willReadFrequently: true })!; x.drawImage(img, 0, 0);
+    return { c, x, d: x.getImageData(0, 0, c.width, c.height) };
+  };
+  const a = grab(base), b = grab(ref);
+  for (let i = 0; i < a.d.data.length; i += 4) {
+    const D = a.d.data;
+    if (!D[i + 3] || D[i] !== b.d.data[i] || D[i + 1] !== b.d.data[i + 1] || D[i + 2] !== b.d.data[i + 2]) continue; // vazio ou pele
+    const r = D[i] / 255, g = D[i + 1] / 255, bl = D[i + 2] / 255, mx = Math.max(r, g, bl), mn = Math.min(r, g, bl), d = mx - mn;
+    if (d < 0.18) continue; // preto, branco e cinzas
+    let h = d === 0 ? 0 : mx === r ? ((g - bl) / d) % 6 : mx === g ? (bl - r) / d + 2 : (r - g) / d + 4;
+    h = (((h * 60 + hue) % 360) + 360) % 360;
+    const l = (mx + mn) / 2, s = d / (1 - Math.abs(2 * l - 1)), c = (1 - Math.abs(2 * l - 1)) * s, x = c * (1 - Math.abs(((h / 60) % 2) - 1)), o = l - c / 2;
+    const [R, G, B] = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x];
+    D[i] = Math.round((R + o) * 255); D[i + 1] = Math.round((G + o) * 255); D[i + 2] = Math.round((B + o) * 255);
+  }
+  a.x.putImageData(a.d, 0, 0);
+  const tex = scene.textures.addCanvas(key, a.c)!;
+  const n = (a.c.width / rig.frame) * (a.c.height / rig.frame);
+  for (let f = 0; f < n; f++) tex.add(f, 0, (f % rig.cols) * rig.frame, Math.floor(f / rig.cols) * rig.frame, rig.frame, rig.frame);
+  animsFor(scene.anims, key);
+  return key;
+}
+
+/** Chapéus cosméticos em pixel art (cada letra é uma cor), desenhados uma vez em canvas. */
+const HATS: Record<string, { rows: string[]; pal: Record<string, string> }> = {
+  coroa: { rows: ['.o.oo.o.', '.oooooo.', 'oorooroo', 'oooooooo'], pal: { o: '#f5c542', r: '#d6334a' } },
+  cartola: { rows: ['..kkkk..', '..kkkk..', '..krrk..', 'kkkkkkkk'], pal: { k: '#2a2433', r: '#c2513f' } },
+  festa: { rows: ['...y....', '..bbb...', '.bbpbb..', 'bbbbbbb.'], pal: { y: '#ffe066', b: '#4ea8de', p: '#ff6fb5' } },
+};
+export function hatKey(scene: Phaser.Scene, id: string): string | null {
+  const h = HATS[id], key = `hat-${id}`;
+  if (!h) return null;
+  if (scene.textures.exists(key)) return key;
+  const c = document.createElement('canvas'); c.width = h.rows[0].length; c.height = h.rows.length;
+  const x = c.getContext('2d')!;
+  h.rows.forEach((row, y) => [...row].forEach((ch, i) => { if (h.pal[ch]) { x.fillStyle = h.pal[ch]; x.fillRect(i, y, 1, 1); } }));
+  scene.textures.addCanvas(key, c);
+  return key;
+}
+
 /** Animações criadas uma vez para todos (o gerenciador de animações é global). */
 export function createPackAnims(scene: Phaser.Scene) {
   const A = scene.anims;
   const keys = [...CLASSES.flatMap((c) => SKIN_NAMES.map((_, s) => charKey(c.id, s))), ...NPC_IDS.map((n) => charKey(n))];
-  for (const k of keys) {
-    for (const [dir, d] of Object.entries(rig.dir)) {
-      for (const [name, a] of Object.entries(rig.anims)) {
-        const frames = a.cols.map((c, i) => ({ key: k, frame: ((a.rows?.[i] ?? a.row) + d) * rig.cols + c, duration: a.ms?.[i] ?? 0 }));
-        A.create({ key: `${k}:${name}-${dir}`, frames, frameRate: a.fps ?? 10, repeat: a.loop ? -1 : 0 });
-      }
-    }
-  }
+  for (const k of keys) animsFor(A, k);
   // monstros: colunas = direção, linhas = quadros; na batalha eles olham para a esquerda (coluna 2)
   for (const m of Object.keys(SMALL_MONSTERS).map((id) => `mon-${id}`)) {
     A.create({ key: `${m}:idle`, frames: A.generateFrameNumbers(m, { frames: [2, 6, 10, 14] }), frameRate: 6, repeat: -1 });

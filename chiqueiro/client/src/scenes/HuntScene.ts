@@ -76,6 +76,7 @@ export class HuntScene extends Phaser.Scene {
     const pet = c.equipped.mascote; if (pet) this.hero.setPet(ITEMS[pet]?.pet);
     this.hero.setMount(ITEMS[c.equipped.montaria ?? '']?.mount);
     this.hero.setTint(ITEMS[c.equipped.cosmetico ?? '']?.tint);
+    this.hero.setOutfit(ITEMS[c.equipped.traje ?? '']?.outfit);
     this.add.text(330, GROUND - this.hero.tall - 18, c.guild ? `${c.name}\n[${c.guild.tag}]` : c.name, { fontFamily: 'Pixelify Sans', fontStyle: '700', fontSize: '20px', color: '#E9B95E', stroke: '#211B2A', strokeThickness: 6, align: 'center' }).setOrigin(0.5).setResolution(2).setDepth(950);
     this.cameras.main.fadeIn(400, 33, 27, 42);
 
