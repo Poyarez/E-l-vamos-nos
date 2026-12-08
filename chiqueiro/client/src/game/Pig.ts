@@ -48,6 +48,9 @@ export class Pig extends Phaser.GameObjects.Container {
 
   get tall() { return rig.tall * this.unit; }
 
+  /** Cosmético: tinge o porquinho. */
+  setTint(c?: number) { if (c) this.sprite.setTint(c); else this.sprite.clearTint(); }
+
   private mountSp?: Phaser.GameObjects.Sprite;
   /** Montaria: o bicho fica embaixo e o porquinho sobe nele (a sombra e o balão acompanham). */
   setMount(tex?: string) {

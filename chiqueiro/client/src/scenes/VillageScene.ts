@@ -74,7 +74,7 @@ export class VillageScene extends Phaser.Scene {
     mute.addEventListener('click', () => { mute.textContent = toggleMute(this) ? '🔇' : '🔊'; });
 
     const onPresence = () => this.syncOthers(net.players);
-    const onChar = () => { this.myLabel.setText(tagText(net.character!.name, net.character!.level, net.character!.guild?.tag)); this.me.setPet(petTex(net.character!.equipped.mascote)); this.me.setMount(ITEMS[net.character!.equipped.montaria ?? '']?.mount); };
+    const onChar = () => { this.myLabel.setText(tagText(net.character!.name, net.character!.level, net.character!.guild?.tag)); this.me.setPet(petTex(net.character!.equipped.mascote)); this.me.setMount(ITEMS[net.character!.equipped.montaria ?? '']?.mount); this.me.setTint(ITEMS[net.character!.equipped.cosmetico ?? '']?.tint); };
     onChar();
     const onHunt = (m: { hunt: unknown; reason?: string }) => {
       if (m.hunt) { closePanel(); cam.fadeOut(300, 20, 27, 27); cam.once('camerafadeoutcomplete', () => this.scene.start('hunt')); }
@@ -377,7 +377,7 @@ export class VillageScene extends Phaser.Scene {
         this.others.set(p.id, o);
       }
       o.label.setText(tagText(p.name, p.level, p.tag));
-      o.pig.setPet(p.pet); o.pig.setMount(p.mount);
+      o.pig.setPet(p.pet); o.pig.setMount(p.mount); o.pig.setTint(p.tint);
       const pig = o.pig;
       const dx = p.x - pig.x, dy = p.y - pig.y;
       if (Math.hypot(dx, dy) > 2) {

@@ -173,7 +173,7 @@ function itemStats(d: (typeof ITEMS)[string]) {
 }
 
 const ICON: Record<string, string> = { arma: '⚔️', armadura: '🛡️', amuleto: '📿', consumivel: '🧪', material: '💎',
-  peito: '🥋', cabeca: '⛑️', ombros: '🦺', capa: '🧣', maos: '🧤', cintura: '🎗️', pernas: '👖', pes: '👢', secundaria: '🛡️', anel: '💍', berloque: '🔮', mascote: '🐾', montaria: '🐎' };
+  peito: '🥋', cabeca: '⛑️', ombros: '🦺', capa: '🧣', maos: '🧤', cintura: '🎗️', pernas: '👖', pes: '👢', secundaria: '🛡️', anel: '💍', berloque: '🔮', mascote: '🐾', montaria: '🐎', cosmetico: '✨' };
 const iconOf = (d: (typeof ITEMS)[string]) => ICON[slotOf(d) ?? d.kind] ?? ICON[d.kind];
 /** item que a classe não pode usar: restrição de classe ou armadura pesada demais */
 const cantUse = (d: (typeof ITEMS)[string], cls: Parameters<typeof canWear>[0]) => (!!d.classes && !d.classes.includes(cls)) || !canWear(cls, d.armor);
@@ -221,7 +221,7 @@ export function inventoryPanel() {
       <div class="doll">
         <div class="doll-head">${esc(c.name)} · <b>${esc(cls.name)}</b> nível ${c.level}</div>
         <div class="doll-body"><div class="scol">${(['cabeca', 'amuleto', 'ombros', 'capa', 'peito', 'secundaria'] as Slot[]).map(slotBox).join('')}</div><div class="figure">${img ? `<img src="${img.src}" alt="${esc(c.name)}" style="--px:${Math.round(150 / img.tall)}px;margin-bottom:calc(var(--px) * ${(img.foot - 1).toFixed(3)} + 10px)">` : classEmblem(c.classId)}</div><div class="scol">${(['maos', 'cintura', 'pernas', 'pes', 'anel', 'berloque'] as Slot[]).map(slotBox).join('')}</div></div>
-        <div class="doll-foot">${slotBox('arma')}${slotBox('mascote')}${slotBox('montaria')}</div>
+        <div class="doll-foot">${slotBox('arma')}${slotBox('mascote')}${slotBox('montaria')}${slotBox('cosmetico')}</div>
       </div>
       <div class="sstats">
         <h3>Geral</h3>${row('Vida', String(st.maxHp))}${row('Ataque', String(st.atk))}${row('Defesa', String(st.def))}

@@ -1,16 +1,17 @@
 export type Rarity = 'comum' | 'incomum' | 'raro' | 'epico' | 'lendario';
+import { seasonItems } from './seasons.ts';
 import type { ClassId } from './classes.ts';
 import type { TalentStat } from './talents.ts';
 import { BUILD_ITEMS, BUILD_RECIPES } from './classItems.ts';
 import { GEAR_ITEMS, GEAR_RECIPES, type ArmorType, type GearSlot } from './gear.ts';
 
 export type ItemKind = 'material' | 'consumivel' | 'arma' | 'armadura' | 'amuleto';
-export type Slot = 'arma' | 'peito' | 'amuleto' | GearSlot | 'mascote' | 'montaria';
+export type Slot = 'arma' | 'peito' | 'amuleto' | GearSlot | 'mascote' | 'montaria' | 'cosmetico';
 /** ordem da ficha: coluna esquerda, coluna direita, mãos */
-export const SLOTS: Slot[] = ['cabeca', 'amuleto', 'ombros', 'capa', 'peito', 'maos', 'cintura', 'pernas', 'pes', 'anel', 'berloque', 'arma', 'secundaria', 'mascote', 'montaria'];
+export const SLOTS: Slot[] = ['cabeca', 'amuleto', 'ombros', 'capa', 'peito', 'maos', 'cintura', 'pernas', 'pes', 'anel', 'berloque', 'arma', 'secundaria', 'mascote', 'montaria', 'cosmetico'];
 export const SLOT_NAME: Record<Slot, string> = {
   cabeca: 'Cabeça', amuleto: 'Pescoço', ombros: 'Ombros', capa: 'Capa', peito: 'Peito', maos: 'Mãos', cintura: 'Cintura',
-  pernas: 'Pernas', pes: 'Pés', anel: 'Anel', berloque: 'Berloque', arma: 'Arma', secundaria: 'Mão secundária', mascote: 'Mascote', montaria: 'Montaria',
+  pernas: 'Pernas', pes: 'Pés', anel: 'Anel', berloque: 'Berloque', arma: 'Arma', secundaria: 'Mão secundária', mascote: 'Mascote', montaria: 'Montaria', cosmetico: 'Cosmético',
 };
 
 export interface ItemDef {
@@ -36,6 +37,10 @@ export interface ItemDef {
   pet?: string;
   /** montaria: textura do bicho que carrega o porquinho */
   mount?: string;
+  /** cosmético: cor que tinge o porquinho (0xRRGGBB) */
+  tint?: number;
+  /** item exclusivo de temporada: a loja não compra */
+  unique?: boolean;
   value: number; // ouro pago pela loja ao comprar do jogador
 }
 
@@ -193,7 +198,7 @@ RECIPES.push(...BUILD_RECIPES, ...GEAR_RECIPES,
 );
 // peças antigas que não são do peito
 for (const [id, slot] of [['capacete_minerador', 'cabeca'], ['elmo_presas', 'cabeca'], ['capa_musgo', 'capa'], ['manto_rei', 'capa'], ['manto_chamas', 'capa'], ['manto_fundador', 'capa']] as const) ITEM_LIST.find((i) => i.id === id)!.slot = slot;
-export const ITEMS = Object.fromEntries([...ITEM_LIST, ...BUILD_ITEMS, ...GEAR_ITEMS, ...PETS, ...MOUNTS].map((i) => [i.id, i])) as Record<string, ItemDef>;
+export const ITEMS = Object.fromEntries([...ITEM_LIST, ...BUILD_ITEMS, ...GEAR_ITEMS, ...PETS, ...MOUNTS, ...seasonItems()].map((i) => [i.id, i])) as Record<string, ItemDef>;
 
 export function slotOf(item: ItemDef): Slot | null {
   if (item.slot) return item.slot;

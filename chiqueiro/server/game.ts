@@ -4,6 +4,7 @@ import type { WebSocket } from 'ws';
 import { isClassId } from '../shared/classes.ts';
 import { castSkill, heal, newHunt, shiftHunt, stepHunt, type HuntEvent, type HuntState } from '../shared/hunt.ts';
 import { ITEMS, RARITY, RECIPES, SHOP, SLOTS, slotOf, type Slot } from '../shared/items.ts';
+import { seasonPrize } from '../shared/seasons.ts';
 import { addXp, rollDamage, statsFor, validateName, xpToNext, type Rng } from '../shared/rules.ts';
 import { MONSTERS, REGIONS, REGION_BY_ID } from '../shared/world.ts';
 import { QUEST_BY_ID } from '../shared/quests.ts';
@@ -192,6 +193,7 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
     return eq;
   }
 
+  const tintOf = (charId: number) => { const id = equippedOf(charId).cosmetico; const t = id && ITEMS[id]?.tint; return t ? { tint: t } : {}; };
   const mountOf = (charId: number) => { const id = equippedOf(charId).montaria; return id && ITEMS[id]?.mount ? { mount: ITEMS[id].mount } : {}; };
   const petOf = (charId: number) => { const id = equippedOf(charId).mascote; return id && ITEMS[id]?.pet ? { pet: ITEMS[id].pet } : {}; };
   function plusOf(charId: number) {
@@ -305,7 +307,7 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
   function presence(): PresenceView[] {
     return [...chars.values()].filter((c) => c.sockets.size).map((c) => ({
       id: c.row.id, name: c.row.name, classId: c.row.class_id, appearance: c.appearance,
-      level: c.row.level, x: c.x, y: c.y, scene: c.hunt ? 'caca' : 'vila', ...petOf(c.row.id), ...mountOf(c.row.id), ...tagOf(c.row.id),
+      level: c.row.level, x: c.x, y: c.y, scene: c.hunt ? 'caca' : 'vila', ...petOf(c.row.id), ...mountOf(c.row.id), ...tagOf(c.row.id), ...tintOf(c.row.id),
     }));
   }
 
@@ -316,7 +318,7 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
     const seen = new Set<number>();
     for (const p of presence()) {
       seen.add(p.id);
-      const key = `${p.name}|${p.classId}|${p.appearance.skin}|${p.appearance.eyes}|${p.level}|${p.scene}|${p.pet ?? ''}|${p.mount ?? ''}|${p.tag ?? ''}`;
+      const key = `${p.name}|${p.classId}|${p.appearance.skin}|${p.appearance.eyes}|${p.level}|${p.scene}|${p.pet ?? ''}|${p.mount ?? ''}|${p.tag ?? ''}|${p.tint ?? ''}`;
       const old = sentPresence.get(p.id);
       if (!old || old.key !== key) add.push(p);
       else if (old.x !== p.x || old.y !== p.y) moves.push([p.id, p.x, p.y]);
@@ -788,6 +790,7 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
           const it = db.listInventory(r.id).find((i) => i.id === msg.invId);
           if (!it) return fail(ws, 'Item não encontrado.');
           if (it.equipped) return fail(ws, 'Desequipe o item antes de vender.');
+          if (ITEMS[it.itemId]?.unique) return fail(ws, 'O Seu Toicinho não compra itens de temporada. Guarde, ou ofereça no Leilão.');
           if (it.qty < qty) return fail(ws, 'Você não tem tudo isso.');
           db.tx(() => {
             if (!db.consume(r.id, it.id, qty)) throw new Error('quantidade');
@@ -1061,7 +1064,7 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
     overlay(since = 0, chatSince = 0, duelSince = 0) {
       return {
         // todo porquinho na memória (inclui quem entrou só pelo chat com !entrar), para o palco da overlay
-        avatars: [...chars.values()].map((c) => ({ id: c.row.id, name: c.row.name, classId: c.row.class_id, skin: c.appearance.skin, level: c.row.level, hunting: !!c.hunt, ...petOf(c.row.id), ...mountOf(c.row.id), ...tagOf(c.row.id) })),
+        avatars: [...chars.values()].map((c) => ({ id: c.row.id, name: c.row.name, classId: c.row.class_id, skin: c.appearance.skin, level: c.row.level, hunting: !!c.hunt, ...petOf(c.row.id), ...mountOf(c.row.id), ...tagOf(c.row.id), ...tintOf(c.row.id) })),
         chat: chatLog.filter((m) => m.seq > chatSince).map(({ seq, who, text }) => ({ seq, id: who, text })),
         chatLast: chatSeq,
         duels: duelLog.filter((d) => d.seq > duelSince),
@@ -1129,10 +1132,11 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
       for (const c of chars.values()) persist(c);
       const n = db.seasonNumber(), top = db.endSeason();
       for (const c of chars.values()) c.row.season_kills = 0; // antes dos prêmios: persist() regravaria o valor antigo
-      const prize = [5000, 3000, 1500];
       top.forEach((t, i) => {
-        const gold = prize[i] ?? 500, c = chars.get(t.id);
-        if (c) { c.row.gold += gold; persist(c); toChar(c, { type: 'notice', text: `🏅 Temporada ${n}: você ficou em #${i + 1}! +${gold} de ouro.` }); } else db.addGoldOffline(t.id, gold);
+        const { gold, items } = seasonPrize(n, i + 1), c = chars.get(t.id);
+        for (const it of items) db.addItem(t.id, it);
+        const names = items.map((x) => ITEMS[x].name).join(' e ');
+        if (c) { c.row.gold += gold; persist(c); toChar(c, { type: 'notice', text: `🏅 Temporada ${n}: você ficou em #${i + 1}! +${gold} de ouro${names ? `, ${names}` : ''}.` }); } else db.addGoldOffline(t.id, gold);
       });
       for (const c of chars.values()) toChar(c, { type: 'character', character: view(c) });
       const text = top.length ? `🏅 Fim da Temporada ${n}! 1º ${top[0].name} (${top[0].season_kills} abates)${top[1] ? `, 2º ${top[1].name}` : ''}${top[2] ? `, 3º ${top[2].name}` : ''}. Temporada ${n + 1} começou!` : `Temporada ${n} encerrada sem vencedores. Temporada ${n + 1} começou!`;
