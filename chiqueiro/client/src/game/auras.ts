@@ -8,9 +8,9 @@ export interface Aura { colors: number[]; mode: Mode; every: number; life: numbe
 export const ELEM_AURA: Record<string, Aura> = {
   fogo: { colors: [0xffd24a, 0xff8a2a, 0xff4a1a], mode: 'sobe', every: 90, life: 700, size: 0.1, spread: 7 },
   gelo: { colors: [0xe8f8ff, 0xaee6ff, 0x7ad7ff], mode: 'cai', every: 140, life: 900, size: 0.07, spread: 8 },
-  raio: { colors: [0xfff2a0, 0xffe14a, 0xffffff], mode: 'pisca', every: 110, life: 260, size: 0.09, spread: 10 },
+  raio: { colors: [0xfff2a0, 0xffe14a, 0xffffff], mode: 'pisca', every: 70, life: 320, size: 0.12, spread: 14 },
   veneno: { colors: [0xb8ff7a, 0x7cd44a, 0x4aa03a], mode: 'sobe', every: 170, life: 1100, size: 0.08, spread: 6 },
-  sagrado: { colors: [0xffffff, 0xfff2a8, 0xffd96a], mode: 'sobe', every: 150, life: 1000, size: 0.07, spread: 8 },
+  sagrado: { colors: [0xffffff, 0xfff2a8, 0xffd96a], mode: 'sobe', every: 150, life: 1000, size: 0.09, spread: 8 },
   sombra: { colors: [0xb07cff, 0x7a4ac0, 0x3a2060], mode: 'sobe', every: 160, life: 1200, size: 0.1, spread: 7 },
 };
 /** Armadura: estilo do conjunto (3 ou mais peças). */

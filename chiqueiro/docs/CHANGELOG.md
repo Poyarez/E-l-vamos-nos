@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.35.0 — 2026-12-09
+
+- Efeitos de raio e sagrado mais visíveis (faíscas maiores e mais frequentes). Conferido em captura: machado (ergue e corta) e totem do Xamã.
+
 ## 0.34.0 — 2026-12-08
 
 - **Overlay do OBS:** a arma agora segue a mão medida em cada quadro (`cf/hands.json`), como no jogo, e o rosto fica livre de frente.
