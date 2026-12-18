@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 260" width="480" height="520">
+  <defs>
+    <linearGradient id="skin" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffc9d3"/><stop offset="1" stop-color="#f497aa"/></linearGradient>
+    <linearGradient id="steel" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e9eef5"/><stop offset=".55" stop-color="#a9b6c8"/><stop offset="1" stop-color="#6f7d94"/></linearGradient>
+    <linearGradient id="tunic" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d4644e"/><stop offset="1" stop-color="#a2402f"/></linearGradient>
+    <clipPath id="bodyclip"><path d="M60 150 C55 205 80 228 120 228 C160 228 185 205 180 150 C178 120 155 105 120 105 C85 105 62 120 60 150Z"/></clipPath>
+    <clipPath id="headclip"><path d="M40 92 C40 45 75 22 120 22 C165 22 200 45 200 92 C200 135 168 158 120 158 C72 158 40 135 40 92Z"/></clipPath>
+  </defs>
+  <g stroke="#211b2a" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+    <!-- sombra no chão -->
+    <ellipse cx="120" cy="240" rx="62" ry="12" fill="#211b2a" opacity=".22" stroke="none"/>
+    <!-- rabinho -->
+    <path d="M176 186 c14 -6 18 8 8 10 c-8 2 -6 -10 4 -12" fill="none" stroke-width="4"/>
+    <!-- pernas -->
+    <path d="M88 215 l0 18 q0 6 8 6 l10 0 q6 0 6 -6 l0 -16Z" fill="#f497aa"/>
+    <path d="M128 217 l0 16 q0 6 6 6 l10 0 q8 0 8 -6 l0 -18Z" fill="#f497aa"/>
+    <path d="M88 232 h24 M128 232 h24" stroke-width="4"/>
+    <!-- corpo + túnica -->
+    <path d="M60 150 C55 205 80 228 120 228 C160 228 185 205 180 150 C178 120 155 105 120 105 C85 105 62 120 60 150Z" fill="url(#skin)"/>
+    <g clip-path="url(#bodyclip)" stroke="none">
+      <path d="M50 140 C80 128 160 128 190 140 L190 240 L50 240Z" fill="url(#tunic)"/>
+      <path d="M150 110 C185 130 190 200 150 232 L200 240 L200 100Z" fill="#211b2a" opacity=".16"/>
+      <path d="M108 140 h24 v90 h-24Z" fill="#e9b95e"/><path d="M114 140 h4 v90 h-4Z" fill="#fff3c4" opacity=".7"/>
+    </g>
+    <path d="M60 150 C55 205 80 228 120 228 C160 228 185 205 180 150 C178 120 155 105 120 105 C85 105 62 120 60 150Z" fill="none"/>
+    <path d="M58 146 C85 132 155 132 182 146" fill="none" stroke-width="4"/>
+    <circle cx="120" cy="186" r="9" fill="#e9b95e"/><circle cx="117" cy="183" r="3" fill="#fff3c4" stroke="none"/>
+    <!-- braço esquerdo + escudo -->
+    <path d="M62 150 C44 158 40 182 52 190 C60 194 68 186 70 176" fill="url(#skin)"/>
+    <path d="M18 150 C18 138 30 132 46 132 C62 132 74 138 74 150 C74 186 54 204 46 208 C38 204 18 186 18 150Z" fill="#283653"/>
+    <path d="M28 150 C28 143 36 140 46 140 C56 140 64 143 64 150 C64 178 52 192 46 196 C40 192 28 178 28 150Z" fill="none" stroke="#e9b95e" stroke-width="4"/>
+    <path d="M46 148 v34 M34 160 h24" stroke="#e9b95e" stroke-width="5"/>
+    <!-- braço direito + espada -->
+    <g transform="rotate(-28 186 168)">
+      <path d="M184 40 l10 0 l2 118 l-14 0Z" fill="url(#steel)"/><path d="M188 46 l0 108" stroke="#fff" stroke-width="2" opacity=".8"/>
+      <path d="M184 40 l5 -12 l5 12" fill="url(#steel)"/>
+      <rect x="168" y="156" width="42" height="9" rx="4" fill="#e9b95e"/>
+      <rect x="183" y="165" width="12" height="24" rx="3" fill="#6b4a2b"/>
+      <circle cx="189" cy="193" r="6" fill="#e9b95e"/>
+    </g>
+    <path d="M178 150 C196 156 200 176 192 186 C184 192 176 184 174 176" fill="url(#skin)"/>
+    <!-- cabeça -->
+    <path d="M40 92 C40 45 75 22 120 22 C165 22 200 45 200 92 C200 135 168 158 120 158 C72 158 40 135 40 92Z" fill="url(#skin)"/>
+    <g clip-path="url(#headclip)" stroke="none">
+      <path d="M170 40 C205 70 200 140 150 160 L215 170 L215 20Z" fill="#c9637e" opacity=".35"/>
+      <ellipse cx="88" cy="50" rx="26" ry="12" fill="#fff" opacity=".45" transform="rotate(-20 88 50)"/>
+    </g>
+    <!-- orelhas caídas -->
+    <path d="M58 56 C40 30 46 14 54 10 C70 20 86 34 88 44Z" fill="url(#skin)"/>
+    <path d="M60 48 C52 34 54 24 57 20 C66 28 74 36 76 42Z" fill="#e07a92" stroke="none"/>
+    <path d="M182 56 C200 30 194 14 186 10 C170 20 154 34 152 44Z" fill="url(#skin)"/>
+    <path d="M180 48 C188 34 186 24 183 20 C174 28 166 36 164 42Z" fill="#e07a92" stroke="none"/>
+    <!-- elmo (deixa rosto livre) -->
+    <path d="M52 70 C52 30 84 12 120 12 C156 12 188 30 188 70 C170 60 146 56 120 56 C94 56 70 60 52 70Z" fill="url(#steel)"/>
+    <path d="M52 70 C70 60 94 56 120 56 C146 56 170 60 188 70" fill="none" stroke-width="6"/>
+    <path d="M70 34 C86 22 104 18 118 18" fill="none" stroke="#fff" stroke-width="4" opacity=".85"/>
+    <circle cx="70" cy="60" r="3.5" fill="#e9b95e" stroke-width="2.5"/><circle cx="170" cy="60" r="3.5" fill="#e9b95e" stroke-width="2.5"/>
+    <path d="M114 12 C112 -4 128 -8 134 2 C126 2 122 8 122 14" fill="#b94f3d" stroke-width="4"/>
+    <!-- olhos grandes -->
+    <ellipse cx="88" cy="94" rx="15" ry="19" fill="#fff" stroke-width="4"/>
+    <ellipse cx="152" cy="94" rx="15" ry="19" fill="#fff" stroke-width="4"/>
+    <ellipse cx="91" cy="97" rx="10" ry="13" fill="#2a1d34" stroke="none"/>
+    <ellipse cx="149" cy="97" rx="10" ry="13" fill="#2a1d34" stroke="none"/>
+    <ellipse cx="91" cy="101" rx="7" ry="7" fill="#5a3f8a" stroke="none"/>
+    <ellipse cx="149" cy="101" rx="7" ry="7" fill="#5a3f8a" stroke="none"/>
+    <circle cx="95" cy="91" r="4.5" fill="#fff" stroke="none"/><circle cx="153" cy="91" r="4.5" fill="#fff" stroke="none"/>
+    <circle cx="87" cy="104" r="2" fill="#fff" stroke="none"/><circle cx="145" cy="104" r="2" fill="#fff" stroke="none"/>
+    <!-- sobrancelhas determinadas -->
+    <path d="M72 70 Q86 64 100 72" fill="none" stroke-width="5"/><path d="M140 72 Q154 64 168 70" fill="none" stroke-width="5"/>
+    <!-- bochechas -->
+    <ellipse cx="66" cy="122" rx="12" ry="7" fill="#ff7a8f" opacity=".55" stroke="none"/>
+    <ellipse cx="174" cy="122" rx="12" ry="7" fill="#ff7a8f" opacity=".55" stroke="none"/>
+    <!-- focinho -->
+    <path d="M94 124 C94 108 146 108 146 124 C146 142 94 142 94 124Z" fill="#f07c96"/>
+    <ellipse cx="111" cy="125" rx="4.5" ry="7" fill="#6a2a3e" stroke="none"/><ellipse cx="129" cy="125" rx="4.5" ry="7" fill="#6a2a3e" stroke="none"/>
+    <path d="M104 114 Q112 111 120 112" fill="none" stroke="#fff" stroke-width="3" opacity=".7"/>
+    <!-- sorriso -->
+    <path d="M108 145 Q120 153 132 145" fill="none" stroke-width="4"/>
+  </g>
+</svg>
