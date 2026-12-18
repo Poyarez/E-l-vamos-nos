@@ -6,7 +6,7 @@ import { S, SKIN_COLORS, SKIN_NAMES } from '../pack/assets.ts';
 import { playMusic } from '../pack/music.ts';
 import { net, useIdentity } from '../game/net.ts';
 import { Pig } from '../game/Pig.ts';
-import { esc, mount, toast } from '../ui/ui.ts';
+import { esc, logoHtml, mount, toast } from '../ui/ui.ts';
 import { castFx } from '../game/fx.ts';
 
 export class CreateScene extends Phaser.Scene {
@@ -42,6 +42,8 @@ export class CreateScene extends Phaser.Scene {
       else void pig.cast(hit, true);
     };
 
+    const logo = mount(`<div class="create-logo">${logoHtml()}</div>`);
+    this.events.once('shutdown', () => logo.remove());
     const root = mount(`<div class="create"><div class="panel">
       <h2>Novo aventureiro</h2><p class="lead">Todo espectador vira um pequeno herói suíno. Escolha bem: seu progresso fica salvo entre as lives.</p>
       <label class="f" for="nm">Nome</label><input id="nm" class="name" maxlength="16" autocomplete="off" placeholder="Ex.: Torresmo" />

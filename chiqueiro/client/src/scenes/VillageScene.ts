@@ -48,7 +48,7 @@ export class VillageScene extends Phaser.Scene {
     this.blocks = [];
     this.others.clear();
     const cam = this.cameras.main;
-    cam.setBounds(0, 0, MAP_W * T, MAP_H * T).setBackgroundColor('#5d8a52');
+    cam.setBounds(0, 0, MAP_W * T, MAP_H * T).setBackgroundColor('#5d8a52').setZoom(0.75); // 3 px de tela por pixel da arte: mostra mais da vila
     this.buildGround();
     this.buildSpots();
     this.buildLife();
@@ -107,7 +107,7 @@ export class VillageScene extends Phaser.Scene {
   }
 
   private nameLabel(text: string, color: string) {
-    return this.add.text(0, 0, text, { fontFamily: 'Pixelify Sans', fontStyle: '700', fontSize: '16px', color, stroke: '#141b1b', strokeThickness: 5 })
+    return this.add.text(0, 0, text, { fontFamily: 'Pixelify Sans', fontStyle: '700', fontSize: '20px', color, stroke: '#141b1b', strokeThickness: 5 })
       .setOrigin(0.5, 1).setResolution(2).setDepth(99999);
   }
 
@@ -312,7 +312,7 @@ export class VillageScene extends Phaser.Scene {
       }
       this.doors.set(s.id, new Phaser.Math.Vector2(img.x + img.displayWidth / 2, img.y + T * 0.4));
       this.add.text(img.x + img.displayWidth / 2, img.y - img.displayHeight - 10, s.label, {
-        fontFamily: 'Pixelify Sans', fontStyle: '700', fontSize: '20px', color: '#F4E5BD', stroke: '#141b1b', strokeThickness: 6,
+        fontFamily: 'Pixelify Sans', fontStyle: '700', fontSize: '26px', color: '#F4E5BD', stroke: '#141b1b', strokeThickness: 6,
       }).setOrigin(0.5, 1).setResolution(2).setDepth(99998);
       if (!s.kit || !s.npcAt) continue;
       const npc = new Pig(this, s.npcAt[0] * T, s.npcAt[1] * T, { classId: 'guerreiro', appearance: { skin: 0, eyes: 0 }, npc: s.kit }).setDepth(s.npcAt[1] * T);
@@ -323,7 +323,7 @@ export class VillageScene extends Phaser.Scene {
   }
 
   private bubble(x: number, y: number, text: string) {
-    const t = this.add.text(x, y, text, { fontFamily: 'Pixelify Sans', fontSize: '15px', color: '#141b1b', wordWrap: { width: 220 }, align: 'center' })
+    const t = this.add.text(x, y, text, { fontFamily: 'Pixelify Sans', fontSize: '19px', color: '#141b1b', wordWrap: { width: 220 }, align: 'center' })
       .setOrigin(0.5, 1).setResolution(2).setDepth(100001);
     const b = t.getBounds();
     const g = this.add.graphics().setDepth(100000);

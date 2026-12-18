@@ -34,6 +34,10 @@ export function mount<T extends HTMLElement>(html: string): T {
   return e;
 }
 
+// ---------- marca ----------
+/** Logotipo do jogo em HTML/CSS (fonte do jogo, contorno de tinta, fita azul-marinho e o focinho como emblema). */
+export const logoHtml = () => `<div class="logo" role="img" aria-label="Chiqueiro, RPG Idle"><div class="logo-top"><span class="logo-snout"><i></i><i></i></span><span class="logo-word">Chiqueiro</span></div><div class="logo-ribbon"><span>RPG Idle · Crônicas do Lamaçal</span></div></div>`;
+
 // ---------- toasts ----------
 let toastBox: HTMLElement | null = null;
 export function toast(msg: string, kind: '' | 'err' | 'gold' = '') {
