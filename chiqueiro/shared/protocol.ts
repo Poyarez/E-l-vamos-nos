@@ -44,6 +44,8 @@ export interface CharacterView {
   party: PartyMember[] | null;
   /** contadores das conquistas (abates e nível inclusos) e ids das feitas */
   feats: { stats: Record<string, number>; done: string[] };
+  /** contratos do dia e da semana, bestiário, renascimentos, fichas e quando vira o dia/semana */
+  journey: import('./journey.ts').Journey & { nextDay: number; nextWeek: number; bonus: { xp: number; gold: number; power: number; beast: number } };
 }
 
 export interface PlatformStatus { platform: 'twitch' | 'kick' | 'manual' | 'dev'; status: 'online' | 'offline' | 'unknown'; checkedAt: number | null; error?: string }
@@ -102,7 +104,10 @@ export type ClientMsg =
   | { type: 'quest.drop' }
   | { type: 'talent.learn'; nodeId: string }
   | { type: 'talent.reset' }
-  | { type: 'skill.select'; nodeId: string | null };
+  | { type: 'skill.select'; nodeId: string | null }
+  | { type: 'journey.claim'; id: string }
+  | { type: 'journey.rebirth' }
+  | { type: 'journey.buy'; offer: string };
 
 export type ServerMsg =
   | { type: 'welcome'; character: CharacterView | null; gate: GateView; players: PresenceView[]; devGate: boolean; login: { twitch: boolean; kick: boolean }; channels?: { twitch: string; kick: string } }

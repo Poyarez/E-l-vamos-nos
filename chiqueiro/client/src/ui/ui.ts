@@ -13,6 +13,7 @@ import { QUESTS, QUEST_BY_ID } from '../../../shared/quests.ts';
 import { TITLES, titleFor } from '../../../shared/titles.ts';
 import { respecCost, SKILL_RANK_BONUS, STAT_LABEL, TALENT_START, TALENTS, TIER_REQ, type TalentNode } from '../../../shared/talents.ts';
 import { MONSTERS } from '../../../shared/world.ts';
+import { BEAST_TIER_NAME, BEAST_TIERS, beastTier, REBIRTH_LEVEL, REBIRTH_MAX, REBIRTH_TOKENS, rebirthMul, TOKEN_SHOP, type Contract } from '../../../shared/journey.ts';
 import { identityToken, net, useIdentity } from '../game/net.ts';
 import { portrait } from '../pack/assets.ts';
 import { GATHER_XP, gatherChance, PROF_IDS, PROF_LIMIT, PROF_MAX, PROF_REQ, PROF_XP, PROFESSIONS, profLevel, profOf, profXpFor, type ProfId } from '../../../shared/professions.ts';
@@ -68,6 +69,7 @@ export function mountHud(opts: { menu: boolean }) {
   const card = mount('<div class="hud-card"></div>');
   const gate = mount('<div class="gate" aria-live="polite"></div>');
   const menu = opts.menu ? mount(`<div class="menu">
+      <button class="btn paper" data-a="jor">📜 <span class="label">Jornada</span></button>
       <button class="btn paper" data-a="char">🐷 <span class="label">Personagem</span></button>
       <button class="btn paper" data-a="inv">🎒 <span class="label">Inventário</span></button>
       <button class="btn paper" data-a="tal">🌳 <span class="label">Talentos</span></button>
@@ -77,6 +79,7 @@ export function mountHud(opts: { menu: boolean }) {
       <button class="btn paper" data-a="cred">📜 <span class="label">Créditos</span></button></div>`) : null;
   menu?.addEventListener('click', (e) => {
     const a = (e.target as HTMLElement).closest('button')?.dataset.a;
+    if (a === 'jor') journeyPanel();
     if (a === 'char') characterPanel();
     if (a === 'inv') inventoryPanel();
     if (a === 'tal') talentsPanel();
@@ -664,4 +667,64 @@ export function guildPanel(npcHtml: string) {
   const onChar = () => { if (body.isConnected) draw(top); else net.off('character', onChar); };
   net.on('character', onChar);
   draw(top);
+}
+
+
+// ---------- Jornada: contratos diários/semanais, bestiário, renascimento e loja de fichas ----------
+const pctJ = (x: number) => `${Math.round(x * 1000) / 10}%`;
+const until = (t: number) => { const m = Math.max(0, Math.round((t - Date.now()) / 60_000)); return m >= 1440 ? `${Math.floor(m / 1440)}d ${Math.floor((m % 1440) / 60)}h` : `${Math.floor(m / 60)}h ${m % 60}min`; };
+export function journeyPanel(start: 'con' | 'beast' | 'reb' | 'shop' = 'con') {
+  const body = panel('Jornada do Porquinho', '', 'Contratos novos todo dia e toda semana, marcos do Bestiário e o Renascimento: progresso que dura semanas.');
+  body.closest('.panel')?.classList.add('wide');
+  let tab = start;
+  const draw = () => {
+    const c = net.character;
+    if (!c || !body.isConnected) return;
+    const j = c.journey;
+    const T = (id: string, label: string) => `<button role="tab" class="ptab" data-tab="${id}" aria-selected="${tab === id}">${label}</button>`;
+    let html = `<div class="ptabs" role="tablist">${T('con', '📜 Contratos')}${T('beast', '📖 Bestiário')}${T('reb', '✨ Renascer')}${T('shop', `🎟️ Fichas <small>(${j.tokens})</small>`)}</div>
+      <div class="jbonus"><span>🎟️ <b>${j.tokens}</b> Fichas</span><span>✨ Renascimentos <b>${j.rebirths}/${REBIRTH_MAX}</b></span><span>📈 XP <b>+${pctJ(j.bonus.xp)}</b></span><span>🪙 Ouro <b>+${pctJ(j.bonus.gold)}</b></span><span>🛡️ Poder <b>+${pctJ(j.bonus.power)}</b></span>${j.elixirUntil > Date.now() ? `<span class="hot">🧪 Elixir: ${until(j.elixirUntil)}</span>` : ''}</div>`;
+    const card = (k: Contract) => {
+      const done = k.prog >= k.goal, w = Math.min(100, (k.prog / k.goal) * 100);
+      return `<div class="contract${k.claimed ? ' claimed' : done ? ' ready' : ''}"><div class="ct">${esc(k.text)}</div>
+        <div class="bar"><i style="width:${w}%"></i><span>${Math.min(k.prog, k.goal)} / ${k.goal}</span></div>
+        <div class="cr">🪙 ${k.reward.gold} · ✦ ${k.reward.xp} XP · 🎟️ ${k.reward.tokens}
+        ${k.claimed ? '<b class="ok">Recebido ✓</b>' : `<button class="btn green sm" data-claim="${k.id}" ${done ? '' : 'disabled'}>Receber</button>`}</div></div>`;
+    };
+    if (tab === 'con') html += `<h3>Do dia <small>· renova em ${until(j.nextDay)}</small></h3><div class="contracts">${j.daily.map(card).join('')}</div>
+      <h3>Da semana <small>· renova em ${until(j.nextWeek)}</small></h3><div class="contracts">${j.weekly.map(card).join('')}</div>`;
+    if (tab === 'beast') {
+      const ids = Object.keys(MONSTERS).sort((a, b) => (j.beast[b] ?? 0) - (j.beast[a] ?? 0));
+      html += `<p class="lead">Cada marco (${BEAST_TIERS.join(' · ')} abates) de cada monstro dá <b>+0,4% de XP e ouro para sempre</b>. Bônus atual: <b>+${pctJ(j.bonus.beast)}</b>.</p><div class="beasts">` + ids.map((id) => {
+        const n = j.beast[id] ?? 0, t = beastTier(n), next = BEAST_TIERS[t];
+        return `<div class="beast t${t}${n ? '' : ' unseen'}"><b>${n ? esc(MONSTERS[id].name) : '???'}</b>${MONSTERS[id].boss ? ' <small>👑 chefe</small>' : ''}
+          <span>${t ? BEAST_TIER_NAME[t - 1] : 'Desconhecido'} · ${n} abates</span>
+          <div class="pips">${BEAST_TIERS.map((_, i) => `<i class="${i < t ? 'on' : ''}"></i>`).join('')}</div>${next ? `<small>próximo marco: ${next}</small>` : '<small>completo!</small>'}</div>`;
+      }).join('') + '</div>';
+    }
+    if (tab === 'reb') {
+      const now = rebirthMul(j.rebirths), nx = rebirthMul(j.rebirths + 1), can = c.level >= REBIRTH_LEVEL && j.rebirths < REBIRTH_MAX;
+      html += `<div class="rebirth"><div class="rb-orb">✨</div><div>
+        <p>Chegou ao <b>nível ${REBIRTH_LEVEL}</b>? Renasça: volte ao nível 1 <b>com todos os seus itens</b>, ganhe <b>${REBIRTH_TOKENS} Fichas</b> e um bônus que nunca some.</p>
+        <p>Agora: XP ×${now.xp.toFixed(2)} · Ouro ×${now.gold.toFixed(2)} · Poder ×${now.power.toFixed(2)}<br>Depois: XP ×${nx.xp.toFixed(2)} · Ouro ×${nx.gold.toFixed(2)} · Poder ×${nx.power.toFixed(2)}</p>
+        <p><small>Os talentos voltam a zero (os pontos voltam com os níveis). Máximo de ${REBIRTH_MAX} renascimentos.</small></p>
+        <button class="btn" data-reb ${can ? '' : 'disabled'}>${j.rebirths >= REBIRTH_MAX ? 'Renascimentos completos' : c.level >= REBIRTH_LEVEL ? `Renascer (${j.rebirths + 1}º)` : `Nível ${c.level}/${REBIRTH_LEVEL}`}</button></div></div>`;
+    }
+    if (tab === 'shop') html += `<p class="lead">Fichas vêm dos contratos (2 por diário, 8 por semanal) e de cada renascimento.</p><div class="contracts">` + TOKEN_SHOP.map((o) =>
+      `<div class="contract"><div class="ct">${o.icon} <b>${esc(o.name)}</b></div><div class="cr">${esc(o.text)}<button class="btn green sm" data-buy="${o.id}" ${j.tokens >= o.cost ? '' : 'disabled'}>🎟️ ${o.cost}</button></div></div>`).join('') + '</div>';
+    body.innerHTML = html;
+  };
+  body.addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest('button');
+    if (!b) return;
+    if (b.dataset.tab) { tab = b.dataset.tab as typeof tab; draw(); }
+    if (b.dataset.claim) net.send({ type: 'journey.claim', id: b.dataset.claim });
+    if (b.dataset.buy) net.send({ type: 'journey.buy', offer: b.dataset.buy });
+    if ('reb' in b.dataset && confirm('Renascer volta você ao nível 1 (os itens ficam). Continuar?')) net.send({ type: 'journey.rebirth' });
+  });
+  const on = () => draw();
+  net.on('character', on);
+  const obs = new MutationObserver(() => { if (!body.isConnected) { net.off('character', on); obs.disconnect(); } });
+  obs.observe(root, { childList: true });
+  draw();
 }

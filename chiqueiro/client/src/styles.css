@@ -299,3 +299,17 @@ body.live-open #app { right: var(--live-w); }
 /* Aprimoramento */
 .slot, .cell { position: relative; }
 .plus { position: absolute; top: 2px; right: 4px; font: 800 12px var(--body); color: #7dff9a; text-shadow: 0 1px 0 #000, 0 0 4px #000; }
+
+/* Jornada */
+.jbonus { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 4px 0 10px; font-size: 14px; }
+.jbonus span { background: rgba(33,27,42,.08); border-radius: 8px; padding: 3px 8px; } .jbonus .hot { background: #cfe8ff; }
+.contracts { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 8px; margin-bottom: 10px; }
+.contract { border: 3px solid var(--ink); border-radius: 10px; padding: 8px 10px; background: #fbf1d6; display: flex; flex-direction: column; gap: 6px; }
+.contract.ready { background: #fff4c2; box-shadow: 0 0 0 3px var(--gold); } .contract.claimed { opacity: .6; }
+.contract .ct { font-weight: 800; } .contract .cr { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 13px; }
+.contract .bar { position: relative; height: 16px; } .ok { color: #3f8a3a; }
+.beasts { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 6px; }
+.beast { border: 2px solid var(--ink); border-radius: 8px; padding: 6px 8px; background: #fbf1d6; display: flex; flex-direction: column; gap: 2px; font-size: 13px; }
+.beast.unseen { opacity: .5; } .beast.t4 { background: linear-gradient(135deg, #fff1b8, #f4d47a); }
+.pips { display: flex; gap: 3px; } .pips i { width: 18px; height: 6px; border-radius: 3px; background: rgba(0,0,0,.18); } .pips i.on { background: var(--gold); box-shadow: 0 0 0 1px var(--ink); }
+.rebirth { display: flex; gap: 16px; align-items: center; } .rb-orb { font-size: 56px; width: 96px; height: 96px; display: grid; place-items: center; border-radius: 50%; background: radial-gradient(circle, #fff7d0, #e9b95e 60%, #77618e); border: 4px solid var(--ink); flex: none; }

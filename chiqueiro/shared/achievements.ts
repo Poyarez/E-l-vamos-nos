@@ -25,6 +25,6 @@ export const ACHIEVEMENTS: Achievement[] = [
 export const ACHIEVEMENT_BY_ID = Object.fromEntries(ACHIEVEMENTS.map((a) => [a.id, a]));
 export const STAT_NAME: Record<FeatStat, string> = { kills: 'abates', level: 'nível', bosses: 'chefes', raids: 'Chefes da Live', crafted: 'itens criados', sold: 'lotes vendidos', party: 'abates em grupo' };
 
-export interface Feats { stats: Partial<Record<FeatStat, number>>; done: string[] }
+export interface Feats { stats: Partial<Record<FeatStat, number>>; done: string[]; /** contratos, bestiário, renascimento (shared/journey.ts) */ journey?: import('./journey.ts').Journey }
 /** Conquistas recém-completadas (não marca nada: quem chama dá a recompensa e grava). */
 export const newlyDone = (f: Feats, value: (s: FeatStat) => number) => ACHIEVEMENTS.filter((a) => !f.done.includes(a.id) && value(a.stat) >= a.goal);

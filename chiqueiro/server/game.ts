@@ -1,4 +1,5 @@
 // Núcleo do servidor: sessões WebSocket, personagens em memória, caçadas e LiveGate.
+import { advance, beastBonus, chestPool, ELIXIR_MS, newJourney, nextDayAt, nextWeekAt, REBIRTH_LEVEL, REBIRTH_MAX, REBIRTH_TOKENS, rebirthMul, refresh as jRefresh, TOKEN_SHOP, type Contract, type Journey } from '../shared/journey.ts';
 import { createHash, randomBytes } from 'node:crypto';
 import type { WebSocket } from 'ws';
 import { isClassId } from '../shared/classes.ts';
@@ -206,7 +207,16 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
     for (const it of db.listInventory(charId)) if (it.equipped && it.plus) p[slotOf(ITEMS[it.itemId])!] = it.plus;
     return p;
   }
-  const statsOf = (c: LiveChar) => statsFor(c.row.class_id, c.row.level, equippedOf(c.row.id), c.talents, plusOf(c.row.id));
+  const jr = (c: LiveChar): Journey => (c.feats.journey ??= newJourney());
+  const statsOf = (c: LiveChar) => {
+    const st = statsFor(c.row.class_id, c.row.level, equippedOf(c.row.id), c.talents, plusOf(c.row.id)), m = rebirthMul(jr(c).rebirths).power;
+    return { ...st, atk: Math.round(st.atk * m), def: Math.round(st.def * m), maxHp: Math.round(st.maxHp * m) };
+  };
+  /** multiplicadores da Jornada sobre XP e ouro de cada abate */
+  const journeyMul = (c: LiveChar) => { const j = jr(c), m = rebirthMul(j.rebirths), b = beastBonus(j.beast); return { xp: (m.xp + b) * (j.elixirUntil > now() ? 1.5 : 1), gold: m.gold + b }; };
+  function contractsDone(c: LiveChar, done: Contract[]) {
+    for (const k of done) toChar(c, { type: 'notice', text: `📜 Contrato pronto: ${k.text}. Receba na aba Jornada!` });
+  }
   const bonusesOf = (c: LiveChar) => { const e = Object.values(equippedOf(c.row.id)); return [...e.map((id) => (id ? ITEMS[id]?.bonus ?? {} : {})), ...setBonuses(e)]; };
   const lanesOf = (c: LiveChar) => laneSkills(CLASS_BY_ID[c.row.class_id].skill, c.talents, c.row.skill, bonusesOf(c));
   const weaponSkillOf = (c: LiveChar) => { const w = equippedOf(c.row.id).arma; return w ? ITEMS[w]?.wskill : undefined; };
@@ -229,8 +239,11 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
   function view(c: LiveChar): CharacterView {
     const r = c.row;
     const equipped = equippedOf(r.id);
-    const s = statsFor(r.class_id, r.level, equipped, c.talents, plusOf(r.id));
+    const s = statsOf(c), j = jr(c);
+    if (jRefresh(j, now(), r.id, r.level)) db.saveFeats(r.id, c.feats);
+    const m = rebirthMul(j.rebirths), beast = beastBonus(j.beast);
     return {
+      journey: { ...j, nextDay: nextDayAt(now()), nextWeek: nextWeekAt(now()), bonus: { xp: m.xp - 1 + beast, gold: m.gold - 1 + beast, power: m.power - 1, beast } },
       id: r.id, name: r.name, classId: r.class_id, appearance: c.appearance, platform: r.platform,
       level: r.level, xp: r.xp, xpToNext: xpToNext(r.level), gold: r.gold, kills: r.kills,
       stats: s,
@@ -417,7 +430,7 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
   /** Aplica recompensas dos eventos ao personagem e envia tudo ao dono. */
   function deliver(c: LiveChar, events: HuntEvent[]) {
     if (!events.length || !c.hunt) return;
-    let changed = false, profDirty = false;
+    let changed = false, profDirty = false, journeyDirty = false;
     for (const e of events) {
       if (raid && e.t === 'hit' && e.from === 'player') {
         raid.hp -= e.dmg;
@@ -436,6 +449,11 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
       const gb = guildBonus(c);
       if (gb) { e.xp = Math.round(e.xp * (1 + gb)); e.gold = Math.round(e.gold * (1 + gb)); }
       if (boostOn()) { e.xp *= 2; e.gold *= 2; } // muda o evento antes de enviar: o registro mostra o valor dobrado
+      const jm = journeyMul(c);
+      e.xp = Math.round(e.xp * jm.xp); e.gold = Math.round(e.gold * jm.gold);
+      jRefresh(jr(c), now(), c.row.id, c.row.level);
+      contractsDone(c, advance(jr(c), { kind: 'kill', defId: e.defId, gold: e.gold, boss: !!MONSTERS[e.defId].boss }));
+      journeyDirty = true;
       changed = true;
       const r = c.row;
       r.kills++; r.season_kills++;
@@ -466,6 +484,7 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
       bump(c.row.id, null); // abates e nível
       persist(c);
       if (profDirty) db.saveProfessions(c.row.id, c.professions);
+      if (journeyDirty) db.saveFeats(c.row.id, c.feats);
       toChar(c, { type: 'character', character: view(c) });
     }
     if (h.ended === 'derrota') {
@@ -567,6 +586,10 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
       case '!minerar': case '!forjar': case '!profissoes': case '!profissões': {
         const ps = Object.entries(c.professions).map(([p, xp]) => `${PROFESSIONS[p as ProfId].name} ${profLevel(xp)}`);
         return ps.length ? `Profissões: ${ps.join(' · ')}` : 'Sem profissões. Aprenda 2 na Oficina de Profissões.';
+      }
+      case '!jornada': case '!contratos': {
+        const j = jr(c); jRefresh(j, now(), c.row.id, c.row.level);
+        return `📜 ${[...j.daily, ...j.weekly].map((k) => `${k.text}: ${Math.min(k.prog, k.goal)}/${k.goal}${k.claimed ? ' ✓' : ''}`).join(' · ')} · 🎟️ ${j.tokens} Fichas · ✨ ${j.rebirths} renascimentos`;
       }
       case '!pet': case '!mascote': {
         const id = equippedOf(r.id).mascote, it = id && ITEMS[id];
@@ -846,6 +869,7 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
         c.professions[prof] = (c.professions[prof] ?? 0) + PROF_XP[it0.rarity];
         db.saveProfessions(r.id, c.professions);
         bump(r.id, 'crafted');
+        jRefresh(jr(c), now(), r.id, r.level); contractsDone(c, advance(jr(c), { kind: 'craft' })); db.saveFeats(r.id, c.feats);
         const after = profLevel(c.professions[prof]);
         if (after > before) send(ws, { type: 'notice', text: `${PROFESSIONS[prof].icon} ${PROFESSIONS[prof].name} subiu para o nível ${after}!` });
         const it = ITEMS[rec.itemId];
@@ -1070,6 +1094,47 @@ export function createGame({ db, gate, rng = Math.random, now = Date.now, devGat
         c.row.skill = null;
         persist(c);
         return talentsChanged(c);
+      }
+      case 'journey.claim': {
+        const j = jr(c); jRefresh(j, now(), c.row.id, c.row.level);
+        const k = [...j.daily, ...j.weekly].find((x) => x.id === msg.id);
+        if (!k) return fail(ws, 'Esse contrato não existe mais (o dia virou?).');
+        if (k.claimed) return fail(ws, 'Você já recebeu esse contrato.');
+        if (k.prog < k.goal) return fail(ws, `Ainda falta: ${k.prog}/${k.goal}.`);
+        k.claimed = true; c.row.gold += k.reward.gold; j.tokens += k.reward.tokens;
+        giveXp(c, k.reward.xp); persist(c); db.saveFeats(c.row.id, c.feats);
+        send(ws, { type: 'notice', text: `📜 +${k.reward.gold} ouro, +${k.reward.xp} XP e +${k.reward.tokens} Fichas do Chiqueiro!` });
+        return toChar(c, { type: 'character', character: view(c) });
+      }
+      case 'journey.rebirth': {
+        const j = jr(c), r = c.row;
+        if (c.hunt) return fail(ws, 'Volte à vila para renascer.');
+        if (r.level < REBIRTH_LEVEL) return fail(ws, `Renascer exige nível ${REBIRTH_LEVEL}.`);
+        if (j.rebirths >= REBIRTH_MAX) return fail(ws, 'Você já renasceu o máximo de vezes.');
+        j.rebirths++; j.tokens += REBIRTH_TOKENS;
+        r.level = 1; r.xp = 0; c.talents = {}; r.skill = null;
+        db.saveTalents(r.id, {}, null); persist(c); db.saveFeats(r.id, c.feats);
+        announce('level', `✨ ${r.name} RENASCEU pela ${j.rebirths}ª vez! Agora é mais forte para sempre.`);
+        send(ws, { type: 'notice', text: `✨ Renascimento ${j.rebirths}! Bônus permanente aplicado e +${REBIRTH_TOKENS} Fichas.` });
+        return toChar(c, { type: 'character', character: view(c) });
+      }
+      case 'journey.buy': {
+        const j = jr(c), o = TOKEN_SHOP.find((x) => x.id === msg.offer), r = c.row;
+        if (!o) return fail(ws, 'Oferta desconhecida.');
+        if (j.tokens < o.cost) return fail(ws, `Faltam Fichas: custa ${o.cost}, você tem ${j.tokens}.`);
+        let got = '';
+        if (o.id === 'elixir') { j.elixirUntil = Math.max(j.elixirUntil, now()) + ELIXIR_MS; got = 'Elixir do Saber ativo (+50% XP)'; }
+        else if (o.id === 'pocoes') { db.tx(() => { for (let i = 0; i < 5; i++) db.addItem(r.id, 'pocao_fermentada'); }); got = '5 Poções Fermentadas'; }
+        else {
+          const pool = chestPool(o.id === 'bau_epico' ? 'epico' : 'raro', r.class_id);
+          if (!pool.length) return fail(ws, 'O baú está vazio para sua classe.');
+          const it = pool[Math.floor(rng() * pool.length)];
+          db.addItem(r.id, it.id); got = it.name;
+          if (o.id === 'bau_epico') announce('loot', `${r.name} abriu um Baú Real e tirou ${it.name}!`);
+        }
+        j.tokens -= o.cost; db.saveFeats(r.id, c.feats);
+        send(ws, { type: 'notice', text: `${o.icon} ${got}!` });
+        return toChar(c, { type: 'character', character: view(c) });
       }
       case 'skill.select': {
         const id = msg.nodeId === null ? null : String(msg.nodeId);
